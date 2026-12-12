@@ -26,14 +26,22 @@ test("profile page navigates edit, upload resume, and completion actions to /set
   assert.match(page, /onEdit=\{goToProfileSettings\}/);
   assert.match(page, /onUploadResume=\{goToProfileSettings\}/);
   assert.match(page, /onDownloadResume=\{downloadResume\}/);
-  assert.match(page, /onAvatarFile=\{uploadAvatar\}/);
   assert.match(page, /onComplete=\{goToProfileSettings\}/);
   assert.doesNotMatch(page, /ProfileEditor/);
   assert.doesNotMatch(page, /editorOpen/);
+  assert.doesNotMatch(page, /uploadAvatar|onAvatarFile/);
   assert.match(header, /onClick=\{onEdit\}/);
   assert.match(header, /onClick=\{onDownloadResume\}/);
   assert.match(header, /data\.resumeUrl \? \(/);
-  assert.match(header, /onChange=\{\(event\) =>/);
+  assert.match(header, /data\.profileIcon/);
+  assert.match(header, /data\.name/);
+  assert.match(header, /data\.email/);
+  assert.match(header, /<StudentRoleTag tag=\{data\.role\} \/>/);
+  assert.match(header, /data\.college/);
+  assert.match(header, /data\.location/);
+  assert.doesNotMatch(header, /data\.headline|data\.openToWorkMessage|primarySkills/);
+  assert.doesNotMatch(header, /Camera|Change profile picture|type="file"|onAvatarFile/);
+  assert.match(page, /<SkillsCard skills=\{data\.skillsList\} \/>/);
   assert.match(banner, /onClick=\{handleComplete\}/);
   assert.match(banner, /triggerCompletionAction\(onComplete\)/);
   assert.match(banner, /getCompletionBannerState\(percentage, missingFields\)/);
@@ -41,11 +49,14 @@ test("profile page navigates edit, upload resume, and completion actions to /set
   assert.match(banner, /aria-hidden=\{!visible\}/);
   assert.match(banner, /visible \? "flex" : "hidden"/);
   assert.match(banner, /\{safePercentage\}% Profile Complete/);
+  assert.match(banner, /Missing: \{missingFields\.join\(", "\)\}/);
+  assert.doesNotMatch(banner, /Still needed:/);
   assert.doesNotMatch(banner, /profile-editor-dialog/);
 });
 
 test("student Settings camera opens avatar picker and saves the returned profile icon", async () => {
   const settings = await read("../web/src/app/settings/page.jsx");
+  const config = await read("../web/src/features/settings/roleSettingsConfig.mjs");
   assert.match(settings, /const avatarInput = useRef\(null\)/);
   assert.match(settings, /ref=\{avatarInput\} type="file" accept="image\/jpeg,image\/png,image\/webp"/);
   assert.match(settings, /onClick=\{\(\) => avatarInput\.current\?\.click\(\)\}/);
@@ -53,7 +64,8 @@ test("student Settings camera opens avatar picker and saves the returned profile
   assert.match(settings, /uploadService\.uploadAvatar\(file\)/);
   assert.match(settings, /setProfileIcon\(avatarUrl\)/);
   assert.match(settings, /setProfileIcon\(user\.profileIcon \|\| user\.avatarUrl \|\| ""\)/);
-  assert.match(settings, /profileIcon: user\.profileIcon \|\| user\.avatarUrl/);
+  assert.match(settings, /mapUserToSettingsProfile\(user, parsedPhone\)/);
+  assert.match(config, /profileIcon: user\.profileIcon \|\| user\.avatarUrl/);
 });
 
 test("profile view model maps API fields to the header display contract", () => {
@@ -105,7 +117,6 @@ test("clicking the completion action invokes the settings-navigation callback", 
 test("completion helper reports fields missing under the backend student policy", () => {
   const missing = getMissingStudentProfileFields({ name: "Student", headline: "Engineer" });
   assert.deepEqual(missing, [
-    "About you",
     "Location",
     "Profile photo",
     "College or university",
@@ -113,16 +124,26 @@ test("completion helper reports fields missing under the backend student policy"
     "Branch",
     "Graduation year",
     "At least one skill",
-    "At least one project",
     "Resume",
-    "Portfolio, GitHub, or LinkedIn link",
-    "Certification or achievement",
   ]);
 
-  const complete = getMissingStudentProfileFields({
+  const missingOnlySkill = getMissingStudentProfileFields({
     name: "Student",
     headline: "Engineer",
-    bio: "About",
+    location: "City",
+    profileIcon: "/avatar.png",
+    college: "College",
+    course: "BSc",
+    branch: "CS",
+    graduationYear: 2027,
+    skills: [],
+    resumeUrl: "/uploads/resumes/student.pdf",
+  });
+  assert.deepEqual(missingOnlySkill, ["At least one skill"]);
+
+  const missingNonPdfResume = getMissingStudentProfileFields({
+    name: "Student",
+    headline: "Engineer",
     location: "City",
     profileIcon: "/avatar.png",
     college: "College",
@@ -130,10 +151,22 @@ test("completion helper reports fields missing under the backend student policy"
     branch: "CS",
     graduationYear: 2027,
     skills: [{ name: "JavaScript" }],
-    projects: [{ title: "App" }],
+    resumeUrl: "/uploads/resumes/legacy-resume.docx",
+  });
+  assert.deepEqual(missingNonPdfResume, ["Resume"]);
+
+  // Projects, certifications, achievements, and optional profile fields (bio, openToWorkMessage, portfolioUrl, githubUrl, linkedinUrl, interests) are not required for 100%
+  const complete = getMissingStudentProfileFields({
+    name: "Student",
+    headline: "Engineer",
+    location: "City",
+    profileIcon: "/avatar.png",
+    college: "College",
+    course: "BSc",
+    branch: "CS",
+    graduationYear: 2027,
+    skills: [{ name: "JavaScript" }],
     resumeUrl: "/uploads/resumes/student.pdf",
-    githubUrl: "https://github.com/student",
-    certifications: [{ name: "Certificate" }],
   });
   assert.deepEqual(complete, []);
 });
@@ -262,6 +295,7 @@ test("student Settings Profile Info includes all editable student fields with re
     "Bio & Career Statement",
     "<ResumeManager",
     "Add skill",
+    'id="settings-student-interests"',
     "Add project",
     "Add certification",
     "Add achievement",

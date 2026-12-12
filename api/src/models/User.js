@@ -59,6 +59,23 @@ const metricSchema = new mongoose.Schema(
   { _id: false }
 );
 
+export const STUDENT_EXPERIENCE_LEVELS = [
+  'Fresher',
+  'Freelancer',
+  'Personal Projects',
+  'Internship Experience',
+  'Entry-level',
+  'Experienced',
+];
+
+export const LEGACY_EXPERIENCE_LEVELS = ['Beginner', 'Intermediate'];
+
+export const ALLOWED_EXPERIENCE_LEVELS = [
+  ...STUDENT_EXPERIENCE_LEVELS,
+  ...LEGACY_EXPERIENCE_LEVELS,
+  '',
+];
+
 const userSchema = new mongoose.Schema(
   {
     name: {
@@ -143,7 +160,7 @@ const userSchema = new mongoose.Schema(
     },
     experienceLevel: {
       type: String,
-      enum: ['Beginner', 'Intermediate', 'Experienced', ''],
+      enum: ALLOWED_EXPERIENCE_LEVELS,
       default: '',
     },
     collegeId: {
@@ -221,6 +238,10 @@ const userSchema = new mongoose.Schema(
       default: [],
     },
     primarySkills: {
+      type: [String],
+      default: [],
+    },
+    interests: {
       type: [String],
       default: [],
     },

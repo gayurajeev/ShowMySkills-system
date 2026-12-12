@@ -22,8 +22,6 @@ export default function StudentProfilePage() {
   const [data, setData] = useState(null);
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [avatarBusy, setAvatarBusy] = useState(false);
-  const [avatarFeedback, setAvatarFeedback] = useState("");
   const [resumeBusy, setResumeBusy] = useState(false);
   const [pageError, setPageError] = useState("");
 
@@ -51,39 +49,6 @@ export default function StudentProfilePage() {
     setPageError("");
     router.push("/settings");
   }, [router]);
-
-  const uploadAvatar = async (file) => {
-    if (!file) return;
-    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
-    if (!allowedTypes.includes(file.type)) {
-      setAvatarFeedback("Choose a JPEG, PNG, or WebP image.");
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      setAvatarFeedback("The profile photo must be 5 MB or smaller.");
-      return;
-    }
-    setAvatarBusy(true);
-    setPageError("");
-    setAvatarFeedback("Uploading profile photo…");
-    try {
-      const response = await uploadService.uploadAvatar(file);
-      if (!response?.success || !response.data?.profileIcon) {
-        throw new Error(response?.message || "The profile photo could not be saved.");
-      }
-      const updated = { ...user, profileIcon: response.data.profileIcon };
-      if (response.data.completionPercentage !== undefined) {
-        updated.completionPercentage = response.data.completionPercentage;
-      }
-      setUser(updated);
-      setData(formatProfileData(updated));
-      setAvatarFeedback("Profile photo updated.");
-    } catch (error) {
-      setAvatarFeedback(error.message || "Profile photo upload failed.");
-    } finally {
-      setAvatarBusy(false);
-    }
-  };
 
   const downloadResume = async () => {
     if (!user?.resumeUrl) {
@@ -141,9 +106,6 @@ export default function StudentProfilePage() {
                   onUploadResume={goToProfileSettings}
                   onDownloadResume={downloadResume}
                   downloadingResume={resumeBusy}
-                  onAvatarFile={uploadAvatar}
-                  uploadingAvatar={avatarBusy}
-                  avatarFeedback={avatarFeedback}
                 />
 
                 {/* Profile Completion Progress */}

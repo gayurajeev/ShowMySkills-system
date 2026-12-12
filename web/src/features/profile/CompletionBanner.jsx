@@ -79,7 +79,7 @@ export default function CompletionBanner({
       </div>
       {visible && missingFields.length > 0 && (
         <p className="w-full text-xs text-gray-500">
-          Still needed: {missingFields.join(", ")}
+          Missing: {missingFields.join(", ")}
         </p>
       )}
     </section>

@@ -108,27 +108,14 @@ const avatarFilter = (req, file, cb) => {
   cb(new Error('Invalid file format. Only JPEG, PNG, and WebP avatar images are allowed.'));
 };
 
-const pdfResumeFilter = (req, file, cb) => {
-  const applicationScoped = String(req.query?.scope || req.body?.scope || 'profile').toLowerCase() === 'application';
-  if (applicationScoped) {
-    const check = validateResumeUploadMetadata(file);
-    if (!check.isValid) {
-      const err = new Error(check.error);
-      err.statusCode = 400;
-      return cb(err);
-    }
-    return cb(null, true);
+const pdfResumeFilter = (_req, file, cb) => {
+  const check = validateResumeUploadMetadata(file);
+  if (!check.isValid) {
+    const err = new Error(check.error);
+    err.statusCode = 400;
+    return cb(err);
   }
-  const allowed = new Set([
-    'application/pdf',
-    'application/msword',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  ]);
-  const ext = path.extname(file.originalname || '').toLowerCase();
-  if (allowed.has(file.mimetype) && (!ext || ['.pdf', '.doc', '.docx'].includes(ext))) return cb(null, true);
-  const err = new Error('Invalid document format. Only PDF, DOC, and DOCX files are allowed.');
-  err.statusCode = 400;
-  return cb(err);
+  return cb(null, true);
 };
 
 const memoryStorage = multer.memoryStorage();

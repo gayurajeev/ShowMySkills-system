@@ -25,6 +25,8 @@ import {
   validateAndSnapshotSubmission,
   validateResumeUploadMetadata,
 } from '../api/src/utils/applicationQuestions.js';
+import { evaluateStudentApplicationGate } from '../api/src/utils/studentVerificationPolicy.js';
+import { evaluateStudentApplicationRequirements } from '../web/src/features/profile/profileUtils.mjs';
 import {
   MAX_RESUME_BYTES,
   applyReplacementResumeToBasicDetails,
@@ -70,22 +72,39 @@ const createMockResponse = () => {
   return res;
 };
 
+const makeEligibleStudent = (overrides = {}) => ({
+  _id: 'stu-1',
+  role: 'student',
+  name: 'Eligible Student',
+  headline: 'Software Engineer',
+  location: 'Kochi, Kerala',
+  profileIcon: '/uploads/avatars/student.png',
+  college: 'Saved State University',
+  course: 'B.Tech',
+  branch: 'Computer Science',
+  graduationYear: new Date().getFullYear() + 1,
+  email: 'saved@uni.edu',
+  resumeUrl: 'https://cdn.example.com/resumes/saved-cv.pdf',
+  applicationResumes: [],
+  reputationScore: 91,
+  skills: [{ name: 'React' }, { name: 'Node.js' }],
+  projects: [{ title: 'SkillTrack' }],
+  certifications: [{ name: 'Cloud Fundamentals' }],
+  collegeIdVerified: true,
+  studentVerificationStatus: 'approved',
+  graduationYearVerified: true,
+  completionPercentage: 100,
+  ...overrides,
+});
+
 // ─────────────────────────────────────────────────────────────
 // 1. PREFILLING BASIC DETAILS & APPLICATION-ONLY EDITS
 // ─────────────────────────────────────────────────────────────
 
 test('Basic Details: prefills from student profile and edits apply only to application without modifying User profile', async (t) => {
-  const studentProfile = {
-    _id: 'stu-1',
-    role: 'student',
+  const studentProfile = makeEligibleStudent({
     name: 'Saved Student Name',
-    college: 'Saved State University',
-    email: 'saved@uni.edu',
-    resumeUrl: 'https://cdn.example.com/resumes/saved-cv.pdf',
-    applicationResumes: [],
-    reputationScore: 91,
-    skills: [{ name: 'React' }, { name: 'Node.js' }],
-  };
+  });
 
   // Client prefill check
   const prefilled = prefillBasicDetailsFromUser(studentProfile);
@@ -177,9 +196,8 @@ test('Basic Details: prefills from student profile and edits apply only to appli
 // ─────────────────────────────────────────────────────────────
 
 test('Resumes: supports application-scoped upload without overwriting profile resume and enforces server ownership', async (t) => {
-  const userWithResumes = {
+  const userWithResumes = makeEligibleStudent({
     _id: 'stu-2',
-    role: 'student',
     name: 'Mia Patel',
     college: 'NIT Calicut',
     email: 'mia@nitc.ac.in',
@@ -191,7 +209,7 @@ test('Resumes: supports application-scoped upload without overwriting profile re
         originalName: 'Tailored Frontend CV.pdf',
       },
     ],
-  };
+  });
 
   const choices = getAvailableStudentResumes(userWithResumes);
   assert.equal(choices.length, 2);
@@ -486,14 +504,14 @@ test('Validation & Snapshots: validates required answers and preserves applicati
 
   Internship.findById = async () => livePosting;
   Internship.findByIdAndUpdate = async () => ({});
-  User.findById = async () => ({
-    _id: 'stu-snap',
-    role: 'student',
-    name: 'Riya Verma',
-    college: 'IIT Madras',
-    email: 'riya@iitm.ac.in',
-    resumeUrl: '/uploads/resumes/riya.pdf',
-  });
+  User.findById = async () =>
+    makeEligibleStudent({
+      _id: 'stu-snap',
+      name: 'Riya Verma',
+      college: 'IIT Madras',
+      email: 'riya@iitm.ac.in',
+      resumeUrl: '/uploads/resumes/riya.pdf',
+    });
   Application.findOne = async () => null;
   Application.create = async (doc) => {
     savedAppRecord = JSON.parse(JSON.stringify(doc));
@@ -618,14 +636,13 @@ test('Authorization & Compatibility: enforces company ownership, student-only ap
     applicationQuestions: [],
   });
   Internship.findByIdAndUpdate = async () => ({});
-  User.findById = async () => ({
-    _id: 'stu-legacy',
-    role: 'student',
-    name: 'Legacy Student',
-    email: 'legacy@uni.edu',
-    college: 'Old College',
-    resumeUrl: '',
-  });
+  User.findById = async () =>
+    makeEligibleStudent({
+      _id: 'stu-legacy',
+      name: 'Legacy Student',
+      email: 'legacy@uni.edu',
+      college: 'Old College',
+    });
   Application.findOne = async () => null;
   Application.create = async (doc) => ({ _id: 'app-legacy', ...doc });
 
@@ -670,8 +687,8 @@ test('UI Portal Integration: InternshipDetailClient replaces confirmation popup 
   assert(!detailClientSource.includes('Apply Now'));
   assert(!detailClientSource.includes('Apply on Portal'));
   assert(detailClientSource.includes('Submit Application'));
-  const applyModalTriggerCount = (detailClientSource.match(/onClick=\{\(\) => setShowApplyModal\(true\)\}/g) || []).length;
-  assert.equal(applyModalTriggerCount, 1);
+  const submitTriggerCount = (detailClientSource.match(/onClick=\{handleSubmitApplicationClick\}/g) || []).length;
+  assert.equal(submitTriggerCount, 1);
   assert(detailClientSource.includes('flex-col sm:flex-row sm:items-start justify-between'));
   assert(detailClientSource.includes('flex flex-col sm:items-end gap-2 shrink-0'));
   assert(detailClientSource.includes('Applied {applicationStatus'));
@@ -841,9 +858,8 @@ test('Resume Upload Rules: enforces PDF-only (extension + MIME) and 5 MB max in 
 });
 
 test('Legacy Non-PDF & Unified Resume Display: preserves legacy files visibly without allowing selection and avoids duplicate Submitting resume box', async (t) => {
-  const userWithLegacy = {
+  const userWithLegacy = makeEligibleStudent({
     _id: 'stu-legacy-doc',
-    role: 'student',
     name: 'Devika Nair',
     college: 'CUSAT',
     email: 'devika@cusat.ac.in',
@@ -858,7 +874,7 @@ test('Legacy Non-PDF & Unified Resume Display: preserves legacy files visibly wi
         originalName: 'Updated CV.pdf',
       },
     ],
-  };
+  });
 
   // Legacy non-PDF profile resume must NOT be preselected for new applications
   const prefilled = prefillBasicDetailsFromUser(userWithLegacy);
@@ -885,7 +901,8 @@ test('Legacy Non-PDF & Unified Resume Display: preserves legacy files visibly wi
   assert.equal(legacyStepCheck.isValid, false);
   assert(legacyStepCheck.errors.resumeUrl);
 
-  // Server apply also blocks selecting a legacy non-PDF file without touching User.resumeUrl
+  // Server apply blocks uncomplete non-PDF profile resume at the 100% gate (403),
+  // and blocks selecting a legacy non-PDF application resume even when profile has a valid PDF (400).
   const origIntFindById = Internship.findById;
   const origUserFindById = User.findById;
   const origAppFindOne = Application.findOne;
@@ -904,7 +921,7 @@ test('Legacy Non-PDF & Unified Resume Display: preserves legacy files visibly wi
     Application.findOne = origAppFindOne;
   });
 
-  const resLegacyApply = createMockResponse();
+  const resLegacyProfileApply = createMockResponse();
   await applicationController.apply(
     {
       user: { id: 'stu-legacy-doc', role: 'student' },
@@ -915,6 +932,33 @@ test('Legacy Non-PDF & Unified Resume Display: preserves legacy files visibly wi
           college: 'CUSAT',
           email: 'devika@cusat.ac.in',
           resumeUrl: '/uploads/resumes/legacy-resume.docx',
+        },
+        answers: [],
+      },
+    },
+    resLegacyProfileApply,
+    (err) => {
+      throw err;
+    }
+  );
+  assert.equal(resLegacyProfileApply.statusCode, 403);
+  assert.equal(resLegacyProfileApply.body.code, 'PROFILE_INCOMPLETE');
+
+  User.findById = async () => ({
+    ...userWithLegacy,
+    resumeUrl: '/uploads/resumes/valid-profile.pdf',
+  });
+  const resLegacyApply = createMockResponse();
+  await applicationController.apply(
+    {
+      user: { id: 'stu-legacy-doc', role: 'student' },
+      body: {
+        internshipId: 'int-pdf',
+        basicDetails: {
+          name: 'Devika Nair',
+          college: 'CUSAT',
+          email: 'devika@cusat.ac.in',
+          resumeUrl: '/uploads/resumes/old-notes.doc',
         },
         answers: [],
       },
@@ -1019,9 +1063,8 @@ test('Adaptive Steps, Review Links & Privacy Copy: omits Company Questions when 
 // ─────────────────────────────────────────────────────────────
 
 test('Optional Profile Links: prefills from profile, validates URLs, omits blanks, avoids mutating User profile, and saves submitted links', async (t) => {
-  const studentProfile = {
+  const studentProfile = makeEligibleStudent({
     _id: 'stu-links',
-    role: 'student',
     name: 'Karan Mehta',
     college: 'IIIT Hyderabad',
     email: 'karan@iiit.ac.in',
@@ -1029,7 +1072,7 @@ test('Optional Profile Links: prefills from profile, validates URLs, omits blank
     githubUrl: 'https://github.com/karan-saved',
     linkedinUrl: 'https://linkedin.com/in/karan-saved',
     portfolioUrl: 'https://karan.dev',
-  };
+  });
 
   // Prefill from saved profile
   const prefilled = prefillBasicDetailsFromUser(studentProfile);
@@ -1206,4 +1249,222 @@ test('Company Logo in Portal Header: shows valid logo beside company name, omits
   assert(portalSource.includes('getCompanyLogoAltText(internship?.company)'));
   assert(!portalSource.includes('@/components/CompanyLogo'));
   assert(!portalSource.includes('<CompanyLogo'));
+});
+
+// ─────────────────────────────────────────────────────────────
+// 10. STUDENT APPLICATION GATE (APPROVED VERIFICATION + 100% COMPLETION)
+// ─────────────────────────────────────────────────────────────
+
+test('Application Gate: requires BOTH approved student verification AND 100% profile completion in UI and backend', async (t) => {
+  // 1. UI helper checks both conditions cleanly
+  const unverifiedIncomplete = evaluateStudentApplicationRequirements({
+    role: 'student',
+    name: 'Pending Student',
+    studentVerificationStatus: 'pending',
+    collegeIdVerified: false,
+    completionPercentage: 40,
+    skills: [],
+  });
+  assert.equal(unverifiedIncomplete.canApply, false);
+  assert.match(unverifiedIncomplete.message, /verification.*approved/i);
+  assert.match(unverifiedIncomplete.message, /100%/);
+
+  const pendingComplete = evaluateStudentApplicationRequirements(
+    makeEligibleStudent({
+      studentVerificationStatus: 'pending',
+      collegeIdVerified: false,
+    })
+  );
+  assert.equal(pendingComplete.canApply, false);
+  assert.equal(pendingComplete.profileComplete, true);
+  assert.equal(pendingComplete.verificationApproved, false);
+  assert.match(pendingComplete.message, /pending admin approval/i);
+
+  const approvedNoSkill = evaluateStudentApplicationRequirements(
+    makeEligibleStudent({
+      skills: [],
+      primarySkills: [],
+      completionPercentage: 85,
+    })
+  );
+  assert.equal(approvedNoSkill.canApply, false);
+  assert.equal(approvedNoSkill.verificationApproved, true);
+  assert.equal(approvedNoSkill.profileComplete, false);
+  assert.ok(approvedNoSkill.missingFields.includes('At least one skill'));
+  assert.match(approvedNoSkill.message, /100%/);
+
+  // Optional fields (projects, certifications, achievements, bio, openToWorkMessage, portfolioUrl, githubUrl, linkedinUrl, interests) omitted still allow applying
+  const eligibleWithoutOptional = evaluateStudentApplicationRequirements(
+    makeEligibleStudent({
+      bio: '',
+      openToWorkMessage: '',
+      portfolioUrl: '',
+      githubUrl: '',
+      linkedinUrl: '',
+      interests: [],
+      projects: [],
+      certifications: [],
+      achievements: [],
+    })
+  );
+  assert.equal(eligibleWithoutOptional.canApply, true);
+
+  // Missing or non-PDF resume blocks applying in UI eligibility helper
+  const nonPdfResumeGate = evaluateStudentApplicationRequirements(
+    makeEligibleStudent({
+      resumeUrl: '/uploads/resumes/legacy-cv.docx',
+      completionPercentage: 75,
+    })
+  );
+  assert.equal(nonPdfResumeGate.canApply, false);
+  assert.equal(nonPdfResumeGate.profileComplete, false);
+  assert.ok(nonPdfResumeGate.missingFields.includes('Resume'));
+  assert.match(nonPdfResumeGate.message, /Missing: Resume/);
+
+  // 2. UI components render top notification banner, enabled Submit Application CTA, and portal blockers
+  assert(detailClientSource.includes('data-testid="top-application-requirements-banner"'));
+  assert(!detailClientSource.includes('data-testid="application-requirements-gate"'));
+  assert(detailClientSource.includes('onClick={handleSubmitApplicationClick}'));
+  assert(detailClientSource.includes('disabled={checkingRequirements}'));
+  assert(detailClientSource.includes('Submit Application'));
+  assert(detailClientSource.includes('evaluateStudentApplicationRequirements'));
+  assert(detailClientSource.includes('href="/settings"'));
+  assert(detailClientSource.includes('Complete Profile'));
+  assert(detailClientSource.includes('href="/verification"'));
+  assert(detailClientSource.includes('Verification Centre'));
+  assert(detailClientSource.includes('Missing Required Profile Fields'));
+  assert(portalSource.includes('data-testid="portal-application-requirements-gate"'));
+  assert(portalSource.includes('evaluateStudentApplicationRequirements'));
+
+  // 3. Server-side applicationController.apply enforces both requirements
+  const origIntFindById = Internship.findById;
+  const origIntUpdate = Internship.findByIdAndUpdate;
+  const origUserFindById = User.findById;
+  const origAppFindOne = Application.findOne;
+  const origAppCreate = Application.create;
+
+  let currentStudent = null;
+  let createCalls = 0;
+
+  Internship.findById = async () => ({
+    _id: 'int-gate',
+    role: 'Backend Intern',
+    company: 'Gate Co',
+    postedBy: 'comp-gate',
+    status: 'active',
+    applicationQuestions: [],
+  });
+  Internship.findByIdAndUpdate = async () => ({});
+  User.findById = async () => currentStudent;
+  Application.findOne = async () => null;
+  Application.create = async (doc) => {
+    createCalls += 1;
+    return { _id: `app-${createCalls}`, ...doc };
+  };
+
+  t.after(() => {
+    Internship.findById = origIntFindById;
+    Internship.findByIdAndUpdate = origIntUpdate;
+    User.findById = origUserFindById;
+    Application.findOne = origAppFindOne;
+    Application.create = origAppCreate;
+  });
+
+  // Case A: Neither approved verification nor 100% profile
+  currentStudent = {
+    _id: 'stu-gate-a',
+    role: 'student',
+    name: 'Incomplete Student',
+    email: 'a@uni.edu',
+    studentVerificationStatus: 'not_submitted',
+    collegeIdVerified: false,
+  };
+  const resBoth = createMockResponse();
+  await applicationController.apply(
+    { user: { id: 'stu-gate-a', role: 'student' }, body: { internshipId: 'int-gate' } },
+    resBoth,
+    (err) => { throw err; }
+  );
+  assert.equal(resBoth.statusCode, 403);
+  assert.equal(resBoth.body.code, 'VERIFICATION_REQUIRED');
+  assert.match(resBoth.body.message, /verification.*approved/i);
+  assert.match(resBoth.body.message, /100%/);
+  assert.equal(createCalls, 0);
+
+  // Case B: 100% complete profile, verification still pending
+  currentStudent = makeEligibleStudent({
+    _id: 'stu-gate-b',
+    studentVerificationStatus: 'pending',
+    collegeIdVerified: false,
+  });
+  const resPending = createMockResponse();
+  await applicationController.apply(
+    { user: { id: 'stu-gate-b', role: 'student' }, body: { internshipId: 'int-gate' } },
+    resPending,
+    (err) => { throw err; }
+  );
+  assert.equal(resPending.statusCode, 403);
+  assert.equal(resPending.body.code, 'VERIFICATION_REQUIRED');
+  assert.match(resPending.body.message, /verification must be approved/i);
+  assert.equal(createCalls, 0);
+
+  // Case C: Verification approved, profile missing skill (< 100%)
+  currentStudent = makeEligibleStudent({
+    _id: 'stu-gate-c',
+    skills: [],
+    primarySkills: [],
+    completionPercentage: 100, // even spoofed/stale DB value must not bypass server calculation
+  });
+  const resIncomplete = createMockResponse();
+  await applicationController.apply(
+    { user: { id: 'stu-gate-c', role: 'student' }, body: { internshipId: 'int-gate' } },
+    resIncomplete,
+    (err) => { throw err; }
+  );
+  assert.equal(resIncomplete.statusCode, 403);
+  assert.equal(resIncomplete.body.code, 'PROFILE_INCOMPLETE');
+  assert.match(resIncomplete.body.message, /100%/);
+  assert.ok(resIncomplete.body.data.requirements.missingProfileFields.includes('At least one skill'));
+  assert.equal(createCalls, 0);
+
+  // Case D: Verification approved, non-PDF resume blocks server apply even if stale completionPercentage is 100
+  currentStudent = makeEligibleStudent({
+    _id: 'stu-gate-nonpdf',
+    resumeUrl: '/uploads/resumes/legacy.docx',
+    completionPercentage: 100,
+  });
+  const resNonPdf = createMockResponse();
+  await applicationController.apply(
+    { user: { id: 'stu-gate-nonpdf', role: 'student' }, body: { internshipId: 'int-gate' } },
+    resNonPdf,
+    (err) => { throw err; }
+  );
+  assert.equal(resNonPdf.statusCode, 403);
+  assert.equal(resNonPdf.body.code, 'PROFILE_INCOMPLETE');
+  assert.ok(resNonPdf.body.data.requirements.missingProfileFields.includes('Resume'));
+  assert.equal(createCalls, 0);
+
+  // Case E: Both approved verification AND 100% profile (with projects, certifications, achievements, bio, links, interests omitted)
+  currentStudent = makeEligibleStudent({
+    _id: 'stu-gate-d',
+    bio: '',
+    openToWorkMessage: '',
+    portfolioUrl: '',
+    githubUrl: '',
+    linkedinUrl: '',
+    interests: [],
+    projects: [],
+    certifications: [],
+    achievements: [],
+    completionPercentage: 80, // stale DB value recalculated as 100% by server
+  });
+  assert.equal(evaluateStudentApplicationGate(currentStudent).canApply, true);
+  const resAllowed = createMockResponse();
+  await applicationController.apply(
+    { user: { id: 'stu-gate-d', role: 'student' }, body: { internshipId: 'int-gate' } },
+    resAllowed,
+    (err) => { throw err; }
+  );
+  assert.equal(resAllowed.statusCode, 201);
+  assert.equal(createCalls, 1);
 });

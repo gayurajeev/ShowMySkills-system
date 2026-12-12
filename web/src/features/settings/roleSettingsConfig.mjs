@@ -10,6 +10,143 @@ export const SETTINGS_TAB_DEFS = [
   { id: "privacy", label: "Privacy" },
 ];
 
+export const STUDENT_EXPERIENCE_LEVELS = [
+  "Fresher",
+  "Freelancer",
+  "Personal Projects",
+  "Internship Experience",
+  "Entry-level",
+  "Experienced",
+];
+
+export function parseCommaSeparatedInterests(value) {
+  if (Array.isArray(value)) {
+    return value
+      .map((item) => String(item || "").trim())
+      .filter(Boolean);
+  }
+  return String(value || "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+export function formatInterestsInput(interests) {
+  return parseCommaSeparatedInterests(interests).join(", ");
+}
+
+const VALID_SKILL_LEVELS = new Set(["beginner", "intermediate", "advanced", "expert"]);
+
+export function normalizeSkillLevel(level) {
+  const normalized = typeof level === "string" ? level.trim().toLowerCase() : "";
+  return VALID_SKILL_LEVELS.has(normalized) ? normalized : "intermediate";
+}
+
+export function normalizeOptionalWebUrl(value, label = "URL") {
+  const trimmed = String(value || "").trim();
+  if (!trimmed) return { isValid: true, value: "" };
+  if (/[\u0000-\u001f\u007f\s]/.test(trimmed)) {
+    return { isValid: false, error: `Enter a valid ${label} without spaces.` };
+  }
+  const hasExplicitScheme = /^[a-z][a-z\d+.-]*:/i.test(trimmed);
+  if (hasExplicitScheme && !/^https?:\/\//i.test(trimmed)) {
+    return { isValid: false, error: `Enter a valid ${label} starting with https:// or http://.` };
+  }
+  const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(candidate);
+    if (!["http:", "https:"].includes(parsed.protocol) || !parsed.hostname) {
+      return { isValid: false, error: `Enter a valid ${label} starting with https:// or http://.` };
+    }
+    if (parsed.hostname !== "localhost" && !parsed.hostname.includes(".")) {
+      return { isValid: false, error: `Enter a valid ${label} starting with https:// or http://.` };
+    }
+    return { isValid: true, value: candidate };
+  } catch {
+    return { isValid: false, error: `Enter a valid ${label} starting with https:// or http://.` };
+  }
+}
+
+export function toSettingsDateInput(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 10);
+}
+
+export function mapUserToSettingsProfile(user = {}, parsedPhone = { countryCode: "+91", phoneNumber: "" }) {
+  return {
+    name: user.name || "",
+    email: user.email || "",
+    college: user.college || user.collegeProfile?.collegeName || "",
+    course: user.course || "",
+    branch: user.branch || "",
+    department: user.branch || "",
+    gradYear: user.graduationYear ? user.graduationYear.toString() : "",
+    experienceLevel: user.experienceLevel || "",
+    openToWorkMessage: user.openToWorkMessage || "",
+    headline: user.headline || "",
+    phone: user.phone || "",
+    phoneCountryCode: parsedPhone.countryCode,
+    phoneNumber: parsedPhone.phoneNumber,
+    location: user.location || "",
+    bio: user.bio || "",
+    portfolioUrl: user.portfolioUrl || "",
+    github: user.githubUrl || user.github || "",
+    linkedin: user.linkedinUrl || user.linkedin || "",
+    profileIcon: user.profileIcon || user.avatarUrl || user.companyProfile?.logo || "",
+    resumeUrl: user.resumeUrl || "",
+    skills: Array.isArray(user.skills)
+      ? user.skills.map((skill) => ({
+          name: typeof skill === "string" ? skill : skill?.name || "",
+          level: normalizeSkillLevel(typeof skill === "object" && skill ? skill.level : "intermediate"),
+        }))
+      : [],
+    interests: formatInterestsInput(user.interests),
+    projects: Array.isArray(user.projects)
+      ? user.projects.map((project) => ({
+          id: project?.id || "",
+          title: project?.title || "",
+          description: project?.description || "",
+          tags: Array.isArray(project?.tags)
+            ? project.tags.join(", ")
+            : typeof project?.tags === "string"
+              ? project.tags
+              : "",
+          verified: Boolean(project?.verified),
+          repoUrl: project?.repoUrl || "",
+          liveUrl: project?.liveUrl || "",
+        }))
+      : [],
+    certifications: Array.isArray(user.certifications)
+      ? user.certifications.map((item) => ({
+          name: item?.name || "",
+          issuingOrganization: item?.issuingOrganization || "",
+          validationDate: toSettingsDateInput(item?.validationDate),
+        }))
+      : [],
+    achievements: Array.isArray(user.achievements)
+      ? user.achievements.map((item) => ({
+          achievement: item?.achievement || "",
+          year: item?.year ? String(item.year) : "",
+        }))
+      : [],
+    // Company fields
+    companyName: user.companyProfile?.companyName || user.name || "",
+    tagline: user.companyProfile?.tagline || user.headline || "",
+    industryType: user.companyProfile?.industryType || "",
+    companySize: user.companyProfile?.companySize || "",
+    website: user.companyProfile?.website || "",
+    companyLinkedin: user.companyProfile?.linkedin || "",
+    aboutCompany: user.companyProfile?.aboutCompany || user.bio || "",
+    // College fields
+    collegeName: user.collegeProfile?.collegeName || user.name || "",
+    collegeType: user.collegeProfile?.collegeType || "",
+    collegeWebsite: user.collegeProfile?.website || "",
+    collegeLinkedin: user.collegeProfile?.linkedin || "",
+    aboutCollege: user.collegeProfile?.aboutCollege || user.bio || "",
+  };
+}
+
 const ROLE_CONFIGS = {
   admin: {
     role: "admin",
@@ -196,6 +333,14 @@ export function buildProfileUpdatePayload(role, profileState = {}) {
           .map((tag) => tag.trim())
           .filter(Boolean);
 
+  const normalizedPortfolio = normalizeOptionalWebUrl(profileState.portfolioUrl).value || String(profileState.portfolioUrl || "").trim();
+  const normalizedGithub =
+    normalizeOptionalWebUrl(profileState.githubUrl ?? profileState.github).value ||
+    String((profileState.githubUrl ?? profileState.github) || "").trim();
+  const normalizedLinkedin =
+    normalizeOptionalWebUrl(profileState.linkedinUrl ?? profileState.linkedin).value ||
+    String((profileState.linkedinUrl ?? profileState.linkedin) || "").trim();
+
   const studentPayload = {
     name: (profileState.name || "").trim(),
     headline: profileState.headline || "",
@@ -209,12 +354,16 @@ export function buildProfileUpdatePayload(role, profileState = {}) {
     phone: profileState.phone || "",
     bio: profileState.bio || "",
     resumeUrl: profileState.resumeUrl || "",
-    portfolioUrl: profileState.portfolioUrl || "",
-    githubUrl: (profileState.githubUrl ?? profileState.github) || "",
-    linkedinUrl: (profileState.linkedinUrl ?? profileState.linkedin) || "",
-    github: (profileState.github ?? profileState.githubUrl) || "",
-    linkedin: (profileState.linkedin ?? profileState.linkedinUrl) || "",
+    portfolioUrl: normalizedPortfolio,
+    githubUrl: normalizedGithub,
+    linkedinUrl: normalizedLinkedin,
+    github: normalizedGithub,
+    linkedin: normalizedLinkedin,
   };
+
+  if (profileState.interests !== undefined) {
+    studentPayload.interests = parseCommaSeparatedInterests(profileState.interests);
+  }
 
   const gradYearLocked = Boolean(profileState.graduationYearLocked);
   const rawGradYear = profileState.graduationYear ?? profileState.gradYear;
@@ -229,7 +378,7 @@ export function buildProfileUpdatePayload(role, profileState = {}) {
       .filter((s) => s && String(s.name || "").trim())
       .map((s) => ({
         name: String(s.name).trim(),
-        level: s.level || "intermediate",
+        level: normalizeSkillLevel(s.level),
       }));
   }
 
@@ -241,8 +390,8 @@ export function buildProfileUpdatePayload(role, profileState = {}) {
         title: String(p.title).trim(),
         description: String(p.description || "").trim(),
         tags: cleanTags(p.tags),
-        repoUrl: String(p.repoUrl || "").trim(),
-        liveUrl: String(p.liveUrl || "").trim(),
+        repoUrl: normalizeOptionalWebUrl(p.repoUrl).value || String(p.repoUrl || "").trim(),
+        liveUrl: normalizeOptionalWebUrl(p.liveUrl).value || String(p.liveUrl || "").trim(),
         verified: Boolean(p.verified),
       }));
   }
@@ -260,10 +409,14 @@ export function buildProfileUpdatePayload(role, profileState = {}) {
   if (Array.isArray(profileState.achievements)) {
     studentPayload.achievements = profileState.achievements
       .filter((a) => a && String(a.achievement || "").trim())
-      .map((a) => ({
-        achievement: String(a.achievement).trim(),
-        year: a.year ? Number(a.year) : null,
-      }));
+      .map((a) => {
+        const rawYear = a.year !== undefined && a.year !== null ? String(a.year).trim() : "";
+        const numericYear = rawYear !== "" ? Number(rawYear) : null;
+        return {
+          achievement: String(a.achievement).trim(),
+          year: numericYear !== null && Number.isInteger(numericYear) ? numericYear : null,
+        };
+      });
   }
 
   return studentPayload;

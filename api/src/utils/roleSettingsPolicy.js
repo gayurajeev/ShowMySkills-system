@@ -93,6 +93,7 @@ export const ROLE_PROFILE_ALLOWED_FIELDS = {
     'collegeId',
     'skills',
     'primarySkills',
+    'interests',
     'projects',
     'certifications',
     'achievements',
@@ -211,6 +212,52 @@ function createForbiddenError(message) {
 }
 
 /**
+ * Determine whether an authenticated student account has an admin-locked graduation year.
+ */
+export function isVerifiedGraduationYearLocked(existingUser) {
+  return Boolean(
+    existingUser?.graduationYearVerified === true ||
+      existingUser?.collegeIdVerified === true ||
+      normalizeStudentVerificationStatus(existingUser) === 'approved'
+  );
+}
+
+/**
+ * Return true when a verified student payload attempts to alter or clear their confirmed graduation year.
+ */
+export function isModifyingVerifiedGraduationYear(data = {}, existingUser = null) {
+  if (!isVerifiedGraduationYearLocked(existingUser)) return false;
+
+  const hasGraduationYear = data.graduationYear !== undefined;
+  const hasGradYear = data.gradYear !== undefined;
+  if (!hasGraduationYear && !hasGradYear) return false;
+
+  const submittedValues = [];
+  if (hasGraduationYear) submittedValues.push(data.graduationYear);
+  if (hasGradYear) submittedValues.push(data.gradYear);
+
+  const existingYear =
+    existingUser?.graduationYear !== undefined &&
+    existingUser?.graduationYear !== null &&
+    existingUser?.graduationYear !== ''
+      ? Number(existingUser.graduationYear)
+      : null;
+
+  for (const rawValue of submittedValues) {
+    if (rawValue === null || rawValue === undefined || String(rawValue).trim() === '') {
+      if (existingYear !== null) return true;
+      continue;
+    }
+    const numeric = Number(rawValue);
+    if (!Number.isInteger(numeric) || existingYear === null || numeric !== existingYear) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
  * Validate incoming profile/settings update payload against the user's real role.
  * Throws a 403 error if immutable governance fields or another role's fields are supplied.
  */
@@ -273,8 +320,7 @@ export function validateRoleSettingsPayload(actorRole, data = {}, existingUser =
 
   if (
     normalizedRole === 'student' &&
-    (existingUser?.graduationYearVerified === true || existingUser?.collegeIdVerified === true) &&
-    (data.graduationYear !== undefined || data.gradYear !== undefined)
+    isModifyingVerifiedGraduationYear(data, existingUser)
   ) {
     throw createForbiddenError(
       'Forbidden: verified graduation year cannot be modified after administrator confirmation'

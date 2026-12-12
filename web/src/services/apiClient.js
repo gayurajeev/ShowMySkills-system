@@ -159,6 +159,7 @@ export async function apiRequest(endpoint, method = "GET", body = null, customHe
   const options = {
     method,
     headers,
+    cache: "no-store",
   };
 
   if (body instanceof FormData) {

@@ -60,7 +60,7 @@ export const userController = {
       });
       const students = verifiedStudentIds.length
         ? await User.find({ _id: { $in: verifiedStudentIds }, role: 'student', college: institutionPattern })
-        .select('name email role roleTag headline bio location profileIcon college course branch graduationYear experienceLevel skills primarySkills projects certifications achievements metrics reputationScore topPercentile completionPercentage portfolioUrl githubUrl linkedinUrl openToWorkMessage collegeIdVerified')
+        .select('name email role roleTag headline bio location profileIcon college course branch graduationYear experienceLevel skills primarySkills interests projects certifications achievements metrics reputationScore topPercentile completionPercentage portfolioUrl githubUrl linkedinUrl openToWorkMessage collegeIdVerified')
         .sort({ name: 1 })
         .limit(500)
         .lean()

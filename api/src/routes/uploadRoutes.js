@@ -133,7 +133,7 @@ const handleResumeUploadMiddleware = (req, res, next) => {
  *               file:
  *                 type: string
  *                 format: binary
- *                 description: Resume document (PDF, DOC, DOCX up to 10MB)
+ *                 description: Resume document (PDF only, up to 5 MB)
  *     responses:
  *       201:
  *         description: Resume uploaded successfully

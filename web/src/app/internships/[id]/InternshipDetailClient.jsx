@@ -22,14 +22,24 @@ import {
   Lock,
   LogIn,
   ShieldCheck,
+  X,
 } from "lucide-react";
 
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
 import CompanyLogo from "@/components/CompanyLogo";
 import StudentApplicationPortal from "@/components/StudentApplicationPortal";
-import { apiRequest, internshipService, applicationService, tokenStorage } from "@/services/apiClient";
+import { apiRequest, authService, internshipService, applicationService, tokenStorage } from "@/services/apiClient";
 import { formatStipend, formatWorkMode, formatLocation, normalizeOptionalText } from "@/lib/internshipDeck";
+import { evaluateStudentApplicationRequirements } from "@/features/profile/profileUtils.mjs";
+
+function formatVerificationStatusLabel(status, approved) {
+  if (approved || status === "approved") return "Approved";
+  if (status === "pending") return "Pending approval";
+  if (status === "on_hold") return "On hold";
+  if (status === "rejected") return "Changes requested";
+  return "Not submitted";
+}
 
 export default function InternshipDetailClient({ id: propId, initialApply = false }) {
   const routeParams = useParams();
@@ -41,6 +51,9 @@ export default function InternshipDetailClient({ id: propId, initialApply = fals
   const [accessGate, setAccessGate] = useState(null);
   const [alreadyApplied, setAlreadyApplied] = useState(false);
   const [applicationStatus, setApplicationStatus] = useState(null);
+  const [applicationRequirements, setApplicationRequirements] = useState(null);
+  const [topRequirementNotice, setTopRequirementNotice] = useState(null);
+  const [checkingRequirements, setCheckingRequirements] = useState(false);
   const [showApplyModal, setShowApplyModal] = useState(false);
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
@@ -63,6 +76,8 @@ export default function InternshipDetailClient({ id: propId, initialApply = fals
     setAccessGate(null);
     setAlreadyApplied(false);
     setApplicationStatus(null);
+    setApplicationRequirements(null);
+    setTopRequirementNotice(null);
     setIsBookmarked(false);
 
     const token = tokenStorage.getAccessToken();
@@ -81,13 +96,20 @@ export default function InternshipDetailClient({ id: propId, initialApply = fals
       internshipService.getByIdStrict(internshipId),
       applicationService.getMyApplications().catch(() => []),
       apiRequest("/internship-actions/my-actions").catch(() => null),
+      authService.getCurrentUser().catch(() => null),
     ])
-      .then(([detailRes, myApps, actions]) => {
+      .then(([detailRes, myApps, actions, currentUser]) => {
         if (!isMounted) return;
         const internshipData = detailRes?.data || detailRes;
         setIsBookmarked(Boolean(actions?.data?.some((action) =>
           action.saved && String(action.internship?._id || action.internship) === String(internshipId)
         )));
+
+        let nextRequirements = null;
+        if (currentUser && (!currentUser.role || currentUser.role === "student")) {
+          nextRequirements = evaluateStudentApplicationRequirements(currentUser);
+          setApplicationRequirements(nextRequirements);
+        }
 
         if (!internshipData) {
           setError("Internship not found or no longer available.");
@@ -106,8 +128,17 @@ export default function InternshipDetailClient({ id: propId, initialApply = fals
             if (existing) {
               setAlreadyApplied(true);
               setApplicationStatus(existing.status);
-            } else if (initialApply && tokenStorage.getAccessToken() && internshipData.status === "active" && !internshipData.applicationUrl) {
-              setShowApplyModal(true);
+            } else if (
+              initialApply &&
+              tokenStorage.getAccessToken() &&
+              internshipData.status === "active" &&
+              !internshipData.applicationUrl
+            ) {
+              if (!nextRequirements || nextRequirements.canApply) {
+                setShowApplyModal(true);
+              } else {
+                setTopRequirementNotice(nextRequirements);
+              }
             }
           }
         }
@@ -135,6 +166,44 @@ export default function InternshipDetailClient({ id: propId, initialApply = fals
       isMounted = false;
     };
   }, [internshipId, initialApply]);
+
+  const showRequirementsBanner = (requirements) => {
+    setApplicationRequirements(requirements);
+    setTopRequirementNotice(requirements);
+    if (typeof window !== "undefined" && typeof window.scrollTo === "function") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  const handleSubmitApplicationClick = async () => {
+    let requirements = applicationRequirements;
+    if (!requirements) {
+      setCheckingRequirements(true);
+      try {
+        const currentUser = await authService.getCurrentUser().catch(() => null);
+        if (currentUser && (!currentUser.role || currentUser.role === "student")) {
+          requirements = evaluateStudentApplicationRequirements(currentUser);
+        }
+      } finally {
+        setCheckingRequirements(false);
+      }
+    }
+
+    if (requirements && !requirements.canApply) {
+      showRequirementsBanner(requirements);
+      return;
+    }
+
+    setTopRequirementNotice(null);
+    setShowApplyModal(true);
+  };
+
+  const handleExternalApplyClick = (event) => {
+    if (applicationRequirements && !applicationRequirements.canApply) {
+      event.preventDefault();
+      showRequirementsBanner(applicationRequirements);
+    }
+  };
 
   const handleApplicationSubmitted = (createdApp) => {
     setAlreadyApplied(true);
@@ -178,6 +247,112 @@ export default function InternshipDetailClient({ id: propId, initialApply = fals
         )}
 
         <div className="p-4 sm:p-6 lg:p-8 max-w-5xl mx-auto w-full space-y-6">
+          {/* Prominent Top Notification for Unmet Application Requirements */}
+          {topRequirementNotice && !topRequirementNotice.canApply && (
+            <section
+              role="alert"
+              aria-live="polite"
+              data-testid="top-application-requirements-banner"
+              className="rounded-2xl border-2 border-amber-300 bg-amber-50 p-5 sm:p-6 shadow-md space-y-4"
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex items-start gap-3.5 min-w-0">
+                  <div className="w-11 h-11 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                    <ShieldCheck className="w-6 h-6" />
+                  </div>
+                  <div className="space-y-1 min-w-0">
+                    <h2 className="text-base sm:text-lg font-extrabold text-amber-950">
+                      Complete Requirements Before Submitting Your Application
+                    </h2>
+                    <p className="text-xs sm:text-sm text-amber-900 leading-relaxed">
+                      {topRequirementNotice.message}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setTopRequirementNotice(null)}
+                  aria-label="Dismiss application requirements notification"
+                  className="p-1.5 rounded-lg text-amber-700 hover:bg-amber-100 transition-colors shrink-0 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="rounded-xl bg-white/95 border border-amber-200 px-4 py-3 flex items-center justify-between gap-3">
+                  <span className="text-xs sm:text-sm font-semibold text-slate-700">
+                    Verification Status
+                  </span>
+                  <span
+                    className={`text-xs font-bold px-2.5 py-1 rounded-full ${
+                      topRequirementNotice.verificationApproved
+                        ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                        : "bg-amber-100 text-amber-900 border border-amber-300"
+                    }`}
+                  >
+                    {formatVerificationStatusLabel(
+                      topRequirementNotice.verificationStatus,
+                      topRequirementNotice.verificationApproved
+                    )}
+                  </span>
+                </div>
+                <div className="rounded-xl bg-white/95 border border-amber-200 px-4 py-3 flex items-center justify-between gap-3">
+                  <span className="text-xs sm:text-sm font-semibold text-slate-700">
+                    Profile Completion
+                  </span>
+                  <span
+                    className={`text-xs font-bold px-2.5 py-1 rounded-full ${
+                      topRequirementNotice.profileComplete
+                        ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                        : "bg-amber-100 text-amber-900 border border-amber-300"
+                    }`}
+                  >
+                    {topRequirementNotice.completionPercentage}% / 100%
+                  </span>
+                </div>
+              </div>
+
+              {!topRequirementNotice.profileComplete &&
+                topRequirementNotice.missingFields?.length > 0 && (
+                  <div className="rounded-xl bg-white/95 border border-amber-200 p-4 space-y-2">
+                    <p className="text-xs font-bold text-slate-800">
+                      Missing Required Profile Fields ({topRequirementNotice.missingFields.length}):
+                    </p>
+                    <ul className="flex flex-wrap gap-2">
+                      {topRequirementNotice.missingFields.map((field) => (
+                        <li
+                          key={field}
+                          className="px-2.5 py-1 rounded-lg bg-amber-100/80 border border-amber-200 text-xs font-medium text-amber-950"
+                        >
+                          {field}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <Link
+                  href="/settings"
+                  data-testid="top-gate-complete-profile-link"
+                  className="px-5 py-2.5 rounded-xl bg-[#4B9C93] hover:bg-[#3d867e] text-white text-xs sm:text-sm font-bold shadow-xs transition-colors"
+                >
+                  Complete Profile
+                </Link>
+                {!topRequirementNotice.verificationApproved && (
+                  <Link
+                    href="/verification"
+                    data-testid="top-gate-verification-link"
+                    className="px-5 py-2.5 rounded-xl bg-white hover:bg-amber-100 text-amber-950 border border-amber-300 text-xs sm:text-sm font-bold shadow-2xs transition-colors"
+                  >
+                    Verification Centre
+                  </Link>
+                )}
+              </div>
+            </section>
+          )}
+
           {/* Navigation Bar */}
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
@@ -582,6 +757,7 @@ export default function InternshipDetailClient({ id: propId, initialApply = fals
                             href={internship.applicationUrl}
                             target="_blank"
                             rel="noopener noreferrer"
+                            onClick={handleExternalApplyClick}
                             className="w-full py-2.5 bg-[#4B9C93] hover:bg-[#3d867e] text-white text-xs font-bold rounded-xl transition-colors shadow-2xs inline-flex items-center justify-center gap-2"
                           >
                             Apply on Recruiter Portal
@@ -590,8 +766,9 @@ export default function InternshipDetailClient({ id: propId, initialApply = fals
                         ) : (
                           <button
                             type="button"
-                            onClick={() => setShowApplyModal(true)}
-                            className="w-full py-2.5 bg-[#4B9C93] hover:bg-[#3d867e] text-white text-xs font-bold rounded-xl transition-colors shadow-2xs inline-flex items-center justify-center gap-2 cursor-pointer"
+                            onClick={handleSubmitApplicationClick}
+                            disabled={checkingRequirements}
+                            className="w-full py-2.5 bg-[#4B9C93] hover:bg-[#3d867e] text-white text-xs font-bold rounded-xl transition-colors shadow-2xs inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-75"
                           >
                             <Briefcase className="w-4 h-4" />
                             Submit Application

@@ -9,7 +9,7 @@ import {
   validateAndSnapshotSubmission,
   validateStudentResumeAccess,
 } from '../utils/applicationQuestions.js';
-import { evaluateStudentEligibility } from '../utils/studentVerificationPolicy.js';
+import { evaluateStudentApplicationGate } from '../utils/studentVerificationPolicy.js';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -51,20 +51,17 @@ export const applicationController = {
         });
       }
 
-      const hasVerificationMetadata =
-        student.collegeIdVerified !== undefined ||
-        student.studentVerificationStatus !== undefined ||
-        student.graduationYearVerified !== undefined;
-      if (hasVerificationMetadata) {
-        const eligibility = evaluateStudentEligibility(student);
-        if (!eligibility.canApply) {
-          return res.status(403).json({
-            success: false,
-            code: eligibility.blockCode || 'VERIFICATION_REQUIRED',
-            message: eligibility.blockMessage,
-            data: { eligibility },
-          });
-        }
+      const gate = evaluateStudentApplicationGate(student);
+      if (!gate.canApply) {
+        return res.status(403).json({
+          success: false,
+          code: gate.code || 'VERIFICATION_REQUIRED',
+          message: gate.message,
+          data: {
+            eligibility: gate.eligibility,
+            requirements: gate.requirements,
+          },
+        });
       }
 
       if (internship.status && internship.status !== 'active') {

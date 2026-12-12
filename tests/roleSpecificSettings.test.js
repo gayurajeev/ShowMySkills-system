@@ -4,8 +4,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcryptjs';
+import express from 'express';
+import http from 'node:http';
+import jwt from 'jsonwebtoken';
 
-import { User } from '../api/src/models/User.js';
+import { User, STUDENT_EXPERIENCE_LEVELS as SERVER_STUDENT_EXPERIENCE_LEVELS } from '../api/src/models/User.js';
+import authRoutes from '../api/src/routes/authRoutes.js';
+import { noSqlSanitizer, xssSanitizer, hppProtection } from '../api/src/middleware/security.js';
+import { validateProfileUpdate } from '../api/src/validators/authValidator.js';
 import { userService } from '../api/src/services/userService.js';
 import { authController } from '../api/src/controllers/authController.js';
 import { userController } from '../api/src/controllers/userController.js';
@@ -13,7 +19,15 @@ import {
   getSettingsConfigForRole,
   buildProfileUpdatePayload,
   buildNotificationUpdatePayload,
+  parseCommaSeparatedInterests,
+  formatInterestsInput,
+  mapUserToSettingsProfile,
+  normalizeOptionalWebUrl,
+  STUDENT_EXPERIENCE_LEVELS,
 } from '../web/src/features/settings/roleSettingsConfig.mjs';
+import { getMissingStudentProfileFields } from '../web/src/features/profile/profileUtils.mjs';
+import { sanitizeProfileUpdate } from '../api/src/utils/profileUpdateSanitizer.js';
+import { validateRoleSettingsPayload } from '../api/src/utils/roleSettingsPolicy.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const settingsPagePath = path.resolve(__dirname, '../web/src/app/settings/page.jsx');
@@ -526,4 +540,460 @@ test('Security & Sessions: getMe sanitizes sensitive fields and returns activeSe
   assert.equal(resAll.statusCode, 200);
   assert.equal(resAll.body.data.activeSessionCount, 0);
   assert.equal(dbAdmin.refreshTokens.length, 0);
+});
+
+test('Student Settings Interests: parses comma-separated values, trims whitespace, ignores empty entries, and persists on User model', () => {
+  assert.ok(User.schema.paths.interests, 'User schema must include interests array field');
+
+  assert.deepEqual(
+    parseCommaSeparatedInterests(' Machine Learning ,  , Cloud Systems , , Web Dev , '),
+    ['Machine Learning', 'Cloud Systems', 'Web Dev']
+  );
+  assert.equal(
+    formatInterestsInput(['Machine Learning', 'Cloud Systems']),
+    'Machine Learning, Cloud Systems'
+  );
+
+  const payload = buildProfileUpdatePayload('student', {
+    name: 'Dev Student',
+    interests: '  AI  , , Distributed Systems,  UI/UX  , ',
+  });
+  assert.deepEqual(payload.interests, ['AI', 'Distributed Systems', 'UI/UX']);
+
+  const sanitizedFromArray = sanitizeProfileUpdate({
+    interests: [' Robotics ', '  ', '', 'Embedded Systems  '],
+  });
+  assert.deepEqual(sanitizedFromArray.interests, ['Robotics', 'Embedded Systems']);
+
+  const sanitizedFromString = sanitizeProfileUpdate({
+    interests: '  Security,  , DevOps , ',
+  });
+  assert.deepEqual(sanitizedFromString.interests, ['Security', 'DevOps']);
+
+  // Allowed for students, rejected for non-student roles
+  assert.doesNotThrow(() =>
+    validateRoleSettingsPayload('student', { interests: ['AI', 'Systems'] }, { role: 'student' })
+  );
+  assert.throws(
+    () => validateRoleSettingsPayload('company', { interests: ['AI'] }, { role: 'company' }),
+    (err) => err.statusCode === 403
+  );
+
+  const roleSettingsConfigSource = fs.readFileSync(
+    path.resolve(__dirname, '../web/src/features/settings/roleSettingsConfig.mjs'),
+    'utf-8'
+  );
+  assert.ok(settingsPageSource.includes('id="settings-student-interests"'));
+  assert.ok(settingsPageSource.includes('mapUserToSettingsProfile('));
+  assert.ok(roleSettingsConfigSource.includes('interests: formatInterestsInput(user.interests)'));
+});
+
+test('Student Experience Level: exposes student-relevant options, accepts them in validator & schema, and preserves legacy stored values', async () => {
+  assert.deepEqual(STUDENT_EXPERIENCE_LEVELS, SERVER_STUDENT_EXPERIENCE_LEVELS);
+  for (const option of [
+    'Fresher',
+    'Freelancer',
+    'Personal Projects',
+    'Internship Experience',
+    'Entry-level',
+    'Experienced',
+  ]) {
+    assert.ok(STUDENT_EXPERIENCE_LEVELS.includes(option), `Expected ${option} in STUDENT_EXPERIENCE_LEVELS`);
+  }
+  assert.equal(STUDENT_EXPERIENCE_LEVELS.includes('Beginner'), false);
+  assert.equal(STUDENT_EXPERIENCE_LEVELS.includes('Intermediate'), false);
+
+  // Settings UI renders STUDENT_EXPERIENCE_LEVELS and preserves legacy stored values
+  assert.ok(settingsPageSource.includes('STUDENT_EXPERIENCE_LEVELS.map'));
+  assert.ok(settingsPageSource.includes('!STUDENT_EXPERIENCE_LEVELS.includes(profile.experienceLevel)'));
+
+  // Validator + Mongoose schema accept new options and legacy values ('Beginner', 'Intermediate'), rejecting unknown
+  for (const validVal of ['Fresher', 'Personal Projects', 'Internship Experience', 'Entry-level', 'Experienced', 'Beginner', 'Intermediate', '']) {
+    let passed = false;
+    const res = createMockResponse();
+    validateProfileUpdate({ body: { name: 'Student', experienceLevel: validVal } }, res, () => {
+      passed = true;
+    });
+    assert.equal(passed, true, `validateProfileUpdate should accept "${validVal}"`);
+
+    const userDoc = new User({ name: 'Student', email: 'exp@uni.edu', password: 'hash', role: 'student', experienceLevel: validVal });
+    await userDoc.validate();
+  }
+
+  let rejected = false;
+  const badRes = {
+    statusCode: 200,
+    status(c) { this.statusCode = c; return this; },
+    json() { rejected = true; },
+  };
+  let nextCalled = false;
+  validateProfileUpdate({ body: { name: 'Student', experienceLevel: 'InvalidTier' } }, badRes, () => {
+    nextCalled = true;
+  });
+  assert.equal(nextCalled, false);
+  assert.equal(rejected, true);
+  assert.equal(badRes.statusCode, 400);
+});
+
+test('Student Profile Save & Reload: skills, projects, certifications, achievements, interests, experienceLevel persist and yield 100% completion', async (t) => {
+  const apiClientSource = fs.readFileSync(
+    path.resolve(__dirname, '../web/src/services/apiClient.js'),
+    'utf-8'
+  );
+  assert.ok(apiClientSource.includes('cache: "no-store"'));
+
+  // URL normalization handles bare domains & blocks javascript:
+  assert.deepEqual(normalizeOptionalWebUrl('github.com/student/repo', 'Repository URL'), {
+    isValid: true,
+    value: 'https://github.com/student/repo',
+  });
+  assert.equal(normalizeOptionalWebUrl('javascript:alert(1)', 'Portfolio URL').isValid, false);
+
+  const origFindById = User.findById;
+  const origFindByIdAndUpdate = User.findByIdAndUpdate;
+
+  let storedUser = {
+    _id: 'stu-persist-1',
+    name: 'Dev Student',
+    email: 'dev@uni.edu',
+    role: 'student',
+    profileIcon: '/uploads/avatars/dev.png',
+    resumeUrl: '/uploads/resumes/dev.pdf',
+    completionPercentage: 30,
+    skills: [],
+    interests: [],
+    projects: [],
+    certifications: [],
+    achievements: [],
+  };
+
+  const wrapUserDoc = (obj) => ({
+    ...obj,
+    toObject: () => ({ ...obj }),
+    save: async function () {
+      storedUser = { ...obj };
+      return this;
+    },
+  });
+
+  User.findById = (id) => {
+    const doc = id === storedUser._id ? wrapUserDoc(storedUser) : null;
+    const promise = Promise.resolve(doc);
+    promise.select = async () => doc;
+    return promise;
+  };
+  User.findByIdAndUpdate = (id, update) => {
+    if (id === storedUser._id && update?.$set) {
+      storedUser = { ...storedUser, ...update.$set };
+    }
+    const updatedDoc = wrapUserDoc(storedUser);
+    return {
+      select: async () => updatedDoc,
+    };
+  };
+
+  t.after(() => {
+    User.findById = origFindById;
+    User.findByIdAndUpdate = origFindByIdAndUpdate;
+  });
+
+  const payload = buildProfileUpdatePayload('student', {
+    name: 'Dev Student',
+    headline: 'Backend Developer',
+    college: 'IIIT',
+    course: 'B.Tech',
+    branch: 'CSE',
+    location: 'Kochi',
+    gradYear: '2027',
+    experienceLevel: 'Internship Experience',
+    phone: '+91 9876543210',
+    bio: '',
+    openToWorkMessage: '',
+    portfolioUrl: '',
+    github: '',
+    linkedin: '',
+    interests: ' Systems ,  , AI , Cloud , ',
+    skills: [{ name: 'Node.js', level: 'Intermediate' }],
+    projects: [
+      {
+        id: 'proj-1',
+        title: 'CampusAPI',
+        description: 'Fast REST API',
+        tags: 'Node, MongoDB',
+        repoUrl: 'github.com/student/campus-api',
+        liveUrl: '',
+      },
+    ],
+    certifications: [
+      { name: 'Node Certified', issuingOrganization: 'OpenJS', validationDate: '2026-02-15' },
+    ],
+    achievements: [{ achievement: 'Hackathon Finalist', year: '2025' }],
+  });
+
+  let validated = false;
+  const req = { body: structuredClone(payload) };
+  validateProfileUpdate(req, createMockResponse(), () => {
+    validated = true;
+  });
+  assert.equal(validated, true);
+
+  const saved = await userService.updateProfile(storedUser._id, req.body, { actorRole: 'student' });
+  assert.equal(saved.completionPercentage, 100);
+  assert.equal(saved.experienceLevel, 'Internship Experience');
+  assert.deepEqual(saved.interests, ['Systems', 'AI', 'Cloud']);
+  assert.deepEqual(saved.skills, [{ name: 'Node.js', level: 'intermediate' }]);
+  assert.equal(saved.projects[0].title, 'CampusAPI');
+  assert.equal(saved.projects[0].repoUrl, 'https://github.com/student/campus-api');
+  assert.equal(saved.certifications[0].name, 'Node Certified');
+  assert.equal(saved.achievements[0].achievement, 'Hackathon Finalist');
+
+  // Reopen Settings / Profile via GET /auth/me equivalent
+  const reloaded = await userService.getCurrentUserById(storedUser._id);
+  assert.equal(reloaded.completionPercentage, 100);
+  assert.deepEqual(getMissingStudentProfileFields(reloaded), []);
+
+  const hydratedSettings = mapUserToSettingsProfile(reloaded, {
+    countryCode: '+91',
+    phoneNumber: '9876543210',
+  });
+  assert.equal(hydratedSettings.experienceLevel, 'Internship Experience');
+  assert.equal(hydratedSettings.interests, 'Systems, AI, Cloud');
+  assert.deepEqual(hydratedSettings.skills, [{ name: 'Node.js', level: 'intermediate' }]);
+  assert.equal(hydratedSettings.projects[0].title, 'CampusAPI');
+  assert.equal(hydratedSettings.projects[0].tags, 'Node, MongoDB');
+  assert.equal(hydratedSettings.certifications[0].name, 'Node Certified');
+  assert.equal(hydratedSettings.certifications[0].validationDate, '2026-02-15');
+  assert.equal(hydratedSettings.achievements[0].achievement, 'Hackathon Finalist');
+  assert.equal(hydratedSettings.achievements[0].year, '2025');
+});
+
+test('Full HTTP Express Round-Trip: PUT /api/auth/me -> DB -> GET /api/auth/me preserves all student scalar, link, list, and media fields', async (t) => {
+  const storedUser = new User({
+    role: 'student',
+    name: 'Initial Student',
+    email: 'roundtrip.student@example.com',
+    password: 'HashedPassword123!',
+    college: 'Model Engineering College',
+    graduationYear: 2027,
+    graduationYearVerified: true,
+    collegeIdVerified: true,
+    studentVerificationStatus: 'approved',
+    profileIcon: '/uploads/avatars/student-avatar.png',
+    resumeUrl: '/uploads/resumes/student-resume.pdf',
+  });
+
+  const makeQuery = (fn) => (...args) => {
+    const query = {
+      select() { return query; },
+      then(resolve, reject) { return Promise.resolve().then(() => fn(...args)).then(resolve, reject); },
+    };
+    return query;
+  };
+
+  const origFindById = User.findById;
+  const origFindByIdAndUpdate = User.findByIdAndUpdate;
+  User.findById = makeQuery(() => storedUser);
+  User.findByIdAndUpdate = makeQuery(async (_id, update) => {
+    const flat = update?.$set || update || {};
+    const candidate = new User({ ...storedUser.toObject(), ...flat, password: 'HashedPassword123!' });
+    await candidate.validate();
+    Object.assign(storedUser, flat);
+    return storedUser;
+  });
+  storedUser.save = async function () {
+    await this.validate();
+    return this;
+  };
+
+  const app = express();
+  app.use(express.json({ limit: '100kb' }));
+  app.use(noSqlSanitizer);
+  app.use(xssSanitizer);
+  app.use(hppProtection);
+  app.use('/api/auth', authRoutes);
+  app.use((err, _req, res, _next) => {
+    res.status(err.statusCode || 500).json({ success: false, message: err.message });
+  });
+
+  const server = http.createServer(app);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = server.address().port;
+
+  t.after(() => {
+    server.close();
+    User.findById = origFindById;
+    User.findByIdAndUpdate = origFindByIdAndUpdate;
+  });
+
+  const token = jwt.sign(
+    { sub: String(storedUser._id), role: 'student' },
+    process.env.JWT_SECRET || 'dev_secret_key_showmyskills_2026'
+  );
+
+  // Even when a verified student payload includes the unchanged graduationYear, save must succeed
+  const formState = {
+    name: 'Asha Student',
+    headline: 'Full-Stack & Systems Engineer',
+    phone: '+91 9876543210',
+    location: 'Kochi, Kerala',
+    college: 'Model Engineering College',
+    course: 'B.Tech',
+    branch: 'Computer Science',
+    department: 'Computer Science',
+    gradYear: '2027',
+    graduationYear: 2027,
+    graduationYearLocked: false,
+    experienceLevel: 'Personal Projects',
+    openToWorkMessage: 'Seeking backend internships',
+    bio: 'Building resilient distributed APIs & React UIs.',
+    github: 'github.com/asha-dev',
+    portfolioUrl: 'asha.dev',
+    linkedin: 'linkedin.com/in/asha-dev',
+    interests: ' Systems , AI ,  , Open Source ',
+    skills: [
+      { name: 'Node.js', level: 'Advanced' },
+      { name: 'TypeScript', level: 'Intermediate' },
+    ],
+    projects: [
+      {
+        id: 'p-1',
+        title: 'SkillBridge',
+        description: 'Peer mentoring & portfolio workspace',
+        tags: 'Next.js, Express, MongoDB',
+        repoUrl: 'github.com/asha-dev/skillbridge',
+        liveUrl: 'skillbridge.example.com',
+      },
+    ],
+    certifications: [
+      { name: 'AWS Cloud Practitioner', issuingOrganization: 'AWS', validationDate: '2026-01-15' },
+    ],
+    achievements: [{ achievement: 'SIH Finalist', year: '2025' }],
+  };
+
+  const payload = buildProfileUpdatePayload('student', formState);
+  const putRes = await fetch(`http://127.0.0.1:${port}/api/auth/me`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(payload),
+  });
+  const putJson = await putRes.json();
+  assert.equal(putRes.status, 200);
+  assert.equal(putJson.success, true);
+
+  const afterSave = mapUserToSettingsProfile(putJson.data, {
+    countryCode: '+91',
+    phoneNumber: '9876543210',
+  });
+  assert.equal(afterSave.headline, 'Full-Stack & Systems Engineer');
+  assert.equal(afterSave.location, 'Kochi, Kerala');
+  assert.equal(afterSave.course, 'B.Tech');
+  assert.equal(afterSave.branch, 'Computer Science');
+  assert.equal(afterSave.gradYear, '2027');
+  assert.equal(afterSave.experienceLevel, 'Personal Projects');
+  assert.equal(afterSave.openToWorkMessage, 'Seeking backend internships');
+  assert.equal(afterSave.bio, 'Building resilient distributed APIs & React UIs.');
+  assert.equal(afterSave.github, 'https://github.com/asha-dev');
+  assert.equal(afterSave.portfolioUrl, 'https://asha.dev');
+  assert.equal(afterSave.linkedin, 'https://linkedin.com/in/asha-dev');
+  assert.equal(afterSave.interests, 'Systems, AI, Open Source');
+  assert.deepEqual(afterSave.skills, [
+    { name: 'Node.js', level: 'advanced' },
+    { name: 'TypeScript', level: 'intermediate' },
+  ]);
+  assert.equal(afterSave.projects[0].title, 'SkillBridge');
+  assert.equal(afterSave.projects[0].tags, 'Next.js, Express, MongoDB');
+  assert.equal(afterSave.certifications[0].validationDate, '2026-01-15');
+  assert.equal(afterSave.achievements[0].year, '2025');
+  assert.equal(afterSave.profileIcon, '/uploads/avatars/student-avatar.png');
+  assert.equal(afterSave.resumeUrl, '/uploads/resumes/student-resume.pdf');
+
+  // Reopen Settings: GET /api/auth/me must return the exact persisted data
+  const getRes = await fetch(`http://127.0.0.1:${port}/api/auth/me`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const getJson = await getRes.json();
+  assert.equal(getRes.status, 200);
+  assert.equal(getJson.success, true);
+
+  const reloaded = mapUserToSettingsProfile(getJson.data, {
+    countryCode: '+91',
+    phoneNumber: '9876543210',
+  });
+  assert.deepEqual(reloaded, afterSave);
+
+  // Student with valid PDF resume + at least one skill reaches 100% WITHOUT projects, certifications, or achievements
+  const withoutOptionalListsPayload = buildProfileUpdatePayload('student', {
+    ...formState,
+    bio: '',
+    openToWorkMessage: '',
+    portfolioUrl: '',
+    github: '',
+    linkedin: '',
+    interests: '',
+    projects: [],
+    certifications: [],
+    achievements: [],
+  });
+  const withoutListsRes = await fetch(`http://127.0.0.1:${port}/api/auth/me`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify(withoutOptionalListsPayload),
+  });
+  const withoutListsJson = await withoutListsRes.json();
+  assert.equal(withoutListsRes.status, 200);
+  assert.equal(withoutListsJson.data.completionPercentage, 100);
+  assert.deepEqual(getMissingStudentProfileFields(withoutListsJson.data), []);
+
+  // Missing or non-PDF resume prevents 100% completion
+  storedUser.resumeUrl = '/uploads/resumes/legacy.docx';
+  const legacyResumeReload = await userService.getCurrentUserById(storedUser._id);
+  assert.equal(legacyResumeReload.completionPercentage, 75);
+  assert.deepEqual(getMissingStudentProfileFields(legacyResumeReload), ['Resume']);
+  storedUser.resumeUrl = '/uploads/resumes/student-resume.pdf';
+
+  // Trying to modify or clear a verified graduation year must still fail with 403
+  const modifyRes = await fetch(`http://127.0.0.1:${port}/api/auth/me`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ headline: 'Tamper Attempt', graduationYear: 2030 }),
+  });
+  assert.equal(modifyRes.status, 403);
+
+  const clearRes = await fetch(`http://127.0.0.1:${port}/api/auth/me`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ headline: 'Clear Attempt', graduationYear: '' }),
+  });
+  assert.equal(clearRes.status, 403);
+});
+
+test('Settings UI & mapper contracts: confirmed server state only, visible load errors, no tags/department corruption', () => {
+  // Mapper preserves string tags and does not leak course into department
+  const mapped = mapUserToSettingsProfile({
+    course: 'B.Tech',
+    branch: '',
+    projects: [{ title: 'P1', tags: 'React, Node' }],
+  });
+  assert.equal(mapped.department, '');
+  assert.equal(mapped.projects[0].tags, 'React, Node');
+
+  const built = buildProfileUpdatePayload('student', {
+    name: 'Student',
+    achievements: [{ achievement: 'Winner', year: 'not-a-year' }],
+  });
+  assert.equal(built.achievements[0].year, null);
+
+  // Settings page loads directly from /auth/me with explicit error + retry handling
+  assert.match(settingsPageSource, /await apiRequest\("\/auth\/me", "GET"\)/);
+  assert.match(settingsPageSource, /profileLoadError/);
+  assert.match(settingsPageSource, /Unable to load profile settings/);
+
+  // Settings page refuses to fake success or update cached state unless server returns confirmed data
+  assert.match(
+    settingsPageSource,
+    /if \(!res \|\| res\.success !== true \|\| !savedUser \|\| typeof savedUser !== "object"\)/
+  );
+  assert.doesNotMatch(settingsPageSource, /syncCachedUser\(savedUser \|\| payload\)/);
+  assert.match(settingsPageSource, /setProfile\(\(current\) => \(\{\s*\.\.\.current,\s*name: e\.target\.value\s*\}\)\)/);
+  assert.match(settingsPageSource, /statusRes\.data\.graduationYearVerified \|\|\s*statusRes\.data\.status === "approved" \|\|\s*lockedFromUser/);
 });

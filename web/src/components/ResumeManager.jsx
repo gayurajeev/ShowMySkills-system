@@ -35,7 +35,7 @@ export default function ResumeManager({ resumeUrl, onUploaded }) {
       if (!uploadedUrl) {
         throw new Error("The upload completed without returning a resume link.");
       }
-      onUploaded(uploadedUrl);
+      onUploaded(uploadedUrl, response?.data);
     } catch (uploadError) {
       setError(uploadError.message || "Resume upload failed. Please try again.");
     } finally {

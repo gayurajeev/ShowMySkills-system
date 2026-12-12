@@ -1,3 +1,8 @@
+import {
+  calculateProfileCompletion,
+  getMissingStudentProfileFields,
+} from './profileCompletion.js';
+
 export const PENDING_DISCOVERY_ACTION_LIMIT = 5;
 
 export const STUDENT_VERIFICATION_STATUSES = Object.freeze([
@@ -257,5 +262,99 @@ export function evaluateStudentEligibility(
     blockCode: 'VERIFICATION_REQUIRED',
     discoveryBlockCode: 'VERIFICATION_REQUIRED',
     blockMessage,
+  };
+}
+
+/**
+ * Enforce both application submission prerequisites for students:
+ * 1) approved student identity verification (and non-expired graduation year)
+ * 2) 100% profile completion (with at least one skill; bio/URLs/open-to-work optional).
+ */
+export function evaluateStudentApplicationGate(
+  user,
+  { referenceDate = new Date(), latestRequest = null } = {}
+) {
+  const eligibility = evaluateStudentEligibility(user, { referenceDate, latestRequest });
+  if (!user || eligibility.role !== 'student') {
+    return {
+      canApply: false,
+      code: eligibility.blockCode || 'FORBIDDEN',
+      message: eligibility.blockMessage || 'Only eligible student accounts can submit internship applications.',
+      eligibility,
+      requirements: {
+        verificationApproved: false,
+        verificationStatus: eligibility.verificationStatus,
+        profileComplete: false,
+        completionPercentage: 0,
+        missingProfileFields: [],
+      },
+    };
+  }
+
+  const plainUser = typeof user.toObject === 'function' ? user.toObject() : user;
+  const verificationApproved = Boolean(
+    eligibility.isVerified &&
+      eligibility.verificationStatus === 'approved' &&
+      !eligibility.graduationExpired
+  );
+  const completionPercentage = calculateProfileCompletion(plainUser);
+  const missingProfileFields = getMissingStudentProfileFields(plainUser);
+  const profileComplete = completionPercentage >= 100 && missingProfileFields.length === 0;
+
+  if (eligibility.graduationExpired) {
+    return {
+      canApply: false,
+      code: 'GRADUATION_EXPIRED',
+      message: eligibility.blockMessage,
+      eligibility,
+      requirements: {
+        verificationApproved: false,
+        verificationStatus: eligibility.verificationStatus,
+        profileComplete,
+        completionPercentage,
+        missingProfileFields,
+      },
+    };
+  }
+
+  let canApply = true;
+  let code = null;
+  let message = '';
+
+  if (!verificationApproved && !profileComplete) {
+    canApply = false;
+    code = 'VERIFICATION_REQUIRED';
+    message = `Before submitting an application, your student identity verification must be approved and your profile completion must reach 100% (currently ${completionPercentage}%).`;
+  } else if (!verificationApproved) {
+    canApply = false;
+    code = 'VERIFICATION_REQUIRED';
+    message =
+      eligibility.verificationStatus === 'pending'
+        ? 'Your student identity verification must be approved before you can submit an application.'
+        : eligibility.blockMessage;
+  } else if (!profileComplete) {
+    canApply = false;
+    code = 'PROFILE_INCOMPLETE';
+    const previewMissing = missingProfileFields.slice(0, 4).join(', ');
+    const moreSuffix = missingProfileFields.length > 4 ? ', and more' : '';
+    const missingDetail = previewMissing ? ` Missing: ${previewMissing}${moreSuffix}.` : '';
+    message = `Complete your student profile to 100% in Settings before applying (currently ${completionPercentage}%).${missingDetail}`;
+  }
+
+  return {
+    canApply,
+    code,
+    message,
+    eligibility: {
+      ...eligibility,
+      canApply,
+    },
+    requirements: {
+      verificationApproved,
+      verificationStatus: eligibility.verificationStatus,
+      profileComplete,
+      completionPercentage,
+      missingProfileFields,
+    },
   };
 }

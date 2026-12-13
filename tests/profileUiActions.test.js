@@ -5,10 +5,14 @@ import {
   DEFAULT_PHONE_COUNTRY_CODE,
   PHONE_COUNTRY_CODES,
   PHONE_COUNTRY_PLACEHOLDER,
+  calculateStudentProfileCompletion,
+  getCircularProgressMetrics,
   getCompletionBannerState,
   formatProfileData,
   getMissingStudentProfileFields,
+  getProfileDisplayDetails,
   parseProfilePhone,
+  toSafeHttpUrl,
   triggerCompletionAction,
   validateAndFormatProfilePhone,
 } from "../web/src/features/profile/profileUtils.mjs";
@@ -42,9 +46,15 @@ test("profile page navigates edit, upload resume, and completion actions to /set
   assert.doesNotMatch(header, /data\.headline|data\.openToWorkMessage|primarySkills/);
   assert.doesNotMatch(header, /Camera|Change profile picture|type="file"|onAvatarFile/);
   assert.match(page, /<SkillsCard skills=\{data\.skillsList\} \/>/);
+  assert.match(page, /<ProfileDetailsCards data=\{data\} \/>/);
   assert.match(banner, /onClick=\{handleComplete\}/);
   assert.match(banner, /triggerCompletionAction\(onComplete\)/);
   assert.match(banner, /getCompletionBannerState\(percentage, missingFields\)/);
+  assert.match(banner, /getCircularProgressMetrics\(displayPercentage/);
+  assert.match(banner, /role="progressbar"/);
+  assert.match(banner, /prefers-reduced-motion: reduce/);
+  assert.match(banner, /motion-reduce:transition-none/);
+  assert.match(banner, /requestAnimationFrame/);
   assert.match(banner, /hidden=\{!visible\}/);
   assert.match(banner, /aria-hidden=\{!visible\}/);
   assert.match(banner, /visible \? "flex" : "hidden"/);
@@ -52,6 +62,120 @@ test("profile page navigates edit, upload resume, and completion actions to /set
   assert.match(banner, /Missing: \{missingFields\.join\(", "\)\}/);
   assert.doesNotMatch(banner, /Still needed:/);
   assert.doesNotMatch(banner, /profile-editor-dialog/);
+});
+
+test("profile completion circular chart calculates accurate ring metrics and animates with reduced-motion guard", () => {
+  const zero = getCircularProgressMetrics(0, 34);
+  const full = getCircularProgressMetrics(100, 34);
+  const partial = getCircularProgressMetrics(75, 34);
+
+  assert.equal(zero.percentage, 0);
+  assert.equal(zero.strokeDashoffset, zero.circumference);
+  assert.equal(full.percentage, 100);
+  assert.equal(full.strokeDashoffset, 0);
+  assert.equal(partial.percentage, 75);
+  assert.ok(partial.strokeDashoffset > 0 && partial.strokeDashoffset < partial.circumference);
+  assert.equal(getCircularProgressMetrics("130%").percentage, 100);
+  assert.equal(getCircularProgressMetrics(-12).percentage, 0);
+});
+
+test("profile sections hide empty placeholders and display Settings details conditionally with safe links", async () => {
+  const about = await read("../web/src/features/profile/AboutCard.jsx");
+  const skills = await read("../web/src/features/profile/SkillsCard.jsx");
+  const projects = await read("../web/src/features/profile/ProjectsCard.jsx");
+  const reputation = await read("../web/src/features/profile/ReputationCard.jsx");
+  const detailsCard = await read("../web/src/features/profile/ProfileDetailsCards.jsx");
+
+  // No empty cards or "No ... added" placeholders
+  assert.match(about, /if \(!clean\) return null/);
+  assert.match(skills, /if \(validSkills\.length === 0\) return null/);
+  assert.doesNotMatch(skills, /No skills added yet/);
+  assert.match(projects, /if \(validProjects\.length === 0\) return null/);
+  assert.doesNotMatch(projects, /No projects added yet/);
+  assert.match(reputation, /if \(score <= 0 && metrics\.length === 0\) return null/);
+  assert.doesNotMatch(reputation, /No detailed metrics are available yet/);
+
+  // Details / Certifications / Achievements cards render conditionally and use rel="noopener noreferrer"
+  assert.match(detailsCard, /details\.hasDetailsCardContent &&/);
+  assert.match(detailsCard, /details\.certifications\.length > 0/);
+  assert.match(detailsCard, /details\.achievements\.length > 0/);
+  assert.match(detailsCard, /rel="noopener noreferrer"/);
+
+  // formatProfileData does not fabricate headline or openToWorkMessage when blank
+  const blankFormatted = formatProfileData({ name: "Riya", email: "riya@uni.edu" });
+  assert.equal(blankFormatted.headline, "");
+  assert.equal(blankFormatted.openToWorkMessage, "");
+
+  // getProfileDisplayDetails omits empty, null, whitespace-only values and unsafe URLs
+  const emptyDetails = getProfileDisplayDetails({
+    phone: "   ",
+    headline: null,
+    course: "",
+    branch: "  ",
+    graduationYear: null,
+    experienceLevel: "",
+    githubUrl: "javascript:alert(1)",
+    portfolioUrl: "   ",
+    linkedinUrl: "data:text/html,hi",
+    openToWorkMessage: "  ",
+    interests: [" ", null],
+    certifications: [{ name: "  ", issuingOrganization: "" }],
+    achievements: [{ achievement: "   ", year: "" }],
+  });
+  assert.equal(emptyDetails.hasDetailsCardContent, false);
+  assert.deepEqual(emptyDetails.detailItems, []);
+  assert.deepEqual(emptyDetails.links, []);
+  assert.deepEqual(emptyDetails.interests, []);
+  assert.deepEqual(emptyDetails.certifications, []);
+  assert.deepEqual(emptyDetails.achievements, []);
+
+  // Safe clickable link validation
+  assert.equal(toSafeHttpUrl("javascript:alert(1)"), "");
+  assert.equal(toSafeHttpUrl("github.com/student-dev"), "https://github.com/student-dev");
+  assert.equal(toSafeHttpUrl("https://portfolio.example.com"), "https://portfolio.example.com/");
+
+  // Populated Settings fields are extracted cleanly in full formatted profile view
+  const populated = formatProfileData({
+    name: "Asha",
+    email: "asha@uni.edu",
+    phone: "+91 9876543210",
+    headline: "Full-Stack Developer",
+    course: "B.Tech",
+    branch: "Computer Science",
+    graduationYear: 2027,
+    experienceLevel: "Internship Experience",
+    githubUrl: "github.com/asha",
+    portfolioUrl: "https://asha.dev",
+    linkedinUrl: "https://linkedin.com/in/asha",
+    openToWorkMessage: "Open to Summer 2027 SWE roles",
+    interests: ["Systems", "AI"],
+    certifications: [{ name: "AWS CCP", issuingOrganization: "AWS", validationDate: "2026-01-15" }],
+    achievements: [{ achievement: "SIH Finalist", year: 2025 }],
+  });
+  const fullDetails = getProfileDisplayDetails(populated);
+  assert.equal(fullDetails.hasDetailsCardContent, true);
+  assert.equal(fullDetails.headline, "Full-Stack Developer");
+  assert.equal(fullDetails.openToWorkMessage, "Open to Summer 2027 SWE roles");
+  assert.deepEqual(
+    fullDetails.detailItems.map((i) => [i.label, i.value]),
+    [
+      ["Phone", "+91 9876543210"],
+      ["Course", "B.Tech"],
+      ["Branch", "Computer Science"],
+      ["Graduation Year", "2027"],
+      ["Experience Level", "Internship Experience"],
+    ]
+  );
+  assert.deepEqual(fullDetails.links, [
+    { key: "github", label: "GitHub", href: "https://github.com/asha" },
+    { key: "portfolio", label: "Portfolio", href: "https://asha.dev/" },
+    { key: "linkedin", label: "LinkedIn", href: "https://linkedin.com/in/asha" },
+  ]);
+  assert.deepEqual(fullDetails.interests, ["Systems", "AI"]);
+  assert.deepEqual(fullDetails.certifications, [
+    { name: "AWS CCP", issuingOrganization: "AWS", validationDate: "2026-01-15" },
+  ]);
+  assert.deepEqual(fullDetails.achievements, [{ achievement: "SIH Finalist", year: "2025" }]);
 });
 
 test("student Settings camera opens avatar picker and saves the returned profile icon", async () => {
@@ -156,7 +280,7 @@ test("completion helper reports fields missing under the backend student policy"
   assert.deepEqual(missingNonPdfResume, ["Resume"]);
 
   // Projects, certifications, achievements, and optional profile fields (bio, openToWorkMessage, portfolioUrl, githubUrl, linkedinUrl, interests) are not required for 100%
-  const complete = getMissingStudentProfileFields({
+  const requiredOnlyStudent = {
     name: "Student",
     headline: "Engineer",
     location: "City",
@@ -167,8 +291,28 @@ test("completion helper reports fields missing under the backend student policy"
     graduationYear: 2027,
     skills: [{ name: "JavaScript" }],
     resumeUrl: "/uploads/resumes/student.pdf",
-  });
-  assert.deepEqual(complete, []);
+    bio: "",
+    openToWorkMessage: "",
+    portfolioUrl: "",
+    githubUrl: "",
+    linkedinUrl: "",
+    interests: [],
+    projects: [],
+    certifications: [],
+    achievements: [],
+    completionPercentage: 80, // stale score from legacy calculation
+  };
+  assert.deepEqual(getMissingStudentProfileFields(requiredOnlyStudent), []);
+  assert.equal(calculateStudentProfileCompletion(requiredOnlyStudent), 100);
+  assert.equal(formatProfileData(requiredOnlyStudent).completionPercentage, 100);
+  assert.equal(
+    calculateStudentProfileCompletion({ ...requiredOnlyStudent, resumeUrl: "" }),
+    75
+  );
+  assert.equal(
+    calculateStudentProfileCompletion({ ...requiredOnlyStudent, skills: [] }),
+    80
+  );
 });
 
 test("student profile phone helpers default to +91, sort countries alphabetically, preserve numbers, and enforce country code", () => {

@@ -15,7 +15,7 @@ const [{ default: mongoose }, { default: User }, { default: Conversation }, { de
   import('../src/app.js'),
 ]);
 
-const makeUser = (role, suffix) => ({
+const makeUser = (role, suffix, overrides = {}) => ({
   _id: new mongoose.Types.ObjectId(),
   name: `Local Chat Test ${suffix}`,
   email: `local-chat-${suffix}-${new mongoose.Types.ObjectId()}@example.invalid`,
@@ -23,6 +23,13 @@ const makeUser = (role, suffix) => ({
   password: 'not-a-login-credential',
   role,
   emailVerified: true,
+  ...(role === 'student'
+    ? {
+        collegeIdVerified: true,
+        studentVerificationStatus: 'approved',
+      }
+    : {}),
+  ...overrides,
 });
 
 const authHeaders = (user) => ({
@@ -43,10 +50,18 @@ test('chat operations require conversation membership for student and company us
   assert.equal(mongoose.connection.name, 'showmyskills_dev');
 
   const student = makeUser('student', 'student');
+  const unverifiedStudent = makeUser('student', 'unverified-student', {
+    collegeIdVerified: false,
+    studentVerificationStatus: 'not_submitted',
+  });
+  const pendingStudent = makeUser('student', 'pending-student', {
+    collegeIdVerified: false,
+    studentVerificationStatus: 'pending',
+  });
   const company = makeUser('company', 'company');
   const outsideStudent = makeUser('student', 'outside-student');
   const outsideCompany = makeUser('company', 'outside-company');
-  const users = [student, company, outsideStudent, outsideCompany];
+  const users = [student, unverifiedStudent, pendingStudent, company, outsideStudent, outsideCompany];
   const conversationId = new mongoose.Types.ObjectId();
   const missingConversationId = new mongoose.Types.ObjectId();
   const conversationIds = [conversationId];
@@ -157,6 +172,24 @@ test('chat operations require conversation membership for student and company us
     const studentConversations = await request('/conversations', student);
     assert.equal(studentConversations.response.status, 200);
     assert.equal(studentConversations.json.data.length, 1);
+
+    for (const restrictedStudent of [unverifiedStudent, pendingStudent]) {
+      const convAttempt = await request('/conversations', restrictedStudent);
+      assert.equal(convAttempt.response.status, 403);
+      assert.equal(convAttempt.json.code, 'VERIFICATION_REQUIRED');
+
+      const messagesAttempt = await request(`/conversations/${conversationId}/messages`, restrictedStudent);
+      assert.equal(messagesAttempt.response.status, 403);
+
+      const sendAttempt = await request('/messages', restrictedStudent, 'POST', {
+        conversationId: conversationId.toString(),
+        text: 'Should be blocked',
+      });
+      assert.equal(sendAttempt.response.status, 403);
+
+      const readAttempt = await request(`/conversations/${conversationId}/read`, restrictedStudent, 'PUT');
+      assert.equal(readAttempt.response.status, 403);
+    }
   } finally {
     if (server) await new Promise((resolve) => server.close(resolve));
     await Message.deleteMany({ conversationId: { $in: conversationIds } });

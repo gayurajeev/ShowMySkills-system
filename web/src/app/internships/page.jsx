@@ -23,6 +23,7 @@ import {
   BadgeCheck,
   LogIn,
   ArrowRight,
+  ShieldAlert,
 } from "lucide-react";
 
 import DashboardSidebar from "@/components/DashboardSidebar";
@@ -30,6 +31,7 @@ import DashboardHeader from "@/components/DashboardHeader";
 import StudentVerificationReminderModal from "@/components/StudentVerificationReminderModal";
 import CompanyLogo from "@/components/CompanyLogo";
 import InternshipCard from "@/features/internships/InternshipCard";
+import SavedInternshipsView from "@/features/internships/SavedInternshipsView";
 import { apiRequest, getApiBaseUrl, tokenStorage } from "@/services/apiClient";
 import { useAuth } from "@/hooks/useAuth";
 import { VERIFICATION_REMINDER_DESCRIPTION } from "@/features/verification/reminderModalUtils.mjs";
@@ -76,7 +78,7 @@ const EMPTY_FILTERS = {
 
 export default function InternshipsPage() {
   const router = useRouter();
-  const { user: authUser } = useAuth();
+  const { user: authUser, authResolved } = useAuth();
   const [cards, setCards] = useState([]);
   const [allInternships, setAllInternships] = useState([]);
   const [pagination, setPagination] = useState({
@@ -240,22 +242,26 @@ export default function InternshipsPage() {
 
   useEffect(() => {
     mounted.current = true;
-    fetchInternships();
-    fetchMyActions();
-
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const tabParam = params.get("tab");
       if (tabParam && tabParam.toLowerCase() === "saved") {
-        setActiveTab("Saved");
+        router.replace("/student/saved");
+        return () => {
+          mounted.current = false;
+          requestedPages.current.clear();
+        };
       }
     }
+
+    fetchInternships();
+    fetchMyActions();
 
     return () => {
       mounted.current = false;
       requestedPages.current.clear();
     };
-  }, [fetchInternships, fetchMyActions]);
+  }, [fetchInternships, fetchMyActions, router]);
 
   // Load next batch when deck is running low
   const loadMoreInternships = useCallback(async () => {
@@ -768,6 +774,40 @@ export default function InternshipsPage() {
                 </motion.div>
               )}
             </AnimatePresence>
+            {authResolved &&
+              authUser?.role === "student" &&
+              effectiveStudentEligibility &&
+              !effectiveStudentEligibility.isVerified &&
+              activeTab === "Internships" && (
+                <div
+                  data-testid="unverified-browsing-banner"
+                  role="status"
+                  className="mb-3 w-full rounded-2xl border border-amber-200 bg-amber-50/95 px-4 py-3 text-amber-950 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                >
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-sm font-bold text-amber-950">
+                        {effectiveStudentEligibility.graduationExpired
+                          ? "Graduation Eligibility Expired"
+                          : effectiveStudentEligibility.verificationStatus === "pending"
+                          ? "Verification Pending — Browsing Mode"
+                          : "Unverified Account — Browsing Mode"}
+                      </p>
+                      <p className="text-[11px] sm:text-xs text-amber-900 mt-0.5 leading-relaxed">
+                        Verify your profile to get access to all student features.
+                      </p>
+                    </div>
+                  </div>
+                  <Link
+                    href="/verification"
+                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#0F4C45] hover:bg-[#135D54] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors"
+                  >
+                    <span>Verify Profile</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+              )}
             <div className="flex items-center gap-2.5 sm:gap-3">
             {/* Search Input Container */}
             <div className="flex-1 relative flex items-center bg-white border-2 border-[#E5E6E5] rounded-full h-11 sm:h-12 px-4 sm:px-5 shadow-xs focus-within:border-[#4B9C93] focus-within:ring-2 focus-within:ring-[#4B9C93]/15 transition-all">
@@ -1156,158 +1196,27 @@ export default function InternshipsPage() {
             </div>
           ) : activeTab === "Saved" ? (
             /* ──────────────── SAVED INTERNSHIPS VIEW ──────────────── */
-            <div className="w-full max-w-[720px] flex flex-col gap-4 mb-8">
-              <div className="flex items-center justify-between mb-2">
-                <div>
-                  <h2 className="text-xl font-bold text-gray-900">
-                    Saved Internships
-                  </h2>
-                </div>
-                <span className="text-xs font-semibold bg-[#E6F7F3] text-[#4B9C93] px-3 py-1 rounded-full">
-                  {filteredSavedItems.length} Saved
-                </span>
-              </div>
-
-              {loadingActions ? (
-                <div className="py-16 flex flex-col items-center justify-center gap-3 text-sm text-gray-500">
-                  <div className="w-8 h-8 border-4 border-[#4B9C93]/20 border-t-[#4B9C93] rounded-full animate-spin" />
-                  Loading your saved internships...
-                </div>
-              ) : filteredSavedItems.length > 0 ? (
-                filteredSavedItems.map((item) => {
-                  const intern = item.internship;
-                  const isAccepted = item.decision === "accepted";
-                  const detailHref = `/internships/details?id=${encodeURIComponent(intern._id)}`;
-                  const recruiter = intern.postedBy?._id || intern.postedBy;
-
-                  return (
-                    <motion.div
-                      key={intern._id}
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="relative bg-white rounded-2xl p-5 border border-gray-200 shadow-sm hover:shadow-md transition-shadow flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
-                    >
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-1">
-                          <h3 className="font-bold text-gray-900 text-base truncate">
-                            <Link
-                              href={detailHref}
-                              onClick={handleDetailLinkClick}
-                              className="hover:text-[#4B9C93] transition-colors after:absolute after:inset-0 after:rounded-2xl"
-                            >
-                              {intern.role || "Internship"}
-                            </Link>
-                          </h3>
-                          {intern.isVerified && (
-                            <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#4B9C93] bg-[#E6F7F3] px-2 py-0.5 rounded-full">
-                              <BadgeCheck className="w-3 h-3" />
-                              Verified
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-2 text-sm font-medium text-gray-600 mb-2">
-                          <CompanyLogo src={intern.companyLogo} companyName={intern.company || "Company"}
-                            className="w-6 h-6 rounded-md object-contain" fallbackClassName="w-6 h-6 rounded-md bg-teal-50 text-[#2b8a78] grid place-items-center text-[10px]" />
-                          {intern.company || "Company"}
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-gray-500 mb-3">
-                          <span className="inline-flex items-center gap-1">
-                            <Monitor className="w-3.5 h-3.5 text-gray-400" />
-                            {formatWorkMode(intern.mode)}
-                          </span>
-                          {formatLocation(intern.location, intern.mode) && (
-                            <span className="inline-flex items-center gap-1">
-                              <MapPin className="w-3.5 h-3.5 text-gray-400" />
-                              {formatLocation(intern.location, intern.mode)}
-                            </span>
-                          )}
-                          <span className="inline-flex items-center gap-1">
-                            <Wallet className="w-3.5 h-3.5 text-gray-400" />
-                            {formatStipend(intern)}
-                          </span>
-                          <span className="inline-flex items-center gap-1">
-                            <CalendarDays className="w-3.5 h-3.5 text-gray-400" />
-                            {intern.duration || "N/A"}
-                          </span>
-                        </div>
-
-                        {/* Skills */}
-                        {Array.isArray(intern.skills) && intern.skills.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5">
-                            {intern.skills.slice(0, 4).map((skill) => (
-                              <span
-                                key={skill}
-                                className="text-[10px] font-semibold text-[#4B9C93] bg-[#E6F7F3] px-2.5 py-0.5 rounded-full"
-                              >
-                                {skill}
-                              </span>
-                            ))}
-                            {intern.skills.length > 4 && (
-                              <span className="text-[10px] text-gray-400 self-center">
-                                +{intern.skills.length - 4} more
-                              </span>
-                            )}
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Action buttons */}
-                      <div className="relative flex flex-wrap items-center gap-2 self-end sm:self-center">
-                        {isAccepted && (
-                          <span className="text-xs font-semibold text-[#4B9C93] bg-[#E6F7F3] px-3.5 py-2 rounded-full flex items-center gap-1.5 border border-[#4B9C93]/20">
-                            <CheckCircle className="w-4 h-4" />
-                            Accepted
-                          </span>
-                        )}
-                        <Link href={`${detailHref}&apply=1`}
-                          className="px-4 py-2 bg-[#4B9C93] text-white text-xs font-semibold rounded-full hover:bg-[#3d867e]">
-                          Apply
-                        </Link>
-                        {recruiter && (
-                          <Link href={`/student/chats?${new URLSearchParams({ user: recruiter, name: intern.company || "Hiring Team" })}`}
-                            className="px-3 py-2 border border-gray-200 rounded-full text-xs font-semibold text-gray-600">
-                            Chat with Company
-                          </Link>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handleUnsave(intern._id, intern.role)
-                          }
-                          className="px-3 py-2 text-red-500 hover:bg-red-50 hover:border-red-300 border border-red-200 text-xs font-semibold rounded-full transition-all flex items-center gap-1 cursor-pointer"
-                          title="Remove from saved"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          Unsave
-                        </button>
-                      </div>
-                    </motion.div>
-                  );
-                })
-              ) : (
-                <div className="bg-white rounded-2xl p-10 border border-gray-200 shadow-sm text-center flex flex-col items-center">
-                  <div className="w-14 h-14 rounded-full bg-[#E6F7F3] flex items-center justify-center text-[#4B9C93] mb-4">
-                    <Bookmark className="w-7 h-7" />
-                  </div>
-                  <h3 className="text-lg font-bold text-gray-900 mb-1">
-                    No saved internships
-                  </h3>
-                  <p className="text-sm text-gray-500 max-w-[320px] mb-5">
-                    Click the bookmark button on any internship card in the Discovery Deck to save it here.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("Internships")}
-                    className="px-6 py-2.5 rounded-full bg-[#4B9C93] text-white text-sm font-semibold hover:bg-[#3d867e] transition-all"
-                  >
-                    Go to Discovery Deck
-                  </button>
-                </div>
+            <SavedInternshipsView
+              savedItems={filteredSavedItems}
+              totalSavedCount={savedItems.length}
+              loading={loadingActions}
+              isBlocked={Boolean(
+                authResolved &&
+                  authUser?.role === "student" &&
+                  effectiveStudentEligibility &&
+                  !effectiveStudentEligibility.canViewSavedInternships
               )}
-            </div>
+              isGraduationExpired={Boolean(effectiveStudentEligibility?.graduationExpired)}
+              blockedMessage={
+                effectiveStudentEligibility?.graduationExpired
+                  ? effectiveStudentEligibility.blockMessage
+                  : ""
+              }
+              hasSearchFilter={Boolean(searchQuery.trim())}
+              onUnsave={handleUnsave}
+              onDetailClick={handleDetailLinkClick}
+              onBrowseInternships={() => setActiveTab("Internships")}
+            />
           ) : activeTab === "Accepted" ? (
             /* ──────────────── ACCEPTED INTERNSHIPS VIEW ──────────────── */
             <div className="w-full max-w-[720px] flex flex-col gap-4 mb-8">

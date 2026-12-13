@@ -93,6 +93,16 @@ export function buildVerificationReminderMessage(blockCode, status = 'not_submit
   return 'Verify your student profile with your college ID to unlock internship details, saving, and unlimited discovery actions.';
 }
 
+export const STUDENT_ELIGIBILITY_USER_SELECT =
+  'role graduationYear graduationYearVerified collegeIdVerified studentVerificationStatus pendingVerificationActionCount collegeIdDocument collegeIdDocumentFileId';
+
+export function buildRestrictedFeatureMessage(eligibility, featureLabel) {
+  if (eligibility?.graduationExpired) {
+    return buildVerificationReminderMessage('GRADUATION_EXPIRED', eligibility.verificationStatus);
+  }
+  return `Student profile verification is required to ${featureLabel}.`;
+}
+
 export function evaluateStudentEligibility(
   user,
   { pendingActionCount = 0, referenceDate = new Date(), latestRequest = null } = {}
@@ -111,6 +121,8 @@ export function evaluateStudentEligibility(
       canBrowseListings: true,
       canOpenDetails: false,
       canSaveInternships: false,
+      canViewSavedInternships: false,
+      canUseChats: false,
       canApply: false,
       canSwipeDiscover: false,
       canUseRestrictedStudentFeatures: false,
@@ -135,6 +147,8 @@ export function evaluateStudentEligibility(
       canBrowseListings: true,
       canOpenDetails: true,
       canSaveInternships: true,
+      canViewSavedInternships: true,
+      canUseChats: true,
       canApply: false,
       canSwipeDiscover: true,
       canUseRestrictedStudentFeatures: true,
@@ -182,6 +196,8 @@ export function evaluateStudentEligibility(
       canBrowseListings: true,
       canOpenDetails: false,
       canSaveInternships: false,
+      canViewSavedInternships: false,
+      canUseChats: false,
       canApply: false,
       canSwipeDiscover: false,
       canUseRestrictedStudentFeatures: false,
@@ -205,6 +221,8 @@ export function evaluateStudentEligibility(
       canBrowseListings: true,
       canOpenDetails: true,
       canSaveInternships: true,
+      canViewSavedInternships: true,
+      canUseChats: true,
       canApply: true,
       canSwipeDiscover: true,
       canUseRestrictedStudentFeatures: true,
@@ -215,8 +233,6 @@ export function evaluateStudentEligibility(
   }
 
   if (verificationStatus === 'pending') {
-    const limitReached = effectivePendingActions >= PENDING_DISCOVERY_ACTION_LIMIT;
-    const discoveryBlockCode = limitReached ? 'PENDING_ACTION_LIMIT_REACHED' : null;
     return {
       authenticated: true,
       role: 'student',
@@ -230,15 +246,14 @@ export function evaluateStudentEligibility(
       canBrowseListings: true,
       canOpenDetails: false,
       canSaveInternships: false,
+      canViewSavedInternships: false,
+      canUseChats: false,
       canApply: false,
-      canSwipeDiscover: !limitReached,
+      canSwipeDiscover: true,
       canUseRestrictedStudentFeatures: false,
       blockCode: 'VERIFICATION_REQUIRED',
-      discoveryBlockCode,
-      blockMessage: buildVerificationReminderMessage(
-        limitReached ? 'PENDING_ACTION_LIMIT_REACHED' : 'VERIFICATION_REQUIRED',
-        'pending'
-      ),
+      discoveryBlockCode: null,
+      blockMessage: buildVerificationReminderMessage('VERIFICATION_REQUIRED', 'pending'),
     };
   }
 
@@ -256,11 +271,13 @@ export function evaluateStudentEligibility(
     canBrowseListings: true,
     canOpenDetails: false,
     canSaveInternships: false,
+    canViewSavedInternships: false,
+    canUseChats: false,
     canApply: false,
-    canSwipeDiscover: false,
+    canSwipeDiscover: true,
     canUseRestrictedStudentFeatures: false,
     blockCode: 'VERIFICATION_REQUIRED',
-    discoveryBlockCode: 'VERIFICATION_REQUIRED',
+    discoveryBlockCode: null,
     blockMessage,
   };
 }

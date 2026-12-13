@@ -1293,7 +1293,7 @@ test('Application Gate: requires BOTH approved student verification AND 100% pro
   assert.ok(approvedNoSkill.missingFields.includes('At least one skill'));
   assert.match(approvedNoSkill.message, /100%/);
 
-  // Optional fields (projects, certifications, achievements, bio, openToWorkMessage, portfolioUrl, githubUrl, linkedinUrl, interests) omitted still allow applying
+  // Optional fields (projects, certifications, achievements, bio, openToWorkMessage, portfolioUrl, githubUrl, linkedinUrl, interests) omitted still allow applying even if cached score was stale
   const eligibleWithoutOptional = evaluateStudentApplicationRequirements(
     makeEligibleStudent({
       bio: '',
@@ -1305,9 +1305,12 @@ test('Application Gate: requires BOTH approved student verification AND 100% pro
       projects: [],
       certifications: [],
       achievements: [],
+      completionPercentage: 80,
     })
   );
   assert.equal(eligibleWithoutOptional.canApply, true);
+  assert.equal(eligibleWithoutOptional.completionPercentage, 100);
+  assert.deepEqual(eligibleWithoutOptional.missingFields, []);
 
   // Missing or non-PDF resume blocks applying in UI eligibility helper
   const nonPdfResumeGate = evaluateStudentApplicationRequirements(

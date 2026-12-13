@@ -3,13 +3,12 @@ import Internship from '../models/Internship.js';
 import InternshipAction from '../models/InternshipAction.js';
 import User from '../models/User.js';
 import {
-  PENDING_DISCOVERY_ACTION_LIMIT,
-  buildVerificationReminderMessage,
+  STUDENT_ELIGIBILITY_USER_SELECT,
+  buildRestrictedFeatureMessage,
   evaluateStudentEligibility,
 } from '../utils/studentVerificationPolicy.js';
 
-const STUDENT_ELIGIBILITY_SELECT =
-  'role graduationYear graduationYearVerified collegeIdVerified studentVerificationStatus pendingVerificationActionCount collegeIdDocument collegeIdDocumentFileId';
+const STUDENT_ELIGIBILITY_SELECT = STUDENT_ELIGIBILITY_USER_SELECT;
 
 export const updateInternshipAction = async (req, res, next) => {
   try {
@@ -83,65 +82,7 @@ export const updateInternshipAction = async (req, res, next) => {
       });
     }
 
-    let nextEligibility = eligibility;
-
-    if (isDecisionAction && !eligibility.isVerified) {
-      if (eligibility.verificationStatus !== 'pending') {
-        return res.status(403).json({
-          success: false,
-          code: 'VERIFICATION_REQUIRED',
-          message: eligibility.blockMessage,
-          data: { eligibility },
-        });
-      }
-
-      if (decisionCount >= PENDING_DISCOVERY_ACTION_LIMIT || !eligibility.canSwipeDiscover) {
-        const maxedEligibility = evaluateStudentEligibility(student, {
-          pendingActionCount: Math.max(decisionCount, PENDING_DISCOVERY_ACTION_LIMIT),
-        });
-        return res.status(403).json({
-          success: false,
-          code: 'PENDING_ACTION_LIMIT_REACHED',
-          message: buildVerificationReminderMessage('PENDING_ACTION_LIMIT_REACHED', 'pending'),
-          data: { eligibility: maxedEligibility },
-        });
-      }
-
-      // Sync historical decision floor if needed, then claim 1 action slot atomically
-      if (decisionCount > Number(student.pendingVerificationActionCount || 0)) {
-        await User.findByIdAndUpdate(req.user.id, {
-          $max: { pendingVerificationActionCount: decisionCount },
-        });
-      }
-
-      const claimedUser = await User.findOneAndUpdate(
-        {
-          _id: req.user.id,
-          pendingVerificationActionCount: { $lt: PENDING_DISCOVERY_ACTION_LIMIT },
-        },
-        { $inc: { pendingVerificationActionCount: 1 } },
-        { new: true }
-      ).select(STUDENT_ELIGIBILITY_SELECT);
-
-      if (!claimedUser) {
-        const maxedEligibility = evaluateStudentEligibility(student, {
-          pendingActionCount: PENDING_DISCOVERY_ACTION_LIMIT,
-        });
-        return res.status(403).json({
-          success: false,
-          code: 'PENDING_ACTION_LIMIT_REACHED',
-          message: buildVerificationReminderMessage('PENDING_ACTION_LIMIT_REACHED', 'pending'),
-          data: { eligibility: maxedEligibility },
-        });
-      }
-
-      nextEligibility = evaluateStudentEligibility(claimedUser, {
-        pendingActionCount: Math.max(
-          decisionCount + 1,
-          Number(claimedUser.pendingVerificationActionCount || 0)
-        ),
-      });
-    }
+    const nextEligibility = eligibility;
 
     const update = isDecisionAction
       ? { decision: normalizedAction }
@@ -191,9 +132,33 @@ export const getMyInternshipActions = async (req, res, next) => {
       ? evaluateStudentEligibility(student, { pendingActionCount: decisionCount })
       : null;
 
+    const wantsSavedOnly =
+      req.query?.saved === 'true' ||
+      req.query?.tab === 'saved' ||
+      req.query?.view === 'saved';
+
+    if (wantsSavedOnly && eligibility && !eligibility.canViewSavedInternships) {
+      return res.status(403).json({
+        success: false,
+        code: eligibility.blockCode || 'VERIFICATION_REQUIRED',
+        message: buildRestrictedFeatureMessage(eligibility, 'view saved internships'),
+        eligibility,
+      });
+    }
+
+    const sanitizedActions =
+      eligibility && !eligibility.canViewSavedInternships
+        ? actions
+            .filter((entry) => entry?.decision === 'accepted' || entry?.decision === 'rejected')
+            .map((entry) => {
+              const plain = typeof entry.toObject === 'function' ? entry.toObject() : { ...entry };
+              return { ...plain, saved: false };
+            })
+        : actions;
+
     return res.json({
       success: true,
-      data: actions,
+      data: sanitizedActions,
       eligibility,
     });
   } catch (error) {

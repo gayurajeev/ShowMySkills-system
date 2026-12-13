@@ -491,10 +491,17 @@ export default function DashboardHeader({
 
             {/* Wishlist Button */}
             <Link
-              href="/student/internships?tab=saved"
+              href="/student/saved"
               id="header-wishlist-btn"
               aria-label="View saved internships wishlist"
-              title="Saved Internships"
+              title={
+                hasSession &&
+                user &&
+                !user.collegeIdVerified &&
+                String(user.studentVerificationStatus || "").toLowerCase() !== "approved"
+                  ? "Saved Internships (Student verification required)"
+                  : "Saved Internships"
+              }
               className="w-9 h-9 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-500 hover:text-[#4B9C93] transition-colors cursor-pointer group"
             >
               <Heart className="w-4 h-4 transition-transform group-hover:scale-110" />

@@ -208,6 +208,8 @@ export function deriveStudentEligibilityFromUser(user, referenceDate = new Date(
       graduationExpired: false,
       canOpenDetails: true,
       canSaveInternships: true,
+      canViewSavedInternships: true,
+      canUseChats: true,
       canSwipeDiscover: true,
       blockCode: null,
       discoveryBlockCode: null,
@@ -216,7 +218,7 @@ export function deriveStudentEligibilityFromUser(user, referenceDate = new Date(
   }
 
   const rawStatus = String(user.studentVerificationStatus || "").trim().toLowerCase();
-  const isApproved = rawStatus === "approved";
+  const isApproved = user.collegeIdVerified === true || rawStatus === "approved";
   const verificationStatus = isApproved ? "approved" : rawStatus || "not_submitted";
   const parsedGradYear = Number(user.graduationYear);
   const hasGradYear =
@@ -238,6 +240,8 @@ export function deriveStudentEligibilityFromUser(user, referenceDate = new Date(
       graduationExpired: true,
       canOpenDetails: false,
       canSaveInternships: false,
+      canViewSavedInternships: false,
+      canUseChats: false,
       canSwipeDiscover: false,
       blockCode: "GRADUATION_EXPIRED",
       discoveryBlockCode: "GRADUATION_EXPIRED",
@@ -247,8 +251,7 @@ export function deriveStudentEligibilityFromUser(user, referenceDate = new Date(
   }
 
   const canOpenDetails = isApproved;
-  const pendingCount = Number(user.pendingVerificationActionCount || 0);
-  const canSwipeDiscover = isApproved || (verificationStatus === "pending" && pendingCount < 5);
+  const canSwipeDiscover = true;
 
   return {
     role: "student",
@@ -257,9 +260,11 @@ export function deriveStudentEligibilityFromUser(user, referenceDate = new Date(
     graduationExpired: false,
     canOpenDetails,
     canSaveInternships: isApproved,
+    canViewSavedInternships: isApproved,
+    canUseChats: isApproved,
     canSwipeDiscover,
     blockCode: isApproved ? null : "VERIFICATION_REQUIRED",
-    discoveryBlockCode: isApproved ? null : verificationStatus === "pending" && !canSwipeDiscover ? "PENDING_ACTION_LIMIT_REACHED" : "VERIFICATION_REQUIRED",
+    discoveryBlockCode: null,
     blockMessage: VERIFICATION_REMINDER_DESCRIPTION,
   };
 }
@@ -327,35 +332,7 @@ export function resolveStudentActionGate({ eligibility, action } = {}) {
     normalized === "left" ||
     normalized === "skipped"
   ) {
-    if (eligibility.verificationStatus === "pending" && !eligibility.canSwipeDiscover) {
-      return {
-        blocked: true,
-        banner: {
-          code: "PENDING_ACTION_LIMIT_REACHED",
-          title: "Verification pending — 5-action limit reached",
-          message:
-            eligibility.blockMessage ||
-            "You have used all 5 discovery actions allowed while verification is pending. Complete or await verification to unlock unlimited discovery actions.",
-          ctaLabel: "View Verification",
-          href: "/verification",
-        },
-      };
-    }
-
-    if (!eligibility.canSwipeDiscover) {
-      return {
-        blocked: true,
-        banner: {
-          code: eligibility.discoveryBlockCode || "VERIFICATION_REQUIRED",
-          title: "Verify your student profile to interact",
-          message:
-            eligibility.blockMessage ||
-            "Submit your student ID verification in Verification Centre to accept or skip internships.",
-          ctaLabel: "Verify Profile",
-          href: "/verification",
-        },
-      };
-    }
+    return { blocked: false, banner: null };
   }
 
   return { blocked: false, banner: null };

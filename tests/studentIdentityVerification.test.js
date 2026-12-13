@@ -11,7 +11,13 @@ import InternshipAction from '../api/src/models/InternshipAction.js';
 import { verificationController } from '../api/src/controllers/verificationController.js';
 import { adminController } from '../api/src/controllers/adminController.js';
 import { internshipDetails } from '../api/src/controllers/internshipController.js';
-import { updateInternshipAction } from '../api/src/controllers/internshipActionController.js';
+import {
+  getMyInternshipActions,
+  updateInternshipAction,
+} from '../api/src/controllers/internshipActionController.js';
+import { bookmarkController } from '../api/src/controllers/bookmarkController.js';
+import { bookmarkService } from '../api/src/services/bookmarkService.js';
+import { requireVerifiedStudentChatAccess } from '../api/src/controllers/chatController.js';
 import { applicationController } from '../api/src/controllers/applicationController.js';
 import { storageService } from '../api/src/services/storageService.js';
 import {
@@ -556,38 +562,35 @@ test('Internship Access Policy: Guest, Unverified, Pending (5-action cap), Appro
   assert.equal(pendingSaveRes.statusCode, 403);
   assert.equal(pendingSaveRes.body.code, 'VERIFICATION_REQUIRED');
 
-  // 3. Pending student gets 5 server-counted Accept/Reject actions; 6th blocked with 403 PENDING_ACTION_LIMIT_REACHED
-  for (let i = 1; i <= 5; i++) {
-    const res = createMockRes();
-    await updateInternshipAction(
-      {
-        params: { id: internshipId },
-        body: { action: i % 2 === 0 ? 'rejected' : 'accepted' },
-        user: { id: studentId, role: 'student' },
-      },
-      res,
-      () => {}
-    );
-    assert.equal(res.statusCode, 200);
-    assert.equal(res.body.eligibility.remainingPendingActions, 5 - i);
+  // 3. Unverified & pending students can freely Accept/Reject (Skip/Accept) without a notification banner or action cap
+  for (const status of ['not_submitted', 'pending']) {
+    currentMockStudent = {
+      ...currentMockStudent,
+      collegeIdVerified: false,
+      studentVerificationStatus: status,
+    };
+    for (let i = 1; i <= 6; i++) {
+      const action = i % 2 === 0 ? 'rejected' : 'accepted';
+      const uiGate = resolveStudentActionGate({
+        eligibility: deriveStudentEligibilityFromUser(currentMockStudent),
+        action,
+      });
+      assert.equal(uiGate.blocked, false);
+      assert.equal(uiGate.banner, null);
+
+      const res = createMockRes();
+      await updateInternshipAction(
+        {
+          params: { id: internshipId },
+          body: { action },
+          user: { id: studentId, role: 'student' },
+        },
+        res,
+        () => {}
+      );
+      assert.equal(res.statusCode, 200);
+    }
   }
-
-  const sixthRes = createMockRes();
-  await updateInternshipAction(
-    { params: { id: internshipId }, body: { action: 'accepted' }, user: { id: studentId, role: 'student' } },
-    sixthRes,
-    () => {}
-  );
-  assert.equal(sixthRes.statusCode, 403);
-  assert.equal(sixthRes.body.code, 'PENDING_ACTION_LIMIT_REACHED');
-
-  // UI helper detects limit reached cleanly
-  const limitGate = resolveStudentActionGate({
-    eligibility: evaluateStudentEligibility(currentMockStudent, { pendingActionCount: 5 }),
-    action: 'accepted',
-  });
-  assert.equal(limitGate.blocked, true);
-  assert.equal(limitGate.banner.href, '/verification');
 
   // 4. Approved non-expired student unlocks details & saving
   currentMockStudent = {
@@ -957,10 +960,11 @@ test('Student verification reminder modal: centered blurred dialog, navigation, 
 });
 
 test('Verification reminder wording & discovery card detail-click stays on discovery page for unverified/pending students', async () => {
-  // 1. Wording consistently mentions front image + optional back image or one PDF showing both sides
-  assert.match(VERIFICATION_REMINDER_DESCRIPTION, /front of your student ID/i);
-  assert.match(VERIFICATION_REMINDER_DESCRIPTION, /back as a second image/i);
-  assert.match(VERIFICATION_REMINDER_DESCRIPTION, /one PDF showing both sides/i);
+  // 1. Shortened popup copy prompts students concisely to upload their college ID
+  assert.equal(
+    VERIFICATION_REMINDER_DESCRIPTION,
+    'Verify your student status by uploading your college ID.'
+  );
 
   // 2. Unverified and pending students attempting to open internship details are blocked on discovery
   const unverifiedElig = deriveStudentEligibilityFromUser({
@@ -1775,4 +1779,229 @@ test('Roll number optional submission, Hold/Reject dialog validation, admin-only
   assert(adminPageSource.includes('Confirm Hold'));
   assert(adminPageSource.includes('Confirm Reject / Changes'));
   assert(adminPageSource.includes('data-testid="sticky-save-approve-bar"'));
+});
+
+test('Post-login Skip/Accept prompt and unverified student browsing, saved-list, and chat restrictions', async (t) => {
+  // 1. Policy capabilities across statuses (backend + frontend derivation)
+  const unverifiedStudent = {
+    _id: 'stu-unv-1',
+    role: 'student',
+    collegeIdVerified: false,
+    studentVerificationStatus: 'not_submitted',
+  };
+  const pendingStudent = {
+    _id: 'stu-pen-1',
+    role: 'student',
+    collegeIdVerified: false,
+    studentVerificationStatus: 'pending',
+  };
+  const legacyVerifiedStudent = {
+    _id: 'stu-ver-legacy',
+    role: 'student',
+    collegeIdVerified: true,
+    graduationYear: new Date().getFullYear() + 1,
+  };
+  const expiredStudent = {
+    _id: 'stu-exp-1',
+    role: 'student',
+    collegeIdVerified: true,
+    studentVerificationStatus: 'approved',
+    graduationYear: 2020,
+    graduationYearVerified: true,
+  };
+  const companyAccount = { _id: 'comp-1', role: 'company' };
+
+  for (const restricted of [unverifiedStudent, pendingStudent]) {
+    const apiElig = evaluateStudentEligibility(restricted);
+    const webElig = deriveStudentEligibilityFromUser(restricted);
+    assert.equal(apiElig.canBrowseListings, true);
+    assert.equal(apiElig.canSwipeDiscover, true);
+    assert.equal(apiElig.canSaveInternships, false);
+    assert.equal(apiElig.canOpenDetails, false);
+    assert.equal(apiElig.canViewSavedInternships, false);
+    assert.equal(apiElig.canUseChats, false);
+
+    assert.equal(webElig.canSwipeDiscover, true);
+    assert.equal(webElig.canSaveInternships, false);
+    assert.equal(webElig.canOpenDetails, false);
+    assert.equal(webElig.canViewSavedInternships, false);
+    assert.equal(webElig.canUseChats, false);
+
+    assert.equal(resolveStudentActionGate({ eligibility: webElig, action: 'accepted' }).blocked, false);
+    assert.equal(resolveStudentActionGate({ eligibility: webElig, action: 'rejected' }).blocked, false);
+    assert.equal(resolveStudentActionGate({ eligibility: webElig, action: 'saved' }).blocked, true);
+    assert.equal(resolveStudentActionGate({ eligibility: webElig, action: 'details' }).blocked, true);
+  }
+
+  {
+    const apiElig = evaluateStudentEligibility(expiredStudent);
+    const webElig = deriveStudentEligibilityFromUser(expiredStudent);
+    assert.equal(apiElig.canSaveInternships, false);
+    assert.equal(apiElig.canOpenDetails, false);
+    assert.equal(apiElig.canViewSavedInternships, false);
+    assert.equal(apiElig.canUseChats, false);
+    assert.equal(webElig.canSaveInternships, false);
+    assert.equal(webElig.canOpenDetails, false);
+    assert.equal(webElig.canViewSavedInternships, false);
+    assert.equal(webElig.canUseChats, false);
+  }
+
+  for (const allowed of [legacyVerifiedStudent, companyAccount]) {
+    const apiElig = evaluateStudentEligibility(allowed);
+    const webElig = deriveStudentEligibilityFromUser(allowed);
+    assert.equal(apiElig.canBrowseListings, true);
+    assert.equal(apiElig.canSaveInternships, true);
+    assert.equal(apiElig.canOpenDetails, true);
+    assert.equal(apiElig.canViewSavedInternships, true);
+    assert.equal(apiElig.canUseChats, true);
+
+    assert.equal(webElig.canSaveInternships, true);
+    assert.equal(webElig.canOpenDetails, true);
+    assert.equal(webElig.canViewSavedInternships, true);
+    assert.equal(webElig.canUseChats, true);
+  }
+
+  // 2. Backend controller & middleware enforcement for saved internships + chats
+  const origUserFindById = User.findById;
+  const origGetMyBookmarks = bookmarkService.getMyBookmarks;
+  const origActionFind = InternshipAction.find;
+
+  const usersById = new Map([
+    [unverifiedStudent._id, unverifiedStudent],
+    [pendingStudent._id, pendingStudent],
+    [legacyVerifiedStudent._id, legacyVerifiedStudent],
+    [expiredStudent._id, expiredStudent],
+  ]);
+
+  User.findById = (id) => makeQueryChain(usersById.get(String(id)) || null);
+  bookmarkService.getMyBookmarks = async () => [{ _id: 'bm-1', role: 'Frontend Intern' }];
+  InternshipAction.find = () =>
+    makeQueryChain([
+      { _id: 'act-saved', decision: null, saved: true, internship: { _id: 'i1', role: 'SavedOnly' } },
+      { _id: 'act-acc', decision: 'accepted', saved: true, internship: { _id: 'i2', role: 'AcceptedToo' } },
+    ]);
+
+  t.after(() => {
+    User.findById = origUserFindById;
+    bookmarkService.getMyBookmarks = origGetMyBookmarks;
+    InternshipAction.find = origActionFind;
+  });
+
+  // Unverified / pending / expired students are blocked (403) from viewing internship bookmarks
+  for (const restricted of [unverifiedStudent, pendingStudent, expiredStudent]) {
+    const res = createMockRes();
+    await bookmarkController.getMyBookmarks(
+      { user: { id: restricted._id, role: 'student' }, query: { type: 'internship' } },
+      res,
+      (err) => { throw err; }
+    );
+    assert.equal(res.statusCode, 403);
+    assert.equal(res.body.success, false);
+  }
+
+  // Verified student & company receive bookmarks (200)
+  for (const allowed of [legacyVerifiedStudent, companyAccount]) {
+    const res = createMockRes();
+    await bookmarkController.getMyBookmarks(
+      { user: { id: allowed._id, role: allowed.role }, query: { type: 'internship' } },
+      res,
+      (err) => { throw err; }
+    );
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.data.length, 1);
+  }
+
+  // Unverified student requesting saved actions directly (?tab=saved) gets 403;
+  // general browsing my-actions redacts saved internships
+  const savedTabRes = createMockRes();
+  await getMyInternshipActions(
+    { user: { id: unverifiedStudent._id, role: 'student' }, query: { tab: 'saved' } },
+    savedTabRes,
+    (err) => { throw err; }
+  );
+  assert.equal(savedTabRes.statusCode, 403);
+  assert.equal(savedTabRes.body.code, 'VERIFICATION_REQUIRED');
+
+  const browseActionsRes = createMockRes();
+  await getMyInternshipActions(
+    { user: { id: unverifiedStudent._id, role: 'student' }, query: {} },
+    browseActionsRes,
+    (err) => { throw err; }
+  );
+  assert.equal(browseActionsRes.statusCode, 200);
+  assert.equal(browseActionsRes.body.data.length, 1);
+  assert.equal(browseActionsRes.body.data[0].saved, false);
+
+  const verifiedActionsRes = createMockRes();
+  await getMyInternshipActions(
+    { user: { id: legacyVerifiedStudent._id, role: 'student' }, query: { tab: 'saved' } },
+    verifiedActionsRes,
+    (err) => { throw err; }
+  );
+  assert.equal(verifiedActionsRes.statusCode, 200);
+  assert.equal(verifiedActionsRes.body.data.length, 2);
+
+  // Chat middleware blocks unverified, pending, and expired students (403) and allows verified & non-students
+  for (const [restricted, expectedCode] of [
+    [unverifiedStudent, 'VERIFICATION_REQUIRED'],
+    [pendingStudent, 'VERIFICATION_REQUIRED'],
+    [expiredStudent, 'GRADUATION_EXPIRED'],
+  ]) {
+    const res = createMockRes();
+    let nextCalled = false;
+    await requireVerifiedStudentChatAccess(
+      { user: { id: restricted._id, role: 'student' } },
+      res,
+      () => { nextCalled = true; }
+    );
+    assert.equal(nextCalled, false);
+    assert.equal(res.statusCode, 403);
+    assert.equal(res.body.code, expectedCode);
+  }
+
+  for (const allowed of [legacyVerifiedStudent, companyAccount, { _id: 'adm-1', role: 'admin' }]) {
+    const res = createMockRes();
+    let nextCalled = false;
+    await requireVerifiedStudentChatAccess(
+      { user: { id: allowed._id, role: allowed.role } },
+      res,
+      () => { nextCalled = true; }
+    );
+    assert.equal(nextCalled, true);
+  }
+
+  // 3. Route wiring & Frontend UI contracts for Skip/Accept + restrictions
+  const [chatRoutesSource, modalSource, headerSource, internshipsSource, chatsSource] =
+    await Promise.all([
+      fs.readFile(new URL('../api/src/routes/chatRoutes.js', import.meta.url), 'utf-8'),
+      fs.readFile(new URL('../web/src/components/StudentVerificationReminderModal.jsx', import.meta.url), 'utf-8'),
+      fs.readFile(new URL('../web/src/components/DashboardHeader.jsx', import.meta.url), 'utf-8'),
+      fs.readFile(new URL('../web/src/app/internships/page.jsx', import.meta.url), 'utf-8'),
+      fs.readFile(new URL('../web/src/app/student/chats/page.jsx', import.meta.url), 'utf-8'),
+    ]);
+
+  assert(chatRoutesSource.includes('router.use(authMiddleware, requireVerifiedStudentChatAccess)'));
+
+  assert(!modalSource.includes('verification-reminder-skip-btn'));
+  assert(!modalSource.includes('secondaryLabel'));
+  assert(modalSource.includes('aria-label="Close verification reminder"'));
+  assert(modalSource.includes('ctaLabel = "Verify Profile"'));
+  assert(modalSource.includes('id="verification-reminder-cta"'));
+
+  assert(!headerSource.includes('ctaLabel="Accept"'));
+  assert(!headerSource.includes('secondaryLabel="Skip"'));
+  assert(!headerSource.includes('header-verify-profile-link'));
+
+  assert(internshipsSource.includes('data-testid="unverified-browsing-banner"'));
+  assert(internshipsSource.includes('Verify your profile to get access to all student features.'));
+  assert(internshipsSource.includes('data-testid="saved-internships-verification-gate"'));
+  assert(internshipsSource.includes('guardStudentEligibilityAction("details")'));
+
+  assert(chatsSource.includes('apiRequest("/chats/conversations", "GET")'));
+  assert(chatsSource.includes('studentEligibility?.canUseChats'));
+  assert(!chatsSource.includes('studentEligibility.canUseChats'));
+  assert.equal(deriveStudentEligibilityFromUser(null), null);
+  assert(chatsSource.includes('data-testid="student-chats-verification-gate"'));
+  assert(chatsSource.includes('href="/verification"'));
+  assert(chatsSource.includes('href="/student/internships"'));
 });

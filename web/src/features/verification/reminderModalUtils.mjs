@@ -1,6 +1,6 @@
 export const VERIFICATION_REMINDER_PATH = "/verification";
 export const VERIFICATION_REMINDER_DESCRIPTION =
-  "Upload a clear photo of the front of your student ID. Add the back as a second image if needed, or upload one PDF showing both sides.";
+  "Verify your student status by uploading your college ID.";
 
 const FOCUSABLE_SELECTOR = [
   "a[href]",

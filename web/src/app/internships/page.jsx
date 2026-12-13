@@ -23,6 +23,7 @@ import {
   BadgeCheck,
   LogIn,
   ArrowRight,
+  ShieldAlert,
 } from "lucide-react";
 
 import DashboardSidebar from "@/components/DashboardSidebar";
@@ -76,7 +77,7 @@ const EMPTY_FILTERS = {
 
 export default function InternshipsPage() {
   const router = useRouter();
-  const { user: authUser } = useAuth();
+  const { user: authUser, authResolved } = useAuth();
   const [cards, setCards] = useState([]);
   const [allInternships, setAllInternships] = useState([]);
   const [pagination, setPagination] = useState({
@@ -768,6 +769,40 @@ export default function InternshipsPage() {
                 </motion.div>
               )}
             </AnimatePresence>
+            {authResolved &&
+              authUser?.role === "student" &&
+              effectiveStudentEligibility &&
+              !effectiveStudentEligibility.isVerified &&
+              activeTab === "Internships" && (
+                <div
+                  data-testid="unverified-browsing-banner"
+                  role="status"
+                  className="mb-3 w-full rounded-2xl border border-amber-200 bg-amber-50/95 px-4 py-3 text-amber-950 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                >
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-sm font-bold text-amber-950">
+                        {effectiveStudentEligibility.graduationExpired
+                          ? "Graduation Eligibility Expired"
+                          : effectiveStudentEligibility.verificationStatus === "pending"
+                          ? "Verification Pending — Browsing Mode"
+                          : "Unverified Account — Browsing Mode"}
+                      </p>
+                      <p className="text-[11px] sm:text-xs text-amber-900 mt-0.5 leading-relaxed">
+                        Verify your profile to get access to all student features.
+                      </p>
+                    </div>
+                  </div>
+                  <Link
+                    href="/verification"
+                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#0F4C45] hover:bg-[#135D54] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors"
+                  >
+                    <span>Verify Profile</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+              )}
             <div className="flex items-center gap-2.5 sm:gap-3">
             {/* Search Input Container */}
             <div className="flex-1 relative flex items-center bg-white border-2 border-[#E5E6E5] rounded-full h-11 sm:h-12 px-4 sm:px-5 shadow-xs focus-within:border-[#4B9C93] focus-within:ring-2 focus-within:ring-[#4B9C93]/15 transition-all">
@@ -1168,7 +1203,49 @@ export default function InternshipsPage() {
                 </span>
               </div>
 
-              {loadingActions ? (
+              {authResolved &&
+              authUser?.role === "student" &&
+              effectiveStudentEligibility &&
+              !effectiveStudentEligibility.canViewSavedInternships ? (
+                <div
+                  data-testid="saved-internships-verification-gate"
+                  role="region"
+                  aria-label="Saved internships verification required"
+                  className="bg-white rounded-3xl border border-amber-200 shadow-xs p-7 sm:p-10 text-center space-y-4"
+                >
+                  <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 mx-auto flex items-center justify-center border border-amber-200">
+                    <ShieldAlert className="w-7 h-7" />
+                  </div>
+                  <div className="space-y-1.5 max-w-md mx-auto">
+                    <h3 className="text-lg font-bold text-gray-900">
+                      {effectiveStudentEligibility.graduationExpired
+                        ? "Graduation Eligibility Expired"
+                        : "Verification Required to View Saved Internships"}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-gray-600 leading-relaxed">
+                      {effectiveStudentEligibility.graduationExpired
+                        ? effectiveStudentEligibility.blockMessage
+                        : "Verify your student profile to save internships and view your saved list. You can still browse open internships while verification is incomplete or pending."}
+                    </p>
+                  </div>
+                  <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-2">
+                    <Link
+                      href="/verification"
+                      className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F4C45] hover:bg-[#135D54] px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-xs transition-colors"
+                    >
+                      <span>Verify Profile</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("Internships")}
+                      className="w-full sm:w-auto inline-flex items-center justify-center rounded-xl border border-gray-200 bg-white hover:bg-gray-50 px-5 py-2.5 text-xs sm:text-sm font-semibold text-gray-700 transition-colors cursor-pointer"
+                    >
+                      Browse Internships
+                    </button>
+                  </div>
+                </div>
+              ) : loadingActions ? (
                 <div className="py-16 flex flex-col items-center justify-center gap-3 text-sm text-gray-500">
                   <div className="w-8 h-8 border-4 border-[#4B9C93]/20 border-t-[#4B9C93] rounded-full animate-spin" />
                   Loading your saved internships...

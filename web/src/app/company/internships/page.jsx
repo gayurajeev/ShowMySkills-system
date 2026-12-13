@@ -32,7 +32,13 @@ import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
 import CompanyQuestionBuilder from "@/components/CompanyQuestionBuilder";
 import { internshipService, authService, uploadService } from "@/services/apiClient";
-import { formatStipend } from "@/lib/internshipDeck";
+import {
+  formatApplicationEndDate,
+  formatDeadlineDateInputValue,
+  formatStipend,
+  isInternshipDeadlinePassed,
+  resolveEffectiveInternshipStatus,
+} from "@/lib/internshipDeck";
 import {
   cloneQuestionsForEditor,
   validateQuestionEditorList,
@@ -121,6 +127,7 @@ export default function CompanyInternshipsPage() {
     stipendMin: "",
     stipendMax: "",
     description: "",
+    applicationDeadline: "",
     posterImage: "",
     posterImageFileId: "",
     posterUploading: false,
@@ -151,6 +158,7 @@ export default function CompanyInternshipsPage() {
     stipendMin: "",
     stipendMax: "",
     description: "",
+    applicationDeadline: "",
     posterImage: "",
     posterImageFileId: "",
     posterUploading: false,
@@ -242,8 +250,9 @@ export default function CompanyInternshipsPage() {
 
   // Filtered internships based on search query and status tab
   const filteredInternships = internships.filter((item) => {
+    const effectiveStatus = resolveEffectiveInternshipStatus(item);
     const matchesStatus =
-      statusFilter === "all" || item.status === statusFilter;
+      statusFilter === "all" || effectiveStatus === statusFilter;
 
     const q = searchQuery.trim().toLowerCase();
     if (!q) return matchesStatus;
@@ -261,7 +270,7 @@ export default function CompanyInternshipsPage() {
   // Action: Open Confirmation Modal
   const handleOpenConfirm = (internship, type) => {
     // Prevent opening delete confirmation for an Open/Active posting
-    if (type === "delete" && internship?.status === "active") {
+    if (type === "delete" && resolveEffectiveInternshipStatus(internship) === "active") {
       alert("Cannot delete an active internship posting. Please close the posting first.");
       return;
     }
@@ -316,7 +325,7 @@ export default function CompanyInternshipsPage() {
     const { internship, deleteConfirmed } = confirmModal;
     if (!internship) return;
 
-    if (internship.status === "active") {
+    if (resolveEffectiveInternshipStatus(internship) === "active") {
       alert("Cannot delete an active internship posting. Please close the posting first.");
       return;
     }
@@ -382,6 +391,7 @@ export default function CompanyInternshipsPage() {
       stipendMin: internship.stipendMin != null && internship.stipendMin > 0 ? String(internship.stipendMin) : "",
       stipendMax: internship.stipendMax != null && internship.stipendMax > 0 ? String(internship.stipendMax) : "",
       description: internship.description || "",
+      applicationDeadline: formatDeadlineDateInputValue(internship.applicationDeadline),
       posterImage: internship.posterImage || "",
       posterImageFileId: internship.posterImageFileId || "",
       posterUploading: false,
@@ -471,6 +481,10 @@ export default function CompanyInternshipsPage() {
       errors.questions = qValidation.errors;
     }
 
+    if (formState.applicationDeadline && !/^\d{4}-\d{2}-\d{2}$/.test(String(formState.applicationDeadline).trim())) {
+      errors.applicationDeadline = "Please choose a valid application end date.";
+    }
+
     return { errors, isValid: Object.keys(errors).length === 0 };
   };
 
@@ -503,6 +517,7 @@ export default function CompanyInternshipsPage() {
       duration: resolvedDuration,
       skills: skillsArray,
       description: formState.description.trim(),
+      applicationDeadline: formState.applicationDeadline ? formState.applicationDeadline.trim() : null,
       compensationType: formState.compensationType,
       payPeriod: formState.compensationType === "paid" ? (formState.payPeriod || "monthly") : null,
       stipendMode: formState.stipendMode,
@@ -610,7 +625,18 @@ export default function CompanyInternshipsPage() {
 
   const handleSaveEdit = async (e) => {
     e.preventDefault();
-    const { errors, isValid } = editLocked ? { errors: {}, isValid: true } : validateForm(editModal);
+    const { errors, isValid } = editLocked
+      ? {
+          errors:
+            editModal.applicationDeadline &&
+            !/^\d{4}-\d{2}-\d{2}$/.test(String(editModal.applicationDeadline).trim())
+              ? { applicationDeadline: "Please choose a valid application end date." }
+              : {},
+          isValid:
+            !editModal.applicationDeadline ||
+            /^\d{4}-\d{2}-\d{2}$/.test(String(editModal.applicationDeadline).trim()),
+        }
+      : validateForm(editModal);
 
     if (!isValid) {
       setEditModal((prev) => ({ ...prev, errors }));
@@ -622,15 +648,17 @@ export default function CompanyInternshipsPage() {
     const companyName = editModal.internship.company || currentUser?.companyProfile?.companyName || "My Company";
     const payload = editLocked ? {
       description: editModal.description.trim(),
+      applicationDeadline: editModal.applicationDeadline ? editModal.applicationDeadline.trim() : null,
       posterImage: editModal.posterImage || "",
       posterImageFileId: editModal.posterImageFileId || "",
     } : buildPayload(editModal, companyName);
 
     try {
-      const updated = await internshipService.update(id, payload);
+      const res = await internshipService.update(id, payload);
+      const updated = res?.data || res;
       setInternships((prev) =>
         prev.map((item) =>
-          (item._id || item.id) === id ? { ...item, ...payload, ...updated } : item
+          (item._id || item.id) === id ? { ...item, ...payload, ...(updated && typeof updated === "object" ? updated : {}) } : item
         )
       );
       showToast("Internship posting updated successfully.");
@@ -688,6 +716,7 @@ export default function CompanyInternshipsPage() {
         stipendMin: "",
         stipendMax: "",
         description: "",
+        applicationDeadline: "",
         posterImage: "",
         posterImageFileId: "",
         posterUploading: false,
@@ -726,6 +755,7 @@ export default function CompanyInternshipsPage() {
       stipendMin: "",
       stipendMax: "",
       description: "",
+      applicationDeadline: "",
       posterImage: "",
       posterImageFileId: "",
       posterUploading: false,
@@ -794,8 +824,12 @@ export default function CompanyInternshipsPage() {
     return formatStipend(item);
   };
 
-  const activeCount = internships.filter((i) => i.status === "active").length;
-  const closedCount = internships.filter((i) => i.status !== "active").length;
+  const activeCount = internships.filter(
+    (i) => resolveEffectiveInternshipStatus(i) === "active"
+  ).length;
+  const closedCount = internships.filter(
+    (i) => resolveEffectiveInternshipStatus(i) !== "active"
+  ).length;
   const totalApplicants = internships.reduce((sum, item) => sum + (item.applicantsCount || 0), 0);
 
   return (
@@ -1031,7 +1065,12 @@ export default function CompanyInternshipsPage() {
             <div className="space-y-4">
               {filteredInternships.map((internship) => {
                 const id = internship._id || internship.id;
-                const isOpen = internship.status === "active";
+                const effectiveStatus = resolveEffectiveInternshipStatus(internship);
+                const isOpen = effectiveStatus === "active";
+                const isDeadlineExpired = Boolean(
+                  internship.isDeadlineExpired || isInternshipDeadlinePassed(internship)
+                );
+                const formattedEndDate = formatApplicationEndDate(internship.applicationDeadline);
                 const datePosted = internship.createdAt
                   ? new Date(internship.createdAt).toLocaleDateString("en-US", {
                       month: "short",
@@ -1076,7 +1115,7 @@ export default function CompanyInternshipsPage() {
                             ) : (
                               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
                                 <XCircle className="w-3.5 h-3.5" />
-                                Closed
+                                {isDeadlineExpired ? "Closed (End Date Passed)" : "Closed"}
                               </span>
                             )}
                           </div>
@@ -1105,6 +1144,20 @@ export default function CompanyInternshipsPage() {
                             </span>
                             <span>•</span>
                             <span>Posted {datePosted}</span>
+                            {formattedEndDate && (
+                              <>
+                                <span>•</span>
+                                <span
+                                  data-testid={`company-posting-deadline-${id}`}
+                                  className={`inline-flex items-center gap-1 font-medium ${
+                                    isDeadlineExpired ? "text-rose-600" : "text-slate-600"
+                                  }`}
+                                >
+                                  <Calendar className="w-3.5 h-3.5 shrink-0" />
+                                  {isDeadlineExpired ? `Ended ${formattedEndDate}` : `Ends ${formattedEndDate}`}
+                                </span>
+                              </>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -1209,7 +1262,7 @@ href={`/internships/details?id=${encodeURIComponent(id)}`}
 
       {/* Confirmation Modal */}
       {confirmModal.isOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[120] bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full p-6 space-y-4 animate-scale-in">
             <div className="flex items-start gap-3.5">
               <div
@@ -1329,9 +1382,12 @@ href={`/internships/details?id=${encodeURIComponent(id)}`}
 
       {/* Edit Internship Modal */}
       {editModal.isOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-xl w-full p-6 space-y-5 my-8">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div
+          data-testid="edit-posting-modal"
+          className="fixed inset-0 z-[120] bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6"
+        >
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-xl w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between border-b border-slate-100 px-5 sm:px-6 py-4 shrink-0 bg-white">
               <div className="flex items-center gap-2">
                 <Edit3 className="w-5 h-5 text-[#4B9C93]" />
                 <h3 className="font-bold text-base text-slate-900">
@@ -1339,6 +1395,8 @@ href={`/internships/details?id=${encodeURIComponent(id)}`}
                 </h3>
               </div>
               <button
+                type="button"
+                aria-label="Close edit posting dialog"
                 onClick={() => setEditModal((prev) => ({ ...prev, isOpen: false }))}
                 className="text-slate-400 hover:text-slate-600 cursor-pointer"
               >
@@ -1346,7 +1404,8 @@ href={`/internships/details?id=${encodeURIComponent(id)}`}
               </button>
             </div>
 
-            <form onSubmit={handleSaveEdit} className="space-y-4">
+            <form onSubmit={handleSaveEdit} className="flex-1 min-h-0 flex flex-col overflow-hidden">
+              <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-4 space-y-4">
               {editModal.errors?.submit && (
                 <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700">
                   {editModal.errors.submit}
@@ -1879,6 +1938,54 @@ href={`/internships/details?id=${encodeURIComponent(id)}`}
                 />
               </div>
 
+              {/* Application End Date (Optional — always editable even if applicants exist) */}
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label
+                    htmlFor="edit-application-end-date"
+                    className="block text-xs font-semibold text-slate-700"
+                  >
+                    Application End Date (Optional)
+                  </label>
+                  {editModal.applicationDeadline && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditModal((prev) => ({
+                          ...prev,
+                          applicationDeadline: "",
+                          errors: { ...prev.errors, applicationDeadline: "" },
+                        }))
+                      }
+                      className="text-[11px] font-semibold text-[#4B9C93] hover:text-[#3d867e] cursor-pointer"
+                    >
+                      Clear date
+                    </button>
+                  )}
+                </div>
+                <input
+                  id="edit-application-end-date"
+                  type="date"
+                  value={editModal.applicationDeadline || ""}
+                  onChange={(e) =>
+                    setEditModal((prev) => ({
+                      ...prev,
+                      applicationDeadline: e.target.value,
+                      errors: { ...prev.errors, applicationDeadline: "" },
+                    }))
+                  }
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#4B9C93]"
+                />
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Leave blank to keep applications open until you close this posting.
+                </p>
+                {editModal.errors?.applicationDeadline && (
+                  <p className="text-[11px] text-rose-600 mt-1">
+                    {editModal.errors.applicationDeadline}
+                  </p>
+                )}
+              </div>
+
               <fieldset disabled={editLocked} className="disabled:opacity-60">
               {/* Posting-Specific Application Questions */}
               <CompanyQuestionBuilder
@@ -1905,7 +2012,8 @@ href={`/internships/details?id=${encodeURIComponent(id)}`}
               />
 
               </fieldset>
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+              </div>
+              <div className="flex items-center justify-end gap-2.5 px-5 sm:px-6 py-3.5 border-t border-slate-100 shrink-0 bg-white">
                 <button
                   type="button"
                   onClick={() => setEditModal((prev) => ({ ...prev, isOpen: false }))}
@@ -1928,9 +2036,12 @@ href={`/internships/details?id=${encodeURIComponent(id)}`}
 
       {/* Create Internship Modal */}
       {createModal.isOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-xl w-full p-6 space-y-5 my-8">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div
+          data-testid="create-posting-modal"
+          className="fixed inset-0 z-[120] bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6"
+        >
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-xl w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between border-b border-slate-100 px-5 sm:px-6 py-4 shrink-0 bg-white">
               <div className="flex items-center gap-2">
                 <PlusCircle className="w-5 h-5 text-[#4B9C93]" />
                 <h3 className="font-bold text-base text-slate-900">
@@ -1938,6 +2049,8 @@ href={`/internships/details?id=${encodeURIComponent(id)}`}
                 </h3>
               </div>
               <button
+                type="button"
+                aria-label="Close new posting dialog"
                 onClick={() => setCreateModal((prev) => ({ ...prev, isOpen: false }))}
                 className="text-slate-400 hover:text-slate-600 cursor-pointer"
               >
@@ -1945,7 +2058,8 @@ href={`/internships/details?id=${encodeURIComponent(id)}`}
               </button>
             </div>
 
-            <form onSubmit={handleSaveCreate} className="space-y-4">
+            <form onSubmit={handleSaveCreate} className="flex-1 min-h-0 flex flex-col overflow-hidden">
+              <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-4 space-y-4">
               {createModal.errors?.submit && (
                 <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700">
                   {createModal.errors.submit}
@@ -2474,6 +2588,54 @@ href={`/internships/details?id=${encodeURIComponent(id)}`}
                 />
               </div>
 
+              {/* Application End Date (Optional) */}
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label
+                    htmlFor="create-application-end-date"
+                    className="block text-xs font-semibold text-slate-700"
+                  >
+                    Application End Date (Optional)
+                  </label>
+                  {createModal.applicationDeadline && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCreateModal((prev) => ({
+                          ...prev,
+                          applicationDeadline: "",
+                          errors: { ...prev.errors, applicationDeadline: "" },
+                        }))
+                      }
+                      className="text-[11px] font-semibold text-[#4B9C93] hover:text-[#3d867e] cursor-pointer"
+                    >
+                      Clear date
+                    </button>
+                  )}
+                </div>
+                <input
+                  id="create-application-end-date"
+                  type="date"
+                  value={createModal.applicationDeadline || ""}
+                  onChange={(e) =>
+                    setCreateModal((prev) => ({
+                      ...prev,
+                      applicationDeadline: e.target.value,
+                      errors: { ...prev.errors, applicationDeadline: "" },
+                    }))
+                  }
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#4B9C93]"
+                />
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Leave blank to keep applications open until you close this posting.
+                </p>
+                {createModal.errors?.applicationDeadline && (
+                  <p className="text-[11px] text-rose-600 mt-1">
+                    {createModal.errors.applicationDeadline}
+                  </p>
+                )}
+              </div>
+
               {/* Application Questions (prefilled from Company Defaults) */}
               <CompanyQuestionBuilder
                 title="Application Questions"
@@ -2497,8 +2659,9 @@ href={`/internships/details?id=${encodeURIComponent(id)}`}
                   }))
                 }
               />
+              </div>
 
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+              <div className="flex items-center justify-end gap-2.5 px-5 sm:px-6 py-3.5 border-t border-slate-100 shrink-0 bg-white">
                 <button
                   type="button"
                   onClick={() =>
@@ -2523,9 +2686,9 @@ href={`/internships/details?id=${encodeURIComponent(id)}`}
 
       {/* Company Default Application Questions Modal */}
       {defaultQuestionsModal.isOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-2xl w-full p-6 space-y-5 my-8">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="fixed inset-0 z-[120] bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-2xl w-full max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-3rem)] flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between border-b border-slate-100 px-5 sm:px-6 py-4 shrink-0 bg-white">
               <div className="flex items-center gap-2">
                 <Layers className="w-5 h-5 text-[#4B9C93]" />
                 <div>
@@ -2548,7 +2711,8 @@ href={`/internships/details?id=${encodeURIComponent(id)}`}
               </button>
             </div>
 
-            <form onSubmit={handleSaveDefaultQuestions} className="space-y-4">
+            <form onSubmit={handleSaveDefaultQuestions} className="flex-1 min-h-0 flex flex-col overflow-hidden">
+              <div className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-6 py-4 space-y-4">
               {defaultQuestionsModal.submitError && (
                 <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700">
                   {defaultQuestionsModal.submitError}
@@ -2570,7 +2734,9 @@ href={`/internships/details?id=${encodeURIComponent(id)}`}
                 }
               />
 
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
+              </div>
+
+              <div className="flex items-center justify-end gap-2.5 px-5 sm:px-6 py-3.5 border-t border-slate-100 shrink-0 bg-white">
                 <button
                   type="button"
                   onClick={() =>

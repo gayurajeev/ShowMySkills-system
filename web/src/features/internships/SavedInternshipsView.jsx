@@ -16,9 +16,12 @@ import {
 } from "lucide-react";
 import CompanyLogo from "@/components/CompanyLogo";
 import {
+  formatApplicationEndDate,
   formatLocation,
   formatStipend,
   formatWorkMode,
+  isInternshipDeadlinePassed,
+  resolveEffectiveInternshipStatus,
 } from "@/lib/internshipDeck";
 
 /**
@@ -111,6 +114,9 @@ export default function SavedInternshipsView({
         savedItems.map((item) => {
           const intern = item.internship;
           const isAccepted = item.decision === "accepted";
+          const isClosed = resolveEffectiveInternshipStatus(intern) !== "active";
+          const isExpired = isInternshipDeadlinePassed(intern);
+          const endDateText = formatApplicationEndDate(intern.applicationDeadline);
           const detailHref = `/internships/details?id=${encodeURIComponent(intern._id)}`;
           const recruiter = intern.postedBy?._id || intern.postedBy;
 
@@ -170,6 +176,16 @@ export default function SavedInternshipsView({
                     <CalendarDays className="w-3.5 h-3.5 text-gray-400" />
                     {intern.duration || "N/A"}
                   </span>
+                  {endDateText && (
+                    <span
+                      className={`inline-flex items-center gap-1 font-medium ${
+                        isExpired ? "text-rose-600" : "text-gray-600"
+                      }`}
+                    >
+                      <CalendarDays className="w-3.5 h-3.5 shrink-0" />
+                      {isExpired ? `Ended ${endDateText}` : `Ends ${endDateText}`}
+                    </span>
+                  )}
                 </div>
 
                 {Array.isArray(intern.skills) && intern.skills.length > 0 && (
@@ -198,12 +214,18 @@ export default function SavedInternshipsView({
                     Accepted
                   </span>
                 )}
-                <Link
-                  href={`${detailHref}&apply=1`}
-                  className="px-4 py-2 bg-[#4B9C93] text-white text-xs font-semibold rounded-full hover:bg-[#3d867e]"
-                >
-                  Apply
-                </Link>
+                {isClosed ? (
+                  <span className="px-4 py-2 bg-slate-100 text-slate-600 border border-slate-200 text-xs font-semibold rounded-full">
+                    Closed
+                  </span>
+                ) : (
+                  <Link
+                    href={`${detailHref}&apply=1`}
+                    className="px-4 py-2 bg-[#4B9C93] text-white text-xs font-semibold rounded-full hover:bg-[#3d867e]"
+                  >
+                    Apply
+                  </Link>
+                )}
                 {recruiter && (
                   <Link
                     href={`/student/chats?${new URLSearchParams({

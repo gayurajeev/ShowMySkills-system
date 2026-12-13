@@ -1,6 +1,8 @@
+import { normalizeApplicationDeadline } from '../utils/internshipDeadline.js';
+
 /**
  * Validates internship fields across COM-002, COM-003 and the posting form:
- * custom department/track, work mode/location, duration, skills and compensation.
+ * custom department/track, work mode/location, duration, skills, end date, and compensation.
  */
 
 export const validateInternshipPayload = (req, res, next) => {
@@ -246,6 +248,18 @@ export const validateInternshipPayload = (req, res, next) => {
     } else {
       return res.status(400).json({ success: false, message: 'Compensation type must be paid, unpaid, skill-based, or flexible' });
     }
+  }
+
+  // 7. Optional Application End Date validation
+  if (Object.prototype.hasOwnProperty.call(req.body, 'applicationDeadline')) {
+    const deadlineCheck = normalizeApplicationDeadline(req.body.applicationDeadline);
+    if (!deadlineCheck.valid) {
+      return res.status(400).json({
+        success: false,
+        message: deadlineCheck.message,
+      });
+    }
+    req.body.applicationDeadline = deadlineCheck.value;
   }
 
   next();

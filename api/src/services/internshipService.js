@@ -7,20 +7,45 @@ import {
   normalizeAndValidateQuestions,
   cloneQuestionList,
 } from '../utils/applicationQuestions.js';
+import {
+  applyEffectiveInternshipStatus,
+  isInternshipDeadlinePassed,
+  normalizeApplicationDeadline,
+} from '../utils/internshipDeadline.js';
 
-export const getInternships = async (query) => {
+export const getInternships = async (query, referenceDate = new Date()) => {
   const page = Math.max(1, Number(query.page) || 1);
   const limit = Math.min(50, Math.max(1, Number(query.limit) || 10));
+  const now = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
 
   const filter = {};
+  const andConditions = [];
 
-  // Status filter (defaults to active unless specified e.g. for admin or company)
+  // Status filter (defaults to active + non-expired unless specified e.g. for admin or company)
   if (query.status) {
-    if (query.status !== 'all') {
+    if (query.status === 'active') {
+      filter.status = 'active';
+      andConditions.push({
+        $or: [
+          { applicationDeadline: null },
+          { applicationDeadline: { $exists: false } },
+          { applicationDeadline: { $gte: now } },
+        ],
+      });
+    } else if (query.status === 'closed') {
+      filter.status = 'closed';
+    } else if (query.status !== 'all') {
       filter.status = query.status;
     }
   } else {
     filter.status = 'active';
+    andConditions.push({
+      $or: [
+        { applicationDeadline: null },
+        { applicationDeadline: { $exists: false } },
+        { applicationDeadline: { $gte: now } },
+      ],
+    });
   }
 
   if (query.mode) {
@@ -77,18 +102,26 @@ export const getInternships = async (query) => {
     const term = String(query.search).trim().slice(0, 100);
     if (term) {
       const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      filter.$or = [
-        { role: { $regex: escaped, $options: 'i' } },
-        { company: { $regex: escaped, $options: 'i' } },
-        { skills: { $regex: escaped, $options: 'i' } },
-        { description: { $regex: escaped, $options: 'i' } },
-        { department: { $regex: escaped, $options: 'i' } },
-        { track: { $regex: escaped, $options: 'i' } },
-      ];
+      andConditions.push({
+        $or: [
+          { role: { $regex: escaped, $options: 'i' } },
+          { company: { $regex: escaped, $options: 'i' } },
+          { skills: { $regex: escaped, $options: 'i' } },
+          { description: { $regex: escaped, $options: 'i' } },
+          { department: { $regex: escaped, $options: 'i' } },
+          { track: { $regex: escaped, $options: 'i' } },
+        ],
+      });
     }
   }
 
-  const [items, total] = await Promise.all([
+  if (andConditions.length === 1) {
+    Object.assign(filter, andConditions[0]);
+  } else if (andConditions.length > 1) {
+    filter.$and = andConditions;
+  }
+
+  const [rawItems, total] = await Promise.all([
     Internship.find(filter)
       .sort({ isFeatured: -1, createdAt: -1, _id: -1 })
       .skip((page - 1) * limit)
@@ -96,6 +129,8 @@ export const getInternships = async (query) => {
       .lean(),
     Internship.countDocuments(filter),
   ]);
+
+  const items = rawItems.map((item) => applyEffectiveInternshipStatus(item, now));
 
   return {
     items,
@@ -109,7 +144,7 @@ export const getInternships = async (query) => {
   };
 };
 
-export const getInternshipById = async (id) => {
+export const getInternshipById = async (id, referenceDate = new Date()) => {
   if (!/^[a-f\d]{24}$/i.test(id)) {
     const error = new Error('Invalid internship ID');
     error.statusCode = 400;
@@ -122,7 +157,7 @@ export const getInternshipById = async (id) => {
     error.statusCode = 404;
     throw error;
   }
-  return internship;
+  return applyEffectiveInternshipStatus(internship, referenceDate);
 };
 
 export const getCompanyDefaultQuestions = async (companyUserId) => {
@@ -163,13 +198,22 @@ export const updateCompanyDefaultQuestions = async (companyUserId, rawQuestions)
   );
 };
 
-export const createInternship = async (data, userId = null) => {
+export const createInternship = async (data, userId = null, referenceDate = new Date()) => {
   const payload = { ...data };
   if (typeof payload.department === 'string') {
     payload.department = payload.department.trim();
   }
   if (typeof payload.track === 'string') {
     payload.track = payload.track.trim();
+  }
+  if (Object.prototype.hasOwnProperty.call(payload, 'applicationDeadline')) {
+    const deadlineCheck = normalizeApplicationDeadline(payload.applicationDeadline);
+    if (!deadlineCheck.valid) {
+      const error = new Error(deadlineCheck.message);
+      error.statusCode = 400;
+      throw error;
+    }
+    payload.applicationDeadline = deadlineCheck.value;
   }
 
   if (payload.applicationQuestions !== undefined) {
@@ -188,10 +232,16 @@ export const createInternship = async (data, userId = null) => {
     payload.usesCompanyDefaultQuestions = true;
   }
 
+  const deadlinePassed = isInternshipDeadlinePassed(
+    { applicationDeadline: payload.applicationDeadline },
+    referenceDate
+  );
+  const initialStatus = deadlinePassed ? 'closed' : payload.status || 'active';
+
   const newInternship = await Internship.create({
     ...payload,
     postedBy: userId,
-    status: payload.status || 'active',
+    status: initialStatus,
   });
   return newInternship;
 };
@@ -203,6 +253,15 @@ export const updateInternship = async (id, data) => {
   }
   if (typeof updatePayload.track === 'string') {
     updatePayload.track = updatePayload.track.trim();
+  }
+  if (Object.prototype.hasOwnProperty.call(updatePayload, 'applicationDeadline')) {
+    const deadlineCheck = normalizeApplicationDeadline(updatePayload.applicationDeadline);
+    if (!deadlineCheck.valid) {
+      const error = new Error(deadlineCheck.message);
+      error.statusCode = 400;
+      throw error;
+    }
+    updatePayload.applicationDeadline = deadlineCheck.value;
   }
   if (updatePayload.applicationQuestions !== undefined) {
     updatePayload.applicationQuestions = normalizeAndValidateQuestions(

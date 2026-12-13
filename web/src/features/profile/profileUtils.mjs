@@ -1,11 +1,173 @@
 import { isPdfResumeCandidate } from "../applications/applicationQuestionsHelper.mjs";
 
 const hasText = (value) => typeof value === "string" && value.trim().length > 0;
+const cleanText = (value) => (typeof value === "string" ? value.trim() : "");
 const hasNamedItem = (items, field) =>
   Array.isArray(items) && items.some((item) => item && typeof item === "object" && hasText(item[field]));
+const hasStudentSkill = (profile = {}) =>
+  hasNamedItem(profile.skills, "name") ||
+  (Array.isArray(profile.primarySkills) && profile.primarySkills.some(hasText));
+
+/**
+ * Compute SVG circular progress ring geometry and clamped percentage.
+ */
+export function getCircularProgressMetrics(percentage, radius = 36) {
+  const parsed = typeof percentage === "string"
+    ? Number(percentage.trim().replace(/%$/, ""))
+    : Number(percentage);
+  const safePercentage = Number.isFinite(parsed)
+    ? Math.max(0, Math.min(100, Math.round(parsed)))
+    : 0;
+  const circumference = Number((2 * Math.PI * radius).toFixed(4));
+  const strokeDashoffset = Number(
+    (circumference - (safePercentage / 100) * circumference).toFixed(4)
+  );
+  return {
+    percentage: safePercentage,
+    radius,
+    circumference,
+    strokeDashoffset,
+  };
+}
+
+/**
+ * Return a validated http(s) URL string safe for clickable links, or "" if invalid/unsafe.
+ */
+export function toSafeHttpUrl(rawValue) {
+  if (typeof rawValue !== "string") return "";
+  const trimmed = rawValue.trim();
+  if (!trimmed || /\s/.test(trimmed)) return "";
+  if (/^[a-z][a-z\d+.-]*:/i.test(trimmed) && !/^https?:/i.test(trimmed)) {
+    return "";
+  }
+  const candidate = /^https?:\/\//i.test(trimmed)
+    ? trimmed
+    : trimmed.includes(".") && !trimmed.startsWith("/")
+      ? `https://${trimmed}`
+      : "";
+  if (!candidate) return "";
+  try {
+    const parsed = new URL(candidate);
+    if (!["http:", "https:"].includes(parsed.protocol)) return "";
+    if (!parsed.hostname || (!parsed.hostname.includes(".") && parsed.hostname.toLowerCase() !== "localhost")) {
+      return "";
+    }
+    return parsed.href;
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Extract displayable Settings profile details, omitting empty/null/whitespace-only entries.
+ */
+export function getProfileDisplayDetails(profile = {}) {
+  const headline = cleanText(profile.headline || profile.title);
+  const openToWorkMessage = cleanText(profile.openToWorkMessage);
+
+  const gradYear =
+    Number.isInteger(Number(profile.graduationYear)) && Number(profile.graduationYear) > 0
+      ? String(Number(profile.graduationYear))
+      : "";
+
+  const detailItems = [
+    { key: "phone", label: "Phone", value: cleanText(profile.phone) },
+    { key: "course", label: "Course", value: cleanText(profile.course) },
+    { key: "branch", label: "Branch", value: cleanText(profile.branch) },
+    { key: "graduationYear", label: "Graduation Year", value: gradYear },
+    { key: "experienceLevel", label: "Experience Level", value: cleanText(profile.experienceLevel) },
+  ].filter((item) => Boolean(item.value));
+
+  const links = [
+    { key: "github", label: "GitHub", raw: profile.githubUrl || profile.github },
+    { key: "portfolio", label: "Portfolio", raw: profile.portfolioUrl },
+    { key: "linkedin", label: "LinkedIn", raw: profile.linkedinUrl || profile.linkedin },
+  ]
+    .map((entry) => ({
+      key: entry.key,
+      label: entry.label,
+      href: toSafeHttpUrl(entry.raw),
+    }))
+    .filter((entry) => Boolean(entry.href));
+
+  const interests = Array.isArray(profile.interests)
+    ? profile.interests.map(cleanText).filter(Boolean)
+    : [];
+
+  const certifications = Array.isArray(profile.certificationsList || profile.certifications)
+    ? (profile.certificationsList || profile.certifications)
+        .filter((item) => item && typeof item === "object" && (hasText(item.name) || hasText(item.issuingOrganization)))
+        .map((item) => {
+          const name = cleanText(item.name);
+          const issuingOrganization = cleanText(item.issuingOrganization);
+          let validationDate = "";
+          if (item.validationDate) {
+            const parsedDate = new Date(item.validationDate);
+            if (!Number.isNaN(parsedDate.getTime())) {
+              validationDate = parsedDate.toISOString().slice(0, 10);
+            }
+          }
+          return { name, issuingOrganization, validationDate };
+        })
+        .filter((item) => Boolean(item.name || item.issuingOrganization))
+    : [];
+
+  const achievements = Array.isArray(profile.achievementsList || profile.achievements)
+    ? (profile.achievementsList || profile.achievements)
+        .filter((item) => item && typeof item === "object" && hasText(item.achievement))
+        .map((item) => ({
+          achievement: cleanText(item.achievement),
+          year:
+            Number.isInteger(Number(item.year)) && Number(item.year) > 0
+              ? String(Number(item.year))
+              : "",
+        }))
+    : [];
+
+  const hasDetailsCardContent = Boolean(
+    headline || openToWorkMessage || detailItems.length || links.length || interests.length
+  );
+
+  return {
+    headline,
+    openToWorkMessage,
+    detailItems,
+    links,
+    interests,
+    certifications,
+    achievements,
+    hasDetailsCardContent,
+  };
+}
+
+/** Calculate student profile completion percentage using required profile criteria only. */
+export function calculateStudentProfileCompletion(profile = {}) {
+  const criteria = [
+    [10, hasText(profile.name)],
+    [10, hasText(profile.headline)],
+    [5, hasText(profile.location)],
+    [5, hasText(profile.profileIcon)],
+    [10, hasText(profile.college)],
+    [5, hasText(profile.course)],
+    [5, hasText(profile.branch)],
+    [5, Number(profile.graduationYear) > 0],
+    [20, hasStudentSkill(profile)],
+    [25, isPdfResumeCandidate(profile.resumeUrl)],
+  ];
+  const total = criteria.reduce((score, [weight, complete]) => score + (complete ? weight : 0), 0);
+  return Math.max(0, Math.min(100, Math.round(total)));
+}
 
 export function formatProfileData(user) {
   if (!user) return null;
+  const hasStudentProfileFields = Boolean(
+    "college" in user || "course" in user || "branch" in user || "skills" in user
+  );
+  const completionPercentage =
+    hasStudentProfileFields && (!user.role || String(user.role).toLowerCase() === "student")
+      ? calculateStudentProfileCompletion(user)
+      : user.completionPercentage ?? 0;
+
   return {
     name: user.name || "Student Candidate",
     email: user.email || "",
@@ -15,10 +177,18 @@ export function formatProfileData(user) {
     studentVerificationStatus: user.studentVerificationStatus || "not_submitted",
     graduationYearVerified: Boolean(user.graduationYearVerified),
     graduationYear: user.graduationYear ?? null,
-    headline: user.headline || user.title || "Student Developer",
-    college: user.college || "",
-    location: user.location || "",
-    openToWorkMessage: user.openToWorkMessage || "Open to internships and full-time opportunities",
+    headline: cleanText(user.headline || user.title),
+    college: cleanText(user.college),
+    location: cleanText(user.location),
+    phone: cleanText(user.phone),
+    course: cleanText(user.course),
+    branch: cleanText(user.branch),
+    experienceLevel: cleanText(user.experienceLevel),
+    githubUrl: cleanText(user.githubUrl || user.github),
+    portfolioUrl: cleanText(user.portfolioUrl),
+    linkedinUrl: cleanText(user.linkedinUrl || user.linkedin),
+    openToWorkMessage: cleanText(user.openToWorkMessage),
+    interests: Array.isArray(user.interests) ? user.interests.map(cleanText).filter(Boolean) : [],
     profileIcon: user.profileIcon || user.avatarUrl || null,
     resumeUrl: user.resumeUrl || "",
     primarySkills: Array.isArray(user.primarySkills) && user.primarySkills.length
@@ -26,16 +196,18 @@ export function formatProfileData(user) {
       : Array.isArray(user.skills)
       ? user.skills.map((skill) => (typeof skill === "string" ? skill : skill?.name)).filter(Boolean)
       : [],
-    completionPercentage: user.completionPercentage ?? 0,
+    completionPercentage,
     reputationScore: user.reputationScore ?? 0,
     reputationMax: 100,
     topPercentile: user.topPercentile || "Student Engineer",
     metrics: user.metrics || [],
-    aboutText: user.bio || user.aboutText || "",
+    aboutText: cleanText(user.bio || user.aboutText),
     skillsList: Array.isArray(user.skills) && user.skills.length
       ? user.skills.map((skill) => (typeof skill === "string" ? { name: skill, level: "advanced" } : skill)).filter((skill) => skill?.name)
       : [],
     projectsList: Array.isArray(user.projects) ? user.projects : [],
+    certificationsList: Array.isArray(user.certifications) ? user.certifications : [],
+    achievementsList: Array.isArray(user.achievements) ? user.achievements : [],
   };
 }
 
@@ -54,11 +226,7 @@ export function getMissingStudentProfileFields(profile = {}) {
   requireField(hasText(profile.course), "Course");
   requireField(hasText(profile.branch), "Branch");
   requireField(Number(profile.graduationYear) > 0, "Graduation year");
-  requireField(
-    hasNamedItem(profile.skills, "name") ||
-      (Array.isArray(profile.primarySkills) && profile.primarySkills.some(hasText)),
-    "At least one skill"
-  );
+  requireField(hasStudentSkill(profile), "At least one skill");
   requireField(isPdfResumeCandidate(profile.resumeUrl), "Resume");
 
   return missing;
@@ -86,12 +254,16 @@ export function evaluateStudentApplicationRequirements(user) {
   const missingFields = getMissingStudentProfileFields(user);
   const hasExplicitPercentage = typeof user.completionPercentage === "number";
   const hasProfileDetails = Boolean(
-    "name" in user ||
+    "college" in user ||
+      "course" in user ||
+      "branch" in user ||
       "skills" in user ||
       "projects" in user ||
       "resumeUrl" in user
   );
-  const completionPercentage = hasExplicitPercentage
+  const completionPercentage = hasProfileDetails
+    ? calculateStudentProfileCompletion(user)
+    : hasExplicitPercentage
     ? Math.max(0, Math.min(100, Math.round(user.completionPercentage)))
     : missingFields.length === 0
     ? 100

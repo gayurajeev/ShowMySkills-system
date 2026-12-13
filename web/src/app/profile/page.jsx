@@ -9,6 +9,7 @@ import ProfileHeader from "@/features/profile/ProfileHeader";
 import CompletionBanner from "@/features/profile/CompletionBanner";
 import ReputationCard from "@/features/profile/ReputationCard";
 import AboutCard from "@/features/profile/AboutCard";
+import ProfileDetailsCards from "@/features/profile/ProfileDetailsCards";
 import SkillsCard from "@/features/profile/SkillsCard";
 import ProjectsCard from "@/features/profile/ProjectsCard";
 import { formatProfileData, getMissingStudentProfileFields } from "@/features/profile/profileUtils.mjs";
@@ -138,6 +139,9 @@ export default function StudentProfilePage() {
 
                 {/* About */}
                 <AboutCard text={data.aboutText} />
+
+                {/* Additional Settings Profile Details, Certifications & Achievements */}
+                <ProfileDetailsCards data={data} />
 
                 {/* Skills */}
                 <SkillsCard skills={data.skillsList} />

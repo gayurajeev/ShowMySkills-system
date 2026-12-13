@@ -337,3 +337,71 @@ export function resolveStudentActionGate({ eligibility, action } = {}) {
 
   return { blocked: false, banner: null };
 }
+
+/**
+ * Filter internship-action entries down to valid saved internships matching an optional search query.
+ */
+export function filterSavedInternshipActions(actions = [], searchQuery = "") {
+  const list = Array.isArray(actions) ? actions : [];
+  const query = String(searchQuery || "").trim().toLowerCase();
+
+  return list.filter((item) => {
+    if (!item?.saved || !item?.internship || typeof item.internship !== "object") {
+      return false;
+    }
+    if (!query) return true;
+    const intern = item.internship;
+    const role = String(intern.role || "").toLowerCase();
+    const company = String(intern.company || "").toLowerCase();
+    const skills = Array.isArray(intern.skills) ? intern.skills : [];
+    return (
+      role.includes(query) ||
+      company.includes(query) ||
+      skills.some((skill) => String(skill || "").toLowerCase().includes(query))
+    );
+  });
+}
+
+/**
+ * Resolve page-level access state for /student/saved so guests, non-students,
+ * and unverified or graduation-expired students are guarded consistently.
+ */
+export function resolveSavedPageAccess({
+  authResolved = false,
+  hasSession = false,
+  user = null,
+  eligibility = null,
+  gateError = null,
+} = {}) {
+  if (!authResolved) {
+    return { status: "checking", expired: false, code: null, message: "" };
+  }
+
+  if (!hasSession || !user) {
+    return { status: "redirect_login", redirectTo: "/login" };
+  }
+
+  const role = String(user.role || user.user?.role || "").trim().toLowerCase();
+  if (role && role !== "student") {
+    return { status: "redirect_role", role };
+  }
+
+  const effectiveEligibility = eligibility || deriveStudentEligibilityFromUser(user);
+  if (gateError || !effectiveEligibility?.canViewSavedInternships) {
+    const expired = Boolean(
+      gateError?.code === "GRADUATION_EXPIRED" || effectiveEligibility?.graduationExpired
+    );
+    return {
+      status: "blocked",
+      expired,
+      code: gateError?.code || effectiveEligibility?.blockCode || "VERIFICATION_REQUIRED",
+      message: expired
+        ? gateError?.message ||
+          effectiveEligibility?.blockMessage ||
+          "Your confirmed graduation year has passed. Contact support or request an admin review to update it."
+        : "Verify your student profile to save internships and view your saved list. You can still browse open internships while verification is incomplete or pending.",
+    };
+  }
+
+  return { status: "allowed", expired: false, code: null, message: "" };
+}

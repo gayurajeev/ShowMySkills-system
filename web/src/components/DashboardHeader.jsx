@@ -491,7 +491,7 @@ export default function DashboardHeader({
 
             {/* Wishlist Button */}
             <Link
-              href="/student/internships?tab=saved"
+              href="/student/saved"
               id="header-wishlist-btn"
               aria-label="View saved internships wishlist"
               title={

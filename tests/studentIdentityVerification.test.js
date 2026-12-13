@@ -61,6 +61,8 @@ import {
 } from '../web/src/features/verification/reminderModalUtils.mjs';
 import {
   deriveStudentEligibilityFromUser,
+  filterSavedInternshipActions,
+  resolveSavedPageAccess,
   resolveStudentActionGate,
 } from '../web/src/features/internships/feedUtils.mjs';
 
@@ -1971,14 +1973,23 @@ test('Post-login Skip/Accept prompt and unverified student browsing, saved-list,
   }
 
   // 3. Route wiring & Frontend UI contracts for Skip/Accept + restrictions
-  const [chatRoutesSource, modalSource, headerSource, internshipsSource, chatsSource] =
-    await Promise.all([
-      fs.readFile(new URL('../api/src/routes/chatRoutes.js', import.meta.url), 'utf-8'),
-      fs.readFile(new URL('../web/src/components/StudentVerificationReminderModal.jsx', import.meta.url), 'utf-8'),
-      fs.readFile(new URL('../web/src/components/DashboardHeader.jsx', import.meta.url), 'utf-8'),
-      fs.readFile(new URL('../web/src/app/internships/page.jsx', import.meta.url), 'utf-8'),
-      fs.readFile(new URL('../web/src/app/student/chats/page.jsx', import.meta.url), 'utf-8'),
-    ]);
+  const [
+    chatRoutesSource,
+    modalSource,
+    headerSource,
+    internshipsSource,
+    savedViewSource,
+    savedPageSource,
+    chatsSource,
+  ] = await Promise.all([
+    fs.readFile(new URL('../api/src/routes/chatRoutes.js', import.meta.url), 'utf-8'),
+    fs.readFile(new URL('../web/src/components/StudentVerificationReminderModal.jsx', import.meta.url), 'utf-8'),
+    fs.readFile(new URL('../web/src/components/DashboardHeader.jsx', import.meta.url), 'utf-8'),
+    fs.readFile(new URL('../web/src/app/internships/page.jsx', import.meta.url), 'utf-8'),
+    fs.readFile(new URL('../web/src/features/internships/SavedInternshipsView.jsx', import.meta.url), 'utf-8'),
+    fs.readFile(new URL('../web/src/app/student/saved/page.jsx', import.meta.url), 'utf-8'),
+    fs.readFile(new URL('../web/src/app/student/chats/page.jsx', import.meta.url), 'utf-8'),
+  ]);
 
   assert(chatRoutesSource.includes('router.use(authMiddleware, requireVerifiedStudentChatAccess)'));
 
@@ -1991,11 +2002,18 @@ test('Post-login Skip/Accept prompt and unverified student browsing, saved-list,
   assert(!headerSource.includes('ctaLabel="Accept"'));
   assert(!headerSource.includes('secondaryLabel="Skip"'));
   assert(!headerSource.includes('header-verify-profile-link'));
+  assert(headerSource.includes('href="/student/saved"'));
+  assert(!headerSource.includes('/student/internships?tab=saved'));
 
   assert(internshipsSource.includes('data-testid="unverified-browsing-banner"'));
   assert(internshipsSource.includes('Verify your profile to get access to all student features.'));
-  assert(internshipsSource.includes('data-testid="saved-internships-verification-gate"'));
+  assert(internshipsSource.includes('SavedInternshipsView'));
+  assert(internshipsSource.includes('router.replace("/student/saved")'));
   assert(internshipsSource.includes('guardStudentEligibilityAction("details")'));
+
+  assert(savedViewSource.includes('data-testid="saved-internships-verification-gate"'));
+  assert(savedPageSource.includes('/internship-actions/my-actions?tab=saved'));
+  assert(savedPageSource.includes('resolveSavedPageAccess'));
 
   assert(chatsSource.includes('apiRequest("/chats/conversations", "GET")'));
   assert(chatsSource.includes('studentEligibility?.canUseChats'));
@@ -2004,4 +2022,106 @@ test('Post-login Skip/Accept prompt and unverified student browsing, saved-list,
   assert(chatsSource.includes('data-testid="student-chats-verification-gate"'));
   assert(chatsSource.includes('href="/verification"'));
   assert(chatsSource.includes('href="/student/internships"'));
+});
+
+test('Saved internships header navigation, /student/saved access guard, and saved list filtering', async () => {
+  // 1. Access guard handles unresolved auth, guests, non-students, unverified/expired students, server 403, and verified students
+  assert.equal(resolveSavedPageAccess({ authResolved: false }).status, 'checking');
+
+  const guestAccess = resolveSavedPageAccess({
+    authResolved: true,
+    hasSession: false,
+    user: null,
+  });
+  assert.equal(guestAccess.status, 'redirect_login');
+  assert.equal(guestAccess.redirectTo, '/login');
+
+  const companyAccess = resolveSavedPageAccess({
+    authResolved: true,
+    hasSession: true,
+    user: { _id: 'c1', role: 'company' },
+  });
+  assert.equal(companyAccess.status, 'redirect_role');
+  assert.equal(companyAccess.role, 'company');
+
+  for (const status of ['not_submitted', 'pending', 'on_hold', 'rejected']) {
+    const blocked = resolveSavedPageAccess({
+      authResolved: true,
+      hasSession: true,
+      user: { _id: 's1', role: 'student', collegeIdVerified: false, studentVerificationStatus: status },
+    });
+    assert.equal(blocked.status, 'blocked');
+    assert.equal(blocked.expired, false);
+  }
+
+  const expiredAccess = resolveSavedPageAccess({
+    authResolved: true,
+    hasSession: true,
+    user: {
+      _id: 's2',
+      role: 'student',
+      collegeIdVerified: true,
+      studentVerificationStatus: 'approved',
+      graduationYear: 2020,
+      graduationYearVerified: true,
+    },
+  });
+  assert.equal(expiredAccess.status, 'blocked');
+  assert.equal(expiredAccess.expired, true);
+
+  // Server 403 gateError blocks access even if local cached user appeared verified
+  const serverBlocked = resolveSavedPageAccess({
+    authResolved: true,
+    hasSession: true,
+    user: { _id: 's3', role: 'student', collegeIdVerified: true, studentVerificationStatus: 'approved' },
+    gateError: { code: 'VERIFICATION_REQUIRED', message: 'Verification required' },
+  });
+  assert.equal(serverBlocked.status, 'blocked');
+
+  const verifiedUser = {
+    _id: 's4',
+    role: 'student',
+    collegeIdVerified: true,
+    studentVerificationStatus: 'approved',
+    graduationYear: new Date().getFullYear() + 1,
+    graduationYearVerified: true,
+  };
+  const verifiedAccess = resolveSavedPageAccess({
+    authResolved: true,
+    hasSession: true,
+    user: verifiedUser,
+  });
+  assert.equal(verifiedAccess.status, 'allowed');
+
+  // 2. Saved action filtering omits unsaved/null items and filters by role, company, or skill
+  const sampleActions = [
+    {
+      _id: 'a1',
+      saved: true,
+      decision: 'accepted',
+      internship: { _id: 'i1', role: 'Frontend Intern', company: 'Northstar Labs', skills: ['React', 'TypeScript'] },
+    },
+    {
+      _id: 'a2',
+      saved: false,
+      decision: 'accepted',
+      internship: { _id: 'i2', role: 'Backend Intern', company: 'CloudForge', skills: ['Node.js'] },
+    },
+    {
+      _id: 'a3',
+      saved: true,
+      decision: null,
+      internship: null,
+    },
+    {
+      _id: 'a4',
+      saved: true,
+      decision: null,
+      internship: { _id: 'i4', role: 'ML Research Intern', company: 'SignalGrid', skills: ['Python', 'PyTorch'] },
+    },
+  ];
+
+  assert.equal(filterSavedInternshipActions(sampleActions).length, 2);
+  assert.equal(filterSavedInternshipActions(sampleActions, 'northstar').length, 1);
+  assert.equal(filterSavedInternshipActions(sampleActions, 'pytorch')[0].internship._id, 'i4');
 });

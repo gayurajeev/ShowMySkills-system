@@ -30,7 +30,15 @@ import DashboardHeader from "@/components/DashboardHeader";
 import CompanyLogo from "@/components/CompanyLogo";
 import StudentApplicationPortal from "@/components/StudentApplicationPortal";
 import { apiRequest, authService, internshipService, applicationService, tokenStorage } from "@/services/apiClient";
-import { formatStipend, formatWorkMode, formatLocation, normalizeOptionalText } from "@/lib/internshipDeck";
+import {
+  formatApplicationEndDate,
+  formatLocation,
+  formatStipend,
+  formatWorkMode,
+  isInternshipDeadlinePassed,
+  normalizeOptionalText,
+  resolveEffectiveInternshipStatus,
+} from "@/lib/internshipDeck";
 import { evaluateStudentApplicationRequirements } from "@/features/profile/profileUtils.mjs";
 
 function formatVerificationStatusLabel(status, approved) {
@@ -175,7 +183,17 @@ export default function InternshipDetailClient({ id: propId, initialApply = fals
     }
   };
 
+  const effectiveInternshipStatus = internship
+    ? resolveEffectiveInternshipStatus(internship)
+    : "active";
+  const isDeadlineExpired = internship ? isInternshipDeadlinePassed(internship) : false;
+  const isPostingClosed = Boolean(internship && effectiveInternshipStatus !== "active");
+  const formattedEndDate = internship
+    ? formatApplicationEndDate(internship.applicationDeadline)
+    : "";
+
   const handleSubmitApplicationClick = async () => {
+    if (isPostingClosed) return;
     let requirements = applicationRequirements;
     if (!requirements) {
       setCheckingRequirements(true);
@@ -577,7 +595,7 @@ export default function InternshipDetailClient({ id: propId, initialApply = fals
                         <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                         Applied {applicationStatus ? `(${applicationStatus})` : ""}
                       </div>
-                    ) : internship.status && internship.status !== "active" ? (
+                    ) : isPostingClosed ? (
                       <div className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-600 text-xs font-bold">
                         <AlertCircle className="w-4 h-4 text-slate-500" />
                         Applications Closed
@@ -588,9 +606,7 @@ export default function InternshipDetailClient({ id: propId, initialApply = fals
                       Posted on {internship.createdAt ? new Date(internship.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "Recently"}
                     </span>
                     <span className="text-[11px] text-slate-500">
-                      Application deadline: {internship.applicationDeadline && !Number.isNaN(Date.parse(internship.applicationDeadline))
-                        ? new Date(internship.applicationDeadline).toLocaleDateString()
-                        : "Not specified"}
+                      Application end date: {formattedEndDate || "Not specified"}
                     </span>
                   </div>
                 </div>
@@ -743,9 +759,14 @@ export default function InternshipDetailClient({ id: propId, initialApply = fals
                           You have submitted your application for this opportunity. Track progress on your Applications dashboard.
                         </p>
                       </div>
-                    ) : internship.status && internship.status !== "active" ? (
-                      <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600">
-                        This internship posting is currently closed and no longer accepting applications.
+                    ) : isPostingClosed ? (
+                      <div
+                        data-testid="detail-posting-closed-notice"
+                        className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600"
+                      >
+                        {isDeadlineExpired && (!internship.status || internship.status === "active")
+                          ? `Applications closed on ${formattedEndDate || "the application end date"}.`
+                          : "This internship posting is currently closed and no longer accepting applications."}
                       </div>
                     ) : (
                       <div className="space-y-3">

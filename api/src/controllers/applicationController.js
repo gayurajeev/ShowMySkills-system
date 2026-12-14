@@ -10,6 +10,7 @@ import {
   validateStudentResumeAccess,
 } from '../utils/applicationQuestions.js';
 import { evaluateStudentApplicationGate } from '../utils/studentVerificationPolicy.js';
+import { isInternshipDeadlinePassed } from '../utils/internshipDeadline.js';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -64,10 +65,15 @@ export const applicationController = {
         });
       }
 
-      if (internship.status && internship.status !== 'active') {
+      const deadlinePassed = isInternshipDeadlinePassed(internship);
+      if ((internship.status && internship.status !== 'active') || deadlinePassed) {
+        const expiredOnly = deadlinePassed && (!internship.status || internship.status === 'active');
         return res.status(400).json({
           success: false,
-          message: 'This internship posting is closed and no longer accepting applications.',
+          code: expiredOnly ? 'DEADLINE_EXPIRED' : 'POSTING_CLOSED',
+          message: expiredOnly
+            ? 'Applications for this internship closed after the application end date.'
+            : 'This internship posting is closed and no longer accepting applications.',
         });
       }
 

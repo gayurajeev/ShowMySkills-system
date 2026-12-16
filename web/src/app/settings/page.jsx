@@ -19,21 +19,43 @@ import {
   EyeOff,
   Loader2,
   Trash2,
+  Plus,
   LogOut,
   MonitorSmartphone,
   ExternalLink,
+  Upload,
+  Clock,
 } from "lucide-react";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
 import ProfileImageEditor from "@/components/ProfileImageEditor";
 import ResumeManager from "@/components/ResumeManager";
-import { authService, apiRequest, uploadService } from "@/services/apiClient";
+import {
+  authService,
+  apiRequest,
+  uploadService,
+  verificationService,
+} from "@/services/apiClient";
+import {
+  canStudentSubmitVerification,
+  getVerificationStatusMeta,
+  validateStudentIdFile,
+} from "@/features/verification/verificationUtils.mjs";
 import { getUserRole, useAuth } from "@/hooks/useAuth";
 import {
   getSettingsConfigForRole,
   buildProfileUpdatePayload,
   buildNotificationUpdatePayload,
+  mapUserToSettingsProfile,
+  normalizeOptionalWebUrl,
+  STUDENT_EXPERIENCE_LEVELS,
 } from "@/features/settings/roleSettingsConfig.mjs";
+import {
+  DEFAULT_PHONE_COUNTRY_CODE,
+  PHONE_COUNTRY_CODES,
+  parseProfilePhone,
+  validateAndFormatProfilePhone,
+} from "@/features/profile/profileUtils.mjs";
 
 const TAB_ICONS = {
   profile: User,
@@ -69,10 +91,14 @@ export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState("profile");
   const [feedback, setFeedback] = useState(null); // { type: "success" | "error", text: string }
   const [saving, setSaving] = useState(false);
+  const [loadingProfile, setLoadingProfile] = useState(true);
+  const [profileLoadError, setProfileLoadError] = useState("");
 
   const [role, setRole] = useState(null);
   const [activeSessionCount, setActiveSessionCount] = useState(null);
   const [revokingSessions, setRevokingSessions] = useState(false);
+  const [studentPhoneError, setStudentPhoneError] = useState("");
+  const [studentGradYearError, setStudentGradYearError] = useState("");
 
   // Unified form state across roles (only role-relevant fields are rendered & sent)
   const [profile, setProfile] = useState({
@@ -80,15 +106,27 @@ export default function SettingsPage() {
     email: "",
     headline: "",
     college: "",
+    course: "",
+    branch: "",
     department: "",
     gradYear: "",
+    experienceLevel: "",
+    openToWorkMessage: "",
     phone: "",
+    phoneCountryCode: DEFAULT_PHONE_COUNTRY_CODE,
+    phoneNumber: "",
     location: "",
     bio: "",
+    portfolioUrl: "",
     github: "",
     linkedin: "",
     profileIcon: "",
     resumeUrl: "",
+    skills: [],
+    interests: "",
+    projects: [],
+    certifications: [],
+    achievements: [],
     // Company fields
     companyName: "",
     tagline: "",
@@ -110,6 +148,18 @@ export default function SettingsPage() {
   const [avatarSuccess, setAvatarSuccess] = useState("");
   const avatarInput = useRef(null);
   const [avatarEditorFile, setAvatarEditorFile] = useState(null);
+
+  // Student identity verification state
+  const [verificationStatus, setVerificationStatus] = useState("not_submitted");
+  const [latestVerificationReq, setLatestVerificationReq] = useState(null);
+  const [hasExistingCollegeIdDoc, setHasExistingCollegeIdDoc] = useState(false);
+  const [graduationYearVerified, setGraduationYearVerified] = useState(false);
+  const [idCardFile, setIdCardFile] = useState(null);
+  const [idVerificationError, setIdVerificationError] = useState("");
+  const [idVerificationSuccess, setIdVerificationSuccess] = useState("");
+  const [submittingVerification, setSubmittingVerification] = useState(false);
+  const idCameraInputRef = useRef(null);
+  const idFileUploadInputRef = useRef(null);
 
   // Security form state
   const [passwords, setPasswords] = useState({
@@ -146,9 +196,11 @@ export default function SettingsPage() {
 
   const showBanner = (text, type = "success") => {
     setFeedback({ text, type });
-    setTimeout(() => {
-      setFeedback((current) => (current?.text === text ? null : current));
-    }, 4500);
+    if (type !== "error") {
+      setTimeout(() => {
+        setFeedback((current) => (current?.text === text ? null : current));
+      }, 4500);
+    }
   };
 
   const getInitials = (name) => {
@@ -165,47 +217,27 @@ export default function SettingsPage() {
     }
   }, [authUser, role]);
 
-  useEffect(() => {
-    let isMounted = true;
-    authService.getCurrentUser().then((user) => {
-      if (!isMounted || !user) return;
+  const loadProfileFromServer = async (isMountedCheck = () => true) => {
+    setLoadingProfile(true);
+    setProfileLoadError("");
+    try {
+      const res = await apiRequest("/auth/me", "GET");
+      const user = res?.data;
+      if (!isMountedCheck()) return;
+      if (!res || res.success !== true || !user || typeof user !== "object") {
+        throw new Error(res?.message || "Could not load your saved profile details.");
+      }
+
       const detectedRole = getUserRole(user) || "student";
       setRole(detectedRole);
       if (typeof user.activeSessionCount === "number") {
         setActiveSessionCount(user.activeSessionCount);
       }
 
-      setProfile({
-        name: user.name || "",
-        email: user.email || "",
-        college: user.college || user.collegeProfile?.collegeName || "",
-        department: user.branch || user.course || "",
-        gradYear: user.graduationYear ? user.graduationYear.toString() : "",
-        headline: user.headline || "",
-        phone: user.phone || "",
-        location: user.location || "",
-        bio: user.bio || "",
-        github: user.githubUrl || user.github || "",
-        linkedin: user.linkedinUrl || user.linkedin || "",
-        profileIcon: user.profileIcon || user.avatarUrl || user.companyProfile?.logo || "",
-        resumeUrl: user.resumeUrl || "",
-        // Company fields
-        companyName: user.companyProfile?.companyName || user.name || "",
-        tagline: user.companyProfile?.tagline || user.headline || "",
-        industryType: user.companyProfile?.industryType || "",
-        companySize: user.companyProfile?.companySize || "",
-        website: user.companyProfile?.website || "",
-        companyLinkedin: user.companyProfile?.linkedin || "",
-        aboutCompany: user.companyProfile?.aboutCompany || user.bio || "",
-        // College fields
-        collegeName: user.collegeProfile?.collegeName || user.name || "",
-        collegeType: user.collegeProfile?.collegeType || "",
-        collegeWebsite: user.collegeProfile?.website || "",
-        collegeLinkedin: user.collegeProfile?.linkedin || "",
-        aboutCollege: user.collegeProfile?.aboutCollege || user.bio || "",
-      });
+      const parsedPhone = parseProfilePhone(user.phone);
+      setProfile(() => mapUserToSettingsProfile(user, parsedPhone));
       setProfileIcon(user.profileIcon || user.avatarUrl || "");
-
+      syncCachedUser(user);
 
       if (user.notificationPreferences) {
         setNotifs((prev) => ({ ...prev, ...user.notificationPreferences }));
@@ -213,7 +245,47 @@ export default function SettingsPage() {
       if (user.privacyPreferences) {
         setPrivacy((prev) => ({ ...prev, ...user.privacyPreferences }));
       }
-    });
+      if (detectedRole === "student") {
+        const lockedFromUser = Boolean(
+          user.graduationYearVerified ||
+            user.collegeIdVerified ||
+            user.studentVerificationStatus === "approved"
+        );
+        setHasExistingCollegeIdDoc(Boolean(user.hasCollegeIdDocument));
+        setGraduationYearVerified(lockedFromUser);
+        setVerificationStatus(user.studentVerificationStatus || "not_submitted");
+
+        verificationService
+          .getMyStatus()
+          .then((statusRes) => {
+            if (!isMountedCheck() || !statusRes?.success || !statusRes.data) return;
+            setVerificationStatus(statusRes.data.status || "not_submitted");
+            setLatestVerificationReq(statusRes.data.latestRequest || null);
+            setHasExistingCollegeIdDoc(Boolean(statusRes.data.hasCollegeIdDocument));
+            setGraduationYearVerified(
+              Boolean(
+                statusRes.data.graduationYearVerified ||
+                  statusRes.data.status === "approved" ||
+                  lockedFromUser
+              )
+            );
+          })
+          .catch(() => {});
+      }
+    } catch (err) {
+      if (!isMountedCheck()) return;
+      const msg =
+        err?.message || "Unable to load your saved profile details. Please try again.";
+      setProfileLoadError(msg);
+      showBanner(msg, "error");
+    } finally {
+      if (isMountedCheck()) setLoadingProfile(false);
+    }
+  };
+
+  useEffect(() => {
+    let isMounted = true;
+    loadProfileFromServer(() => isMounted);
     return () => {
       isMounted = false;
     };
@@ -228,6 +300,79 @@ export default function SettingsPage() {
       setActiveTab("profile");
     }
   }, [effectiveRole, activeTab, roleConfig.visibleTabs]);
+
+  const handleSelectVerificationFile = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setIdVerificationError("");
+    setIdVerificationSuccess("");
+    const validation = validateStudentIdFile(file);
+    if (!validation.valid) {
+      setIdVerificationError(validation.error);
+      setIdCardFile(null);
+      return;
+    }
+    setIdCardFile(file);
+  };
+
+  const handleSubmitStudentVerification = async () => {
+    setIdVerificationError("");
+    setIdVerificationSuccess("");
+
+    if (!canStudentSubmitVerification(verificationStatus, latestVerificationReq)) {
+      setIdVerificationError("Your verification request cannot be resubmitted in its current state.");
+      return;
+    }
+
+    if (!idCardFile && !latestVerificationReq?.hasDocument && !hasExistingCollegeIdDoc) {
+      setIdVerificationError("Take a photo or upload a scan of your student ID card first.");
+      return;
+    }
+
+    setSubmittingVerification(true);
+    try {
+      const formData = new FormData();
+      formData.append("type", "College ID Document");
+      formData.append("institution", (profile.college || "").trim());
+      formData.append("department", (profile.department || "").trim());
+      if (!graduationYearVerified && profile.gradYear) {
+        formData.append("graduationYear", String(profile.gradYear).trim());
+      }
+      if (idCardFile) {
+        formData.append("file", idCardFile);
+      }
+
+      const response = await verificationService.submit(formData);
+      if (!response?.success) {
+        throw new Error(response?.message || "Verification submission failed.");
+      }
+
+      setIdCardFile(null);
+      setIdVerificationSuccess("Student ID verification submitted for admin review.");
+      showBanner("Student ID verification submitted for admin review.");
+
+      const statusRes = await verificationService.getMyStatus().catch(() => null);
+      if (statusRes?.success && statusRes.data) {
+        setVerificationStatus(statusRes.data.status || "pending");
+        setLatestVerificationReq(statusRes.data.latestRequest || null);
+        setHasExistingCollegeIdDoc(Boolean(statusRes.data.hasCollegeIdDocument));
+        setGraduationYearVerified((current) =>
+          Boolean(current || statusRes.data.graduationYearVerified || statusRes.data.status === "approved")
+        );
+      } else {
+        setVerificationStatus("pending");
+      }
+
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("user-updated"));
+      }
+    } catch (err) {
+      setIdVerificationError(err?.message || "Could not submit verification request.");
+    } finally {
+      setSubmittingVerification(false);
+    }
+  };
 
   const handleAvatarChange = (e) => {
     const file = e.target.files?.[0];
@@ -265,6 +410,10 @@ export default function SettingsPage() {
         : await uploadService.uploadAvatar(file);
       const avatarUrl = res?.data?.url || res?.url;
       const fileId = res?.data?.fileId || null;
+      const completionUpdate =
+        res?.data?.completionPercentage !== undefined
+          ? { completionPercentage: res.data.completionPercentage }
+          : {};
       if (avatarUrl) {
         setProfileIcon(avatarUrl);
         syncCachedUser(
@@ -272,6 +421,7 @@ export default function SettingsPage() {
             ? {
                 profileIcon: avatarUrl,
                 ...(fileId ? { profileIconFileId: fileId } : {}),
+                ...completionUpdate,
                 companyProfile: {
                   logo: avatarUrl,
                   ...(fileId ? { logoFileId: fileId } : {}),
@@ -280,6 +430,7 @@ export default function SettingsPage() {
             : {
                 profileIcon: avatarUrl,
                 ...(fileId ? { profileIconFileId: fileId } : {}),
+                ...completionUpdate,
               }
         );
         setAvatarSuccess(
@@ -306,13 +457,18 @@ export default function SettingsPage() {
     setAvatarUploading(true);
     try {
       const isCompany = effectiveRole === "company";
-      await apiRequest(isCompany ? "/upload/logo" : "/upload/avatar", "DELETE");
+      const removeRes = await apiRequest(isCompany ? "/upload/logo" : "/upload/avatar", "DELETE");
+      const completionUpdate =
+        removeRes?.data?.completionPercentage !== undefined
+          ? { completionPercentage: removeRes.data.completionPercentage }
+          : {};
       setProfile((prev) => ({ ...prev, profileIcon: "" }));
       syncCachedUser(
         isCompany
           ? {
               profileIcon: null,
               profileIconFileId: null,
+              ...completionUpdate,
               companyProfile: {
                 logo: "",
                 logoFileId: null,
@@ -321,6 +477,7 @@ export default function SettingsPage() {
           : {
               profileIcon: null,
               profileIconFileId: null,
+              ...completionUpdate,
             }
       );
       setAvatarSuccess(isCompany ? "Company logo removed." : "Profile photo removed.");
@@ -333,11 +490,107 @@ export default function SettingsPage() {
     }
   };
 
+  const updateProfileRow = (field, index, key, value) => {
+    setProfile((current) => ({
+      ...current,
+      [field]: current[field].map((row, rowIndex) =>
+        rowIndex === index ? { ...row, [key]: value } : row
+      ),
+    }));
+  };
+
+  const addProfileRow = (field, emptyRow) => {
+    setProfile((current) => ({
+      ...current,
+      [field]: [...(current[field] || []), emptyRow],
+    }));
+  };
+
+  const removeProfileRow = (field, index) => {
+    setProfile((current) => ({
+      ...current,
+      [field]: current[field].filter((_, rowIndex) => rowIndex !== index),
+    }));
+  };
+
   const handleSaveProfile = async (e) => {
     e.preventDefault();
     if (!effectiveRole) return;
 
-    const payload = buildProfileUpdatePayload(effectiveRole, profile);
+    let profileToSave = profile;
+    if (effectiveRole === "student") {
+      setStudentPhoneError("");
+      setStudentGradYearError("");
+      const phoneValidation = validateAndFormatProfilePhone(
+        profile.phoneCountryCode,
+        profile.phoneNumber,
+      );
+      if (!phoneValidation.isValid) {
+        setStudentPhoneError(phoneValidation.error);
+        showBanner(phoneValidation.error, "error");
+        return;
+      }
+      const year = String(profile.gradYear || "").trim();
+      if (
+        !graduationYearVerified &&
+        year &&
+        (!/^\d{4}$/.test(year) || Number(year) < 1900 || Number(year) > 2200)
+      ) {
+        const gradErr = "Enter a valid four-digit graduation year.";
+        setStudentGradYearError(gradErr);
+        showBanner(gradErr, "error");
+        return;
+      }
+
+      const portfolioCheck = normalizeOptionalWebUrl(profile.portfolioUrl, "Portfolio URL");
+      if (!portfolioCheck.isValid) {
+        showBanner(portfolioCheck.error, "error");
+        return;
+      }
+      const githubCheck = normalizeOptionalWebUrl(profile.github, "GitHub URL");
+      if (!githubCheck.isValid) {
+        showBanner(githubCheck.error, "error");
+        return;
+      }
+      const linkedinCheck = normalizeOptionalWebUrl(profile.linkedin, "LinkedIn URL");
+      if (!linkedinCheck.isValid) {
+        showBanner(linkedinCheck.error, "error");
+        return;
+      }
+
+      const normalizedProjects = [];
+      for (let i = 0; i < (profile.projects || []).length; i += 1) {
+        const proj = profile.projects[i];
+        const repoCheck = normalizeOptionalWebUrl(proj?.repoUrl, `Project ${i + 1} repository URL`);
+        if (!repoCheck.isValid) {
+          showBanner(repoCheck.error, "error");
+          return;
+        }
+        const liveCheck = normalizeOptionalWebUrl(proj?.liveUrl, `Project ${i + 1} live URL`);
+        if (!liveCheck.isValid) {
+          showBanner(liveCheck.error, "error");
+          return;
+        }
+        normalizedProjects.push({
+          ...proj,
+          repoUrl: repoCheck.value,
+          liveUrl: liveCheck.value,
+        });
+      }
+
+      profileToSave = {
+        ...profile,
+        phone: phoneValidation.value,
+        portfolioUrl: portfolioCheck.value,
+        github: githubCheck.value,
+        linkedin: linkedinCheck.value,
+        projects: normalizedProjects,
+        graduationYear: profile.gradYear,
+        graduationYearLocked: graduationYearVerified,
+      };
+    }
+
+    const payload = buildProfileUpdatePayload(effectiveRole, profileToSave);
     if (!payload.name || !String(payload.name).trim()) {
       showBanner("Display name cannot be empty.", "error");
       return;
@@ -347,7 +600,27 @@ export default function SettingsPage() {
     setFeedback(null);
     try {
       const res = await apiRequest("/auth/me", "PUT", payload);
-      syncCachedUser(res?.data || payload);
+      const savedUser = res?.data;
+      if (!res || res.success !== true || !savedUser || typeof savedUser !== "object") {
+        throw new Error(
+          res?.message || "Server did not confirm your profile update. Please try again."
+        );
+      }
+      syncCachedUser(savedUser);
+      setProfile((current) => ({
+        ...current,
+        ...mapUserToSettingsProfile(savedUser, parseProfilePhone(savedUser.phone)),
+      }));
+      if (effectiveRole === "student") {
+        setGraduationYearVerified((current) =>
+          Boolean(
+            current ||
+              savedUser.graduationYearVerified ||
+              savedUser.collegeIdVerified ||
+              savedUser.studentVerificationStatus === "approved"
+          )
+        );
+      }
       showBanner("Profile settings updated successfully!", "success");
     } catch (err) {
       showBanner(err?.message || "Failed to update profile settings.", "error");
@@ -522,10 +795,30 @@ export default function SettingsPage() {
         />
 
         <main className="flex-1 p-4 sm:p-8 max-w-5xl mx-auto w-full">
-          {!effectiveRole ? (
+          {!effectiveRole || loadingProfile ? (
             <div className="bg-white rounded-3xl p-8 border border-gray-100 shadow-xs flex items-center justify-center gap-3 text-sm font-semibold text-gray-500">
               <Loader2 className="w-5 h-5 animate-spin text-[#4B9C93]" />
               <span>Loading account settings...</span>
+            </div>
+          ) : profileLoadError ? (
+            <div
+              role="alert"
+              className="bg-white rounded-3xl p-6 sm:p-8 border border-red-200 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-sm text-red-700"
+            >
+              <div className="flex items-start gap-3">
+                <AlertCircle className="w-5 h-5 shrink-0 mt-0.5 text-red-600" />
+                <div>
+                  <p className="font-bold text-red-800">Unable to load profile settings</p>
+                  <p className="text-xs sm:text-sm text-red-700 mt-1">{profileLoadError}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => loadProfileFromServer()}
+                className="shrink-0 px-4 py-2 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors cursor-pointer"
+              >
+                Retry
+              </button>
             </div>
           ) : (
             <>
@@ -576,6 +869,7 @@ export default function SettingsPage() {
               {/* Tab 1: Role-Specific Profile Info */}
               {activeTab === "profile" && (
                 <form
+                  noValidate
                   onSubmit={handleSaveProfile}
                   className="bg-white rounded-3xl p-6 sm:p-8 border border-gray-100 shadow-xs space-y-6"
                 >
@@ -626,7 +920,6 @@ export default function SettingsPage() {
                       <button
                         type="button"
                         onClick={() => avatarInput.current?.click()}
-                        disabled={avatarUploading}
                         disabled={avatarUploading}
                         className="absolute -bottom-1 -right-1 p-1.5 rounded-full bg-white border border-gray-200 shadow-2xs hover:bg-gray-50 text-gray-600 hover:text-gray-900 cursor-pointer disabled:cursor-not-allowed transition-all"
                         title="Change Photo"
@@ -999,77 +1292,47 @@ export default function SettingsPage() {
                       </div>
                     </>
                   )}
-              <div className="pt-4 border-t border-gray-100 space-y-3">
-                <div>
-                  <h3 className="text-sm font-bold text-gray-900">Resume</h3>
-                  <p className="text-xs text-gray-500 mt-1">
-                    Upload a PDF file up to 5 MB.
-                  </p>
-                </div>
-                <ResumeManager
-                  resumeUrl={profile.resumeUrl}
-                  onUploaded={(resumeUrl) =>
-                    setProfile((current) => ({ ...current, resumeUrl }))
-                  }
-                />
-              </div>
 
                   {/* STUDENT PROFILE FIELDS */}
                   {effectiveRole === "student" && (
                     <>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                          <label className="block text-xs font-semibold text-gray-700 mb-1">
+                          <label htmlFor="settings-student-name" className="block text-xs font-semibold text-gray-700 mb-1">
                             Full Name
                           </label>
                           <input
+                            id="settings-student-name"
                             type="text"
+                            required
+                            maxLength={100}
                             value={profile.name}
-                            onChange={(e) => setProfile({ ...profile, name: e.target.value })}
+                            onChange={(e) => setProfile((current) => ({ ...current, name: e.target.value }))}
                             className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold text-gray-700 mb-1">
+                          <label htmlFor="settings-student-headline" className="block text-xs font-semibold text-gray-700 mb-1">
                             Professional Headline
                           </label>
                           <input
+                            id="settings-student-headline"
                             type="text"
+                            maxLength={160}
                             value={profile.headline}
-                            onChange={(e) => setProfile({ ...profile, headline: e.target.value })}
+                            onChange={(e) => setProfile((current) => ({ ...current, headline: e.target.value }))}
                             className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold text-gray-700 mb-1">
-                            College / University
-                          </label>
-                          <input
-                            type="text"
-                            value={profile.college}
-                            onChange={(e) => setProfile({ ...profile, college: e.target.value })}
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-semibold text-gray-700 mb-1">
-                            Department & Degree
-                          </label>
-                          <input
-                            type="text"
-                            value={profile.department}
-                            onChange={(e) => setProfile({ ...profile, department: e.target.value })}
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
-                          />
-                        </div>
-                        <div>
-                          <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-700 mb-1">
+                          <label htmlFor="settings-student-email" className="flex items-center gap-1.5 text-xs font-semibold text-gray-700 mb-1">
                             <span>Email Address</span>
                             <span className="text-[10px] font-semibold text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded-md">
                               Read-only
                             </span>
                           </label>
                           <input
+                            id="settings-student-email"
                             type="email"
                             value={profile.email}
                             readOnly
@@ -1077,27 +1340,234 @@ export default function SettingsPage() {
                             className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-gray-50 text-xs sm:text-sm text-gray-500 cursor-not-allowed"
                           />
                         </div>
-                        <div>
-                          <label className="block text-xs font-semibold text-gray-700 mb-1">
+                        <div className="min-w-0">
+                          <label htmlFor="settings-student-phone" className="block text-xs font-semibold text-gray-700 mb-1">
                             Phone Number
                           </label>
+                          <div className="flex flex-col min-[420px]:flex-row min-[420px]:items-center gap-2">
+                            <select
+                              id="settings-student-country-code"
+                              aria-label="Country calling code"
+                              value={profile.phoneCountryCode}
+                              onChange={(e) => {
+                                setProfile((current) => ({ ...current, phoneCountryCode: e.target.value }));
+                                if (studentPhoneError) setStudentPhoneError("");
+                              }}
+                              className={`w-full min-[420px]:w-[154px] min-[420px]:shrink-0 px-2.5 py-2.5 rounded-xl border bg-white text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93] ${studentPhoneError ? "border-red-400" : "border-gray-200"}`}
+                            >
+                              <option value="">Select country</option>
+                              {PHONE_COUNTRY_CODES.map((item) => (
+                                <option key={item.code} value={item.code}>
+                                  {item.label}
+                                </option>
+                              ))}
+                              {profile.phoneCountryCode &&
+                                !PHONE_COUNTRY_CODES.some((item) => item.code === profile.phoneCountryCode) && (
+                                  <option value={profile.phoneCountryCode}>{profile.phoneCountryCode}</option>
+                                )}
+                            </select>
+                            <input
+                              id="settings-student-phone"
+                              type="tel"
+                              inputMode="tel"
+                              aria-label="Phone number"
+                              maxLength={24}
+                              placeholder="98765 43210"
+                              value={profile.phoneNumber}
+                              onChange={(e) => {
+                                setProfile((current) => ({ ...current, phoneNumber: e.target.value }));
+                                if (studentPhoneError) setStudentPhoneError("");
+                              }}
+                              className={`w-full min-w-0 min-[420px]:flex-1 px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93] ${studentPhoneError ? "border-red-400 focus:border-red-500" : "border-gray-200"}`}
+                            />
+                          </div>
+                          {studentPhoneError && (
+                            <p role="alert" className="mt-1.5 text-xs font-medium text-red-600">
+                              {studentPhoneError}
+                            </p>
+                          )}
+                        </div>
+                        <div>
+                          <label htmlFor="settings-student-location" className="block text-xs font-semibold text-gray-700 mb-1">
+                            Location
+                          </label>
                           <input
-                            type="tel"
-                            value={profile.phone}
-                            onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
+                            id="settings-student-location"
+                            type="text"
+                            maxLength={120}
+                            value={profile.location}
+                            onChange={(e) => setProfile((current) => ({ ...current, location: e.target.value }))}
+                            placeholder="City, State or Country"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="settings-student-college" className="block text-xs font-semibold text-gray-700 mb-1">
+                            College / University
+                          </label>
+                          <input
+                            id="settings-student-college"
+                            type="text"
+                            maxLength={160}
+                            value={profile.college}
+                            onChange={(e) => setProfile((current) => ({ ...current, college: e.target.value }))}
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="settings-student-course" className="block text-xs font-semibold text-gray-700 mb-1">
+                            Course
+                          </label>
+                          <input
+                            id="settings-student-course"
+                            type="text"
+                            maxLength={120}
+                            value={profile.course}
+                            onChange={(e) => setProfile((current) => ({ ...current, course: e.target.value }))}
+                            placeholder="e.g., B.Tech, BCA, MCA"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="settings-student-branch" className="block text-xs font-semibold text-gray-700 mb-1">
+                            Branch
+                          </label>
+                          <input
+                            id="settings-student-branch"
+                            type="text"
+                            maxLength={120}
+                            value={profile.branch}
+                            onChange={(e) =>
+                              setProfile((current) => ({ ...current, branch: e.target.value, department: e.target.value }))
+                            }
+                            placeholder="e.g., Computer Science"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <label htmlFor="settings-student-grad-year" className="block text-xs font-semibold text-gray-700 mb-1">
+                            Graduation Year
+                          </label>
+                          <input
+                            id="settings-student-grad-year"
+                            type="number"
+                            min="1900"
+                            max="2200"
+                            disabled={graduationYearVerified}
+                            readOnly={graduationYearVerified}
+                            value={profile.gradYear}
+                            onChange={(e) => {
+                              setProfile((current) => ({ ...current, gradYear: e.target.value }));
+                              if (studentGradYearError) setStudentGradYearError("");
+                            }}
+                            className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm focus:outline-none focus:border-[#4B9C93] ${
+                              graduationYearVerified
+                                ? "border-gray-200 bg-gray-100 text-gray-500 cursor-not-allowed"
+                                : studentGradYearError
+                                ? "border-red-400 text-gray-900"
+                                : "border-gray-200 text-gray-900"
+                            }`}
+                          />
+                          {graduationYearVerified && (
+                            <p className="mt-1 text-[11px] font-medium text-emerald-700">
+                              Admin-verified graduation year is locked and cannot be edited.
+                            </p>
+                          )}
+                          {studentGradYearError && (
+                            <p role="alert" className="mt-1 text-xs font-medium text-red-600">
+                              {studentGradYearError}
+                            </p>
+                          )}
+                        </div>
+                        <div>
+                          <label htmlFor="settings-student-experience-level" className="block text-xs font-semibold text-gray-700 mb-1">
+                            Experience Level
+                          </label>
+                          <select
+                            id="settings-student-experience-level"
+                            value={profile.experienceLevel}
+                            onChange={(e) => setProfile((current) => ({ ...current, experienceLevel: e.target.value }))}
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                          >
+                            <option value="">Select level</option>
+                            {STUDENT_EXPERIENCE_LEVELS.map((level) => (
+                              <option key={level} value={level}>
+                                {level}
+                              </option>
+                            ))}
+                            {profile.experienceLevel &&
+                              !STUDENT_EXPERIENCE_LEVELS.includes(profile.experienceLevel) && (
+                                <option value={profile.experienceLevel}>
+                                  {profile.experienceLevel}
+                                </option>
+                              )}
+                          </select>
+                        </div>
+                        <div className="sm:col-span-2">
+                          <label htmlFor="settings-student-open-to-work" className="block text-xs font-semibold text-gray-700 mb-1">
+                            Open to Work Message
+                          </label>
+                          <input
+                            id="settings-student-open-to-work"
+                            type="text"
+                            maxLength={160}
+                            value={profile.openToWorkMessage}
+                            onChange={(e) => setProfile((current) => ({ ...current, openToWorkMessage: e.target.value }))}
+                            placeholder="e.g., Open to summer full-stack internships"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="settings-student-portfolio" className="block text-xs font-semibold text-gray-700 mb-1">
+                            Portfolio URL
+                          </label>
+                          <input
+                            id="settings-student-portfolio"
+                            type="url"
+                            value={profile.portfolioUrl}
+                            onChange={(e) => setProfile((current) => ({ ...current, portfolioUrl: e.target.value }))}
+                            placeholder="https://"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                          />
+                        </div>
+                        <div>
+                          <label htmlFor="settings-student-github" className="block text-xs font-semibold text-gray-700 mb-1">
+                            GitHub URL
+                          </label>
+                          <input
+                            id="settings-student-github"
+                            type="url"
+                            value={profile.github}
+                            onChange={(e) => setProfile((current) => ({ ...current, github: e.target.value }))}
+                            placeholder="https://github.com/"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                          />
+                        </div>
+                        <div className="sm:col-span-2">
+                          <label htmlFor="settings-student-linkedin" className="block text-xs font-semibold text-gray-700 mb-1">
+                            LinkedIn URL
+                          </label>
+                          <input
+                            id="settings-student-linkedin"
+                            type="url"
+                            value={profile.linkedin}
+                            onChange={(e) => setProfile((current) => ({ ...current, linkedin: e.target.value }))}
+                            placeholder="https://linkedin.com/in/"
                             className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
                           />
                         </div>
                       </div>
 
                       <div>
-                        <label className="block text-xs font-semibold text-gray-700 mb-1">
+                        <label htmlFor="settings-student-bio" className="block text-xs font-semibold text-gray-700 mb-1">
                           Bio & Career Statement
                         </label>
                         <textarea
+                          id="settings-student-bio"
                           rows={3}
+                          maxLength={3000}
                           value={profile.bio}
-                          onChange={(e) => setProfile({ ...profile, bio: e.target.value })}
+                          onChange={(e) => setProfile((current) => ({ ...current, bio: e.target.value }))}
                           className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
                         />
                       </div>
@@ -1106,42 +1576,446 @@ export default function SettingsPage() {
                         <div>
                           <h3 className="text-sm font-bold text-gray-900">Resume</h3>
                           <p className="text-xs text-gray-500 mt-1">
-                            Upload a PDF, DOC, or DOCX file up to 10 MB.
+                            Upload a PDF resume (.pdf) up to 5 MB.
                           </p>
                         </div>
                         <ResumeManager
                           resumeUrl={profile.resumeUrl}
-                          onUploaded={(resumeUrl) =>
-                            setProfile((current) => ({ ...current, resumeUrl }))
-                          }
+                          onUploaded={(resumeUrl, resumeData) => {
+                            setProfile((current) => ({ ...current, resumeUrl }));
+                            syncCachedUser({
+                              resumeUrl,
+                              ...(resumeData?.completionPercentage !== undefined
+                                ? { completionPercentage: resumeData.completionPercentage }
+                                : {}),
+                            });
+                          }}
                         />
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                        <div>
-                          <label className="block text-xs font-semibold text-gray-700 mb-1">
-                            GitHub URL
-                          </label>
-                          <input
-                            type="url"
-                            value={profile.github}
-                            onChange={(e) => setProfile({ ...profile, github: e.target.value })}
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-semibold text-gray-700 mb-1">
-                            LinkedIn URL
-                          </label>
-                          <input
-                            type="url"
-                            value={profile.linkedin}
-                            onChange={(e) => setProfile({ ...profile, linkedin: e.target.value })}
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
-                          />
-                        </div>
-                      </div>
+                      {/* Skills */}
+                      <section className="pt-4 border-t border-gray-100 space-y-3">
+                        <h3 className="text-sm font-bold text-gray-900">Skills</h3>
+                        {(profile.skills || []).map((skill, index) => (
+                          <div key={`settings-skill-${index}`} className="flex flex-col sm:flex-row gap-2">
+                            <input
+                              aria-label={`Skill ${index + 1}`}
+                              value={skill.name}
+                              onChange={(e) => updateProfileRow("skills", index, "name", e.target.value)}
+                              placeholder="Skill name"
+                              className="flex-1 px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                            />
+                            <div className="flex gap-2">
+                              <select
+                                aria-label={`Skill ${index + 1} level`}
+                                value={skill.level || "intermediate"}
+                                onChange={(e) => updateProfileRow("skills", index, "level", e.target.value)}
+                                className="flex-1 sm:w-40 px-3 py-2.5 rounded-xl border border-gray-200 bg-white text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                              >
+                                <option value="beginner">Beginner</option>
+                                <option value="intermediate">Intermediate</option>
+                                <option value="advanced">Advanced</option>
+                                <option value="expert">Expert</option>
+                              </select>
+                              <button
+                                type="button"
+                                aria-label={`Remove skill ${index + 1}`}
+                                onClick={() => removeProfileRow("skills", index)}
+                                className="shrink-0 rounded-xl p-2.5 text-gray-400 hover:bg-red-50 hover:text-red-600 transition-colors"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() => addProfileRow("skills", { name: "", level: "intermediate" })}
+                          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#3d867e] hover:bg-[#4B9C93]/10 transition-colors"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          Add skill
+                        </button>
+                      </section>
+
+                      {/* Interests */}
+                      <section className="pt-4 border-t border-gray-100 space-y-2">
+                        <label
+                          htmlFor="settings-student-interests"
+                          className="block text-sm font-bold text-gray-900"
+                        >
+                          Interests
+                        </label>
+                        <input
+                          id="settings-student-interests"
+                          type="text"
+                          value={profile.interests}
+                          onChange={(e) => setProfile((current) => ({ ...current, interests: e.target.value }))}
+                          placeholder="e.g., Machine Learning, Product Design, Distributed Systems"
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                        />
+                        <p className="text-xs text-gray-500">
+                          Enter multiple interests separated by commas.
+                        </p>
+                      </section>
+
+                      {/* Projects */}
+                      <section className="pt-4 border-t border-gray-100 space-y-3">
+                        <h3 className="text-sm font-bold text-gray-900">Projects</h3>
+                        {(profile.projects || []).map((project, index) => (
+                          <div
+                            key={`settings-project-${index}`}
+                            className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 rounded-xl border border-gray-100 p-3.5 bg-gray-50/40"
+                          >
+                            <input
+                              aria-label={`Project ${index + 1} title`}
+                              value={project.title}
+                              onChange={(e) => updateProfileRow("projects", index, "title", e.target.value)}
+                              placeholder="Project title"
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                            />
+                            <input
+                              aria-label={`Project ${index + 1} tags`}
+                              value={project.tags}
+                              onChange={(e) => updateProfileRow("projects", index, "tags", e.target.value)}
+                              placeholder="Tags, separated by commas"
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                            />
+                            <textarea
+                              aria-label={`Project ${index + 1} description`}
+                              rows={2}
+                              value={project.description}
+                              onChange={(e) => updateProfileRow("projects", index, "description", e.target.value)}
+                              placeholder="Description"
+                              className="w-full sm:col-span-2 px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                            />
+                            <input
+                              aria-label={`Project ${index + 1} repository URL`}
+                              type="url"
+                              value={project.repoUrl}
+                              onChange={(e) => updateProfileRow("projects", index, "repoUrl", e.target.value)}
+                              placeholder="Repository URL"
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                            />
+                            <div className="flex gap-2">
+                              <input
+                                aria-label={`Project ${index + 1} live URL`}
+                                type="url"
+                                value={project.liveUrl}
+                                onChange={(e) => updateProfileRow("projects", index, "liveUrl", e.target.value)}
+                                placeholder="Live URL"
+                                className="flex-1 px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                              />
+                              <button
+                                type="button"
+                                aria-label={`Remove project ${index + 1}`}
+                                onClick={() => removeProfileRow("projects", index)}
+                                className="shrink-0 rounded-xl p-2.5 text-gray-400 hover:bg-red-50 hover:text-red-600 transition-colors"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            addProfileRow("projects", {
+                              id: "",
+                              title: "",
+                              description: "",
+                              tags: "",
+                              verified: false,
+                              repoUrl: "",
+                              liveUrl: "",
+                            })
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#3d867e] hover:bg-[#4B9C93]/10 transition-colors"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          Add project
+                        </button>
+                      </section>
+
+                      {/* Certifications */}
+                      <section className="pt-4 border-t border-gray-100 space-y-3">
+                        <h3 className="text-sm font-bold text-gray-900">Certifications</h3>
+                        {(profile.certifications || []).map((item, index) => (
+                          <div key={`settings-cert-${index}`} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <input
+                              aria-label={`Certification ${index + 1} name`}
+                              value={item.name}
+                              onChange={(e) => updateProfileRow("certifications", index, "name", e.target.value)}
+                              placeholder="Certification"
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                            />
+                            <input
+                              aria-label={`Certification ${index + 1} organization`}
+                              value={item.issuingOrganization}
+                              onChange={(e) =>
+                                updateProfileRow("certifications", index, "issuingOrganization", e.target.value)
+                              }
+                              placeholder="Issuing organization"
+                              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                            />
+                            <div className="flex gap-2">
+                              <input
+                                aria-label={`Certification ${index + 1} date`}
+                                type="date"
+                                value={item.validationDate}
+                                onChange={(e) =>
+                                  updateProfileRow("certifications", index, "validationDate", e.target.value)
+                                }
+                                className="flex-1 px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                              />
+                              <button
+                                type="button"
+                                aria-label={`Remove certification ${index + 1}`}
+                                onClick={() => removeProfileRow("certifications", index)}
+                                className="shrink-0 rounded-xl p-2.5 text-gray-400 hover:bg-red-50 hover:text-red-600 transition-colors"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            addProfileRow("certifications", {
+                              name: "",
+                              issuingOrganization: "",
+                              validationDate: "",
+                            })
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#3d867e] hover:bg-[#4B9C93]/10 transition-colors"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          Add certification
+                        </button>
+                      </section>
+
+                      {/* Achievements */}
+                      <section className="pt-4 border-t border-gray-100 space-y-3">
+                        <h3 className="text-sm font-bold text-gray-900">Achievements</h3>
+                        {(profile.achievements || []).map((item, index) => (
+                          <div key={`settings-achievement-${index}`} className="flex flex-col sm:flex-row gap-2">
+                            <input
+                              aria-label={`Achievement ${index + 1}`}
+                              value={item.achievement}
+                              onChange={(e) =>
+                                updateProfileRow("achievements", index, "achievement", e.target.value)
+                              }
+                              placeholder="Achievement"
+                              className="flex-1 px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                            />
+                            <div className="flex gap-2">
+                              <input
+                                aria-label={`Achievement ${index + 1} year`}
+                                type="number"
+                                min="1900"
+                                max="2200"
+                                value={item.year}
+                                onChange={(e) => updateProfileRow("achievements", index, "year", e.target.value)}
+                                placeholder="Year"
+                                className="flex-1 sm:w-32 px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                              />
+                              <button
+                                type="button"
+                                aria-label={`Remove achievement ${index + 1}`}
+                                onClick={() => removeProfileRow("achievements", index)}
+                                className="shrink-0 rounded-xl p-2.5 text-gray-400 hover:bg-red-50 hover:text-red-600 transition-colors"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                        <button
+                          type="button"
+                          onClick={() => addProfileRow("achievements", { achievement: "", year: "" })}
+                          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#3d867e] hover:bg-[#4B9C93]/10 transition-colors"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          Add achievement
+                        </button>
+                      </section>
+
+                      {(() => {
+                        const statusMeta = getVerificationStatusMeta(verificationStatus);
+                        const canSubmitVerification = canStudentSubmitVerification(
+                          verificationStatus,
+                          latestVerificationReq
+                        );
+                        const statusToneMap = {
+                          emerald: "bg-emerald-50 text-emerald-700 border-emerald-200",
+                          amber: "bg-amber-50 text-amber-800 border-amber-200",
+                          orange: "bg-orange-50 text-orange-800 border-orange-200",
+                          rose: "bg-rose-50 text-rose-700 border-rose-200",
+                          slate: "bg-slate-100 text-slate-700 border-slate-200",
+                        };
+                        const pillClasses =
+                          statusToneMap[statusMeta.tone] || statusToneMap.slate;
+
+                        return (
+                          <div
+                            data-testid="settings-student-verification"
+                            className="pt-4 border-t border-gray-100 space-y-3"
+                          >
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <div>
+                                <div className="flex items-center gap-2">
+                                  <ShieldCheck className="w-4 h-4 text-[#4B9C93]" />
+                                  <h3 className="text-sm font-bold text-gray-900">
+                                    Verify Student Profile
+                                  </h3>
+                                  <span
+                                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-semibold ${pillClasses}`}
+                                  >
+                                    {verificationStatus === "pending" && (
+                                      <Clock className="w-3 h-3" />
+                                    )}
+                                    {verificationStatus === "approved" && (
+                                      <CheckCircle2 className="w-3 h-3" />
+                                    )}
+                                    {statusMeta.label}
+                                  </span>
+                                </div>
+                                <p className="text-xs text-gray-500 mt-1">
+                                  {statusMeta.description}
+                                </p>
+                              </div>
+                              <Link
+                                href="/verification"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
+                              >
+                                <span>Open Verification Centre</span>
+                                <ExternalLink className="w-3.5 h-3.5" />
+                              </Link>
+                            </div>
+
+                            {latestVerificationReq?.latestAdminMessage?.message && (
+                              <p
+                                className={`text-xs rounded-lg px-3 py-2 border ${
+                                  verificationStatus === "rejected"
+                                    ? "text-rose-800 bg-rose-50 border-rose-200"
+                                    : "text-[#0F4C45] bg-[#E6F7F3] border-[#4B9C93]/35"
+                                }`}
+                              >
+                                <strong>Message from the verification team:</strong>{" "}
+                                {latestVerificationReq.latestAdminMessage.message}
+                              </p>
+                            )}
+
+                            {canSubmitVerification && (
+                              <div className="rounded-xl border border-gray-200 bg-gray-50/70 p-3.5 space-y-3">
+                                <input
+                                  ref={idCameraInputRef}
+                                  type="file"
+                                  accept="image/jpeg,image/png,image/webp"
+                                  capture="environment"
+                                  onChange={handleSelectVerificationFile}
+                                  className="hidden"
+                                  aria-label="Capture student ID card photo with camera"
+                                />
+                                <input
+                                  ref={idFileUploadInputRef}
+                                  type="file"
+                                  accept="image/jpeg,image/png,image/webp,application/pdf"
+                                  onChange={handleSelectVerificationFile}
+                                  className="hidden"
+                                  aria-label="Upload student ID card image or PDF"
+                                />
+
+                                <div className="flex flex-wrap items-center gap-2.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => idCameraInputRef.current?.click()}
+                                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-gray-200 bg-white text-xs font-semibold text-gray-800 hover:bg-gray-100 cursor-pointer"
+                                  >
+                                    <Camera className="w-3.5 h-3.5 text-[#4B9C93]" />
+                                    <span>Take ID Photo (Camera)</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => idFileUploadInputRef.current?.click()}
+                                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-gray-200 bg-white text-xs font-semibold text-gray-800 hover:bg-gray-100 cursor-pointer"
+                                  >
+                                    <Upload className="w-3.5 h-3.5 text-[#4B9C93]" />
+                                    <span>Upload ID File</span>
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={handleSubmitStudentVerification}
+                                    disabled={
+                                      submittingVerification ||
+                                      (!idCardFile &&
+                                        !latestVerificationReq?.hasDocument &&
+                                        !hasExistingCollegeIdDoc)
+                                    }
+                                    className="ml-auto inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#4B9C93] hover:bg-[#3d867e] disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+                                  >
+                                    {submittingVerification ? (
+                                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                    ) : (
+                                      <ShieldCheck className="w-3.5 h-3.5" />
+                                    )}
+                                    <span>
+                                      {submittingVerification
+                                        ? "Submitting..."
+                                        : verificationStatus === "rejected"
+                                          ? "Resubmit ID"
+                                          : "Submit Verification"}
+                                    </span>
+                                  </button>
+                                </div>
+
+                                <p className="text-[11px] text-gray-500">
+                                  {idCardFile
+                                    ? `Selected: ${idCardFile.name}`
+                                    : hasExistingCollegeIdDoc || latestVerificationReq?.hasDocument
+                                      ? "An ID card scan is already attached to your account, or you can attach a new photo/PDF (JPG, PNG, WebP, or PDF up to 5 MB)."
+                                      : "Accepted formats: JPG, PNG, WebP, or PDF up to 5 MB."}
+                                </p>
+
+                                {idVerificationError && (
+                                  <p className="text-xs font-medium text-rose-700 flex items-center gap-1.5">
+                                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                                    <span>{idVerificationError}</span>
+                                  </p>
+                                )}
+
+                                {idVerificationSuccess && (
+                                  <p className="text-xs font-medium text-emerald-700 flex items-center gap-1.5">
+                                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                                    <span>{idVerificationSuccess}</span>
+                                  </p>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </>
+                  )}
+
+                  {feedback && (
+                    <div
+                      role="status"
+                      className={`px-4 py-3 rounded-xl border text-xs sm:text-sm font-semibold flex items-center gap-2.5 ${
+                        feedback.type === "error"
+                          ? "bg-red-50 border-red-200 text-red-700"
+                          : "bg-emerald-50 border-emerald-200 text-emerald-700"
+                      }`}
+                    >
+                      {feedback.type === "error" ? (
+                        <AlertCircle className="w-4 h-4 shrink-0" />
+                      ) : (
+                        <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      )}
+                      <span>{feedback.text}</span>
+                    </div>
                   )}
 
                   <div className="pt-4 border-t border-gray-100 flex justify-end">
@@ -1351,6 +2225,24 @@ export default function SettingsPage() {
                       </div>
                     </div>
                   </div>
+
+                  {feedback && (
+                    <div
+                      role="status"
+                      className={`px-4 py-3 rounded-xl border text-xs sm:text-sm font-semibold flex items-center gap-2.5 ${
+                        feedback.type === "error"
+                          ? "bg-red-50 border-red-200 text-red-700"
+                          : "bg-emerald-50 border-emerald-200 text-emerald-700"
+                      }`}
+                    >
+                      {feedback.type === "error" ? (
+                        <AlertCircle className="w-4 h-4 shrink-0" />
+                      ) : (
+                        <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      )}
+                      <span>{feedback.text}</span>
+                    </div>
+                  )}
 
                   <div className="pt-4 border-t border-gray-100 flex justify-end">
                     <button

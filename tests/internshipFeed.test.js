@@ -1,14 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import {
+  GUEST_LOGIN_PATH,
   buildInternshipPageQuery,
   clearDiscoveryFilters,
   createPageRequestRegistry,
   getDiscoveryViewState,
   getDiscoveryErrorMessage,
+  getGuestLoginBannerContent,
   getNextInternshipPage,
   isValidInternshipPage,
   mergeUniqueInternships,
+  requiresGuestLogin,
+  resolveGuestActionAttempt,
   retryDiscoveryPage,
   shouldPrefetchInternships,
   getSwipeDirection,
@@ -153,4 +158,82 @@ test("horizontal swipe thresholds support both touch and mouse drag input", () =
   assert.equal(getSwipeDirection(-111, 0), "left");
   assert.equal(getSwipeDirection(0, -401), "left");
   assert.equal(getSwipeDirection(80, 100), null);
+});
+
+test("guest internship actions require login without proceeding and point to /login", () => {
+  assert.equal(GUEST_LOGIN_PATH, "/login");
+  assert.equal(requiresGuestLogin(""), true);
+  assert.equal(requiresGuestLogin(null), true);
+  assert.equal(requiresGuestLogin("   "), true);
+  assert.equal(requiresGuestLogin("jwt-access-token"), false);
+
+  for (const [action, expectedTitle] of [
+    ["accepted", /accept/i],
+    ["rejected", /skip/i],
+    ["saved", /save/i],
+    ["unsaved", /save/i],
+  ]) {
+    const prompts = [];
+    const result = resolveGuestActionAttempt({
+      accessToken: "",
+      action,
+      onRequireLogin: (prompt) => prompts.push(prompt),
+    });
+
+    assert.equal(result.blocked, true);
+    assert.equal(prompts.length, 1);
+    assert.equal(result.prompt.loginPath, "/login");
+    assert.match(result.prompt.title, /log in required/i);
+    assert.match(result.prompt.title, expectedTitle);
+    assert.equal(result.prompt.ctaLabel, "Log in");
+  }
+
+  // Fallback for unknown action names
+  const generic = getGuestLoginBannerContent("bookmark");
+  assert.equal(generic.loginPath, "/login");
+  assert.match(generic.title, /log in required/i);
+
+  // Authenticated students are allowed to proceed
+  let invoked = false;
+  const allowed = resolveGuestActionAttempt({
+    accessToken: "student-token",
+    action: "accepted",
+    onRequireLogin: () => {
+      invoked = true;
+    },
+  });
+  assert.equal(allowed.blocked, false);
+  assert.equal(allowed.prompt, null);
+  assert.equal(invoked, false);
+});
+
+test("guest discovery page shows a wide, clickable, dismissible top login banner instead of mutating state", async () => {
+  const source = await readFile(
+    new URL("../web/src/app/internships/page.jsx", import.meta.url),
+    "utf8"
+  );
+
+  // Guard runs before swipe animation or state updates in card/button handlers and unsave
+  assert.match(source, /const guardGuestAction = \(action\) =>/);
+  assert.match(source, /if \(guardGuestAction\(action\)\) return;/);
+  assert.match(source, /if \(guardGuestAction\("rejected"\)\) return;/);
+  assert.match(source, /if \(guardGuestAction\("unsaved"\)\) return;/);
+
+  // Guard clears toast so the top banner is not just a small temporary toast
+  assert.match(source, /setToastMessage\(""\);\s*setGuestLoginBanner\(prompt\);/);
+
+  // Guard checks happen before setButtonSwipeDirection or saveInternshipAction
+  const buttonHandlerIndex = source.indexOf("const triggerButtonSwipe = async (direction) =>");
+  const guardInButtonIndex = source.indexOf("if (guardGuestAction(action)) return;", buttonHandlerIndex);
+  const swipeAnimIndex = source.indexOf("setButtonSwipeDirection(direction);", buttonHandlerIndex);
+  assert.ok(buttonHandlerIndex > -1 && guardInButtonIndex > buttonHandlerIndex && guardInButtonIndex < swipeAnimIndex);
+
+  // Banner markup: top of page, wide (w-full inside max-w-3xl), accessible alert, clickable to /login, dismissible
+  assert.match(source, /id="guest-login-banner"/);
+  assert.match(source, /data-testid="guest-login-banner"/);
+  assert.match(source, /role="alert"/);
+  assert.match(source, /router\.push\(guestLoginBanner\.loginPath \|\| "\/login"\)/);
+  assert.match(source, /<Link[\s\S]*href=\{guestLoginBanner\.loginPath \|\| "\/login"\}/);
+  assert.match(source, /aria-label="Dismiss login reminder"/);
+  assert.match(source, /setGuestLoginBanner\(null\);/);
 });

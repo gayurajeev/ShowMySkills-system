@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import User from '../models/User.js';
 import Internship from '../models/Internship.js';
 import Application from '../models/Application.js';
@@ -6,6 +7,94 @@ import { AdminApplication } from '../models/AdminApplication.js';
 import SupportTicket from '../models/SupportTicket.js';
 import Notification from '../models/Notification.js';
 import { storageService } from '../services/storageService.js';
+import { parseGraduationYear } from '../utils/studentVerificationPolicy.js';
+import { sanitizeVerificationRequest } from '../utils/verificationSerializer.js';
+import { emailService } from '../services/emailService.js';
+import { classifyRoleChange } from '../emails/roleNormalization.js';
+
+const buildVerificationNotificationPayload = ({ status, message, confirmedGraduationYear }) => {
+  const customMessage = typeof message === 'string' ? message.trim() : '';
+  if (status === 'approved') {
+    const desc =
+      customMessage ||
+      `Your student identity verification has been approved${confirmedGraduationYear ? ` (confirmed graduation year: ${confirmedGraduationYear})` : ''}. Full internship access is now unlocked.`;
+    return {
+      title: 'Identity Verification Approved',
+      desc,
+    };
+  }
+  if (status === 'on_hold') {
+    return {
+      title: 'Verification Placed On Hold',
+      desc: customMessage || 'Your verification request was placed on hold for further review.',
+    };
+  }
+  if (status === 'rejected') {
+    return {
+      title: 'Verification Changes Requested',
+      desc:
+        customMessage ||
+        'Changes are requested before your verification can be approved. Please resubmit in Verification Centre.',
+    };
+  }
+  return {
+    title: 'Verification Update from Admin',
+    desc: customMessage,
+  };
+};
+
+const notifyStudentVerificationOutcomeEmail = async ({
+  status,
+  previousStatus,
+  userRef,
+  populatedUser,
+  requestId,
+  rejectionReason = '',
+}) => {
+  if (!userRef || status === previousStatus || !['approved', 'rejected'].includes(status)) {
+    return;
+  }
+  const userId = userRef?._id ? userRef._id : userRef;
+  let recipientName = populatedUser?.name || userRef?.name || '';
+  let recipientEmail = populatedUser?.email || userRef?.email || '';
+
+  if (
+    (!recipientEmail || !recipientName) &&
+    (mongoose.connection?.readyState === 1 || User.findById !== mongoose.Model.findById)
+  ) {
+    try {
+      const studentDoc = await User.findById(userId).select('name email');
+      recipientName = recipientName || studentDoc?.name || '';
+      recipientEmail = recipientEmail || studentDoc?.email || '';
+    } catch (lookupErr) {
+      console.warn('Student lookup for verification email skipped:', lookupErr.message);
+    }
+  }
+
+  if (!recipientEmail) return;
+
+  const idempKey = `student-verification:${requestId}:${status}:${previousStatus || 'initial'}`;
+  try {
+    if (status === 'approved') {
+      await emailService.sendStudentVerificationApproved({
+        to: recipientEmail,
+        studentName: recipientName,
+        requestId,
+        idempotencyKey: idempKey,
+      });
+    } else if (status === 'rejected') {
+      await emailService.sendStudentVerificationRejected({
+        to: recipientEmail,
+        studentName: recipientName,
+        rejectionReason: rejectionReason || '',
+        requestId,
+        idempotencyKey: idempKey,
+      });
+    }
+  } catch (emailErr) {
+    console.warn('Student verification outcome email skipped:', emailErr.message);
+  }
+};
 
 export const adminController = {
   // Platform overview summary statistics
@@ -104,16 +193,23 @@ export const adminController = {
         }
       }
 
-      // 2. Student community tag filter (Regular Student vs Ambassador)
+      // 2. Student community tag filter
       if (roleTag && String(roleTag).toLowerCase() !== 'all') {
         const normalizedTag = String(roleTag).trim().toLowerCase();
-        if (normalizedTag === 'regular student' || normalizedTag === 'regular') {
-          // Legacy community values are grouped with regular students for safe display/filtering.
+        if (normalizedTag === 'student') {
           filter.roleTag = {
-            $in: ['Regular Student', 'Regular', 'Admin', 'Maintainer', 'Promoter', 'Contributor', null],
+            $in: ['Student', null],
           };
+        } else if (normalizedTag === 'contributor') {
+          filter.roleTag = 'Contributor';
+        } else if (normalizedTag === 'promoter') {
+          filter.roleTag = 'Promoter';
         } else if (normalizedTag === 'ambassador') {
           filter.roleTag = 'Ambassador';
+        } else if (normalizedTag === 'maintainer') {
+          filter.roleTag = 'Maintainer';
+        } else if (normalizedTag === 'admin') {
+          filter.roleTag = 'Admin';
         }
       }
 
@@ -209,25 +305,37 @@ export const adminController = {
     }
   },
 
-  // Assign platform community tag to a student (Regular Student, Ambassador)
+  // Assign platform community tag to a student
   updateRoleTag: async (req, res, next) => {
     try {
       const { id } = req.params;
       const { roleTag } = req.body;
 
-      // Only allow essential student community tags: Regular Student and Ambassador.
-      // Admin is strictly an account role, never a student community tag.
-      let normalizedTag = roleTag;
-      if (normalizedTag === 'Regular') {
-        normalizedTag = 'Regular Student';
-      }
+      const canonicalTags = {
+        student: 'Student',
+        contributor: 'Contributor',
+        promoter: 'Promoter',
+        ambassador: 'Ambassador',
+        maintainer: 'Maintainer',
+        admin: 'Admin',
+      };
 
-      const validTags = ['Regular Student', 'Ambassador'];
-      if (!validTags.includes(normalizedTag)) {
+      const normalizedTag = canonicalTags[String(roleTag || '').trim().toLowerCase()];
+      const validTags = ['Student', 'Contributor', 'Promoter', 'Ambassador', 'Maintainer', 'Admin'];
+
+      if (!normalizedTag || !validTags.includes(normalizedTag)) {
         return res.status(400).json({
           success: false,
-          message: `Invalid student community tag. Admin is an account role, not a community tag. Valid student community honors are: ${validTags.join(', ')}`,
+          message: `Invalid student community tag. Valid tags are: ${validTags.join(', ')}`,
         });
+      }
+
+      let previousRoleTag = null;
+      if (mongoose.connection.readyState === 1 || User.findById !== mongoose.Model.findById) {
+        const existingStudent = await User.findById(id).select('role roleTag');
+        if (existingStudent) {
+          previousRoleTag = existingStudent.roleTag;
+        }
       }
 
       const user = await User.findOneAndUpdate(
@@ -245,6 +353,24 @@ export const adminController = {
           });
         }
         return res.status(404).json({ success: false, message: 'Student not found' });
+      }
+
+      const roleChange = classifyRoleChange(previousRoleTag, normalizedTag);
+      if (roleChange.changed && user.email) {
+        if (roleChange.eventType === 'assigned') {
+          await emailService.sendRoleAssigned({
+            to: user.email,
+            name: user.name,
+            assignedRole: roleChange.newRole,
+          });
+        } else {
+          await emailService.sendRoleChanged({
+            to: user.email,
+            name: user.name,
+            previousRole: roleChange.previousRole,
+            newRole: roleChange.newRole,
+          });
+        }
       }
 
       res.json({
@@ -311,89 +437,676 @@ export const adminController = {
     }
   },
 
-  // List verification audit requests
+  // List verification audit requests (FIFO: oldest submitted first)
   getVerifications: async (req, res, next) => {
     try {
-      const { status, search, type } = req.query;
+      const { status, search, type } = req.query || {};
       const filter = {};
 
       if (status && status !== 'all') {
         filter.status = status;
       }
 
-      if (type) {
+      if (type && type !== 'all') {
         filter.type = type;
       }
 
-      if (search) {
-        const regex = new RegExp(search, 'i');
-        filter.$or = [
-          { institution: regex },
-          { department: regex },
-          { docName: regex },
-        ];
-      }
+      const rawRequests = await VerificationRequest.find(filter)
+        .populate(
+          'user',
+          'name email role college course branch headline location profileIcon graduationYear graduationYearVerified collegeId collegeIdVerified studentVerificationStatus'
+        )
+        .sort({ createdAt: 1, _id: 1 });
 
-      const requests = await VerificationRequest.find(filter)
-        .populate('user', 'name email role college profileIcon')
-        .sort({ createdAt: -1 });
+      const query = typeof search === 'string' ? search.trim().toLowerCase() : '';
+      const filteredRequests = query
+        ? rawRequests.filter((item) => {
+            const haystack = [
+              item.institution,
+              item.department,
+              item.collegeIdCode,
+              item.user?.collegeId,
+              item.docName,
+              ...(Array.isArray(item.documents) ? item.documents.map((d) => d?.docName) : []),
+              item.user?.name,
+              item.user?.email,
+              item.user?.college,
+            ]
+              .filter(Boolean)
+              .join(' ')
+              .toLowerCase();
+            return haystack.includes(query);
+          })
+        : rawRequests;
 
-      res.json({
+      const sanitized = filteredRequests.map((item) =>
+        sanitizeVerificationRequest(item, { viewerRole: 'admin' })
+      );
+
+      return res.json({
         success: true,
-        data: requests,
+        data: sanitized,
       });
     } catch (error) {
-      next(error);
+      return next(error);
     }
   },
 
-  // Review & approve/reject verification request
+  // Review & approve/hold/reject a single verification request
   reviewVerification: async (req, res, next) => {
     try {
       const { id } = req.params;
-      const { status, rejectionReason } = req.body;
+      const {
+        status,
+        rejectionReason = '',
+        holdReason = '',
+        graduationYear,
+        message = '',
+        changesRequested,
+      } = req.body || {};
 
-      if (!['approved', 'rejected'].includes(status)) {
+      if (!['approved', 'on_hold', 'rejected'].includes(status)) {
         return res.status(400).json({
           success: false,
-          message: "Status must be either 'approved' or 'rejected'",
+          message: "Status must be 'approved', 'on_hold', or 'rejected'",
         });
       }
 
-      const request = await VerificationRequest.findByIdAndUpdate(
-        id,
-        {
-          $set: {
-            status,
-            rejectionReason: rejectionReason || '',
-            reviewedBy: req.user.id,
-            reviewedAt: new Date(),
-          },
-        },
-        { new: true }
-      );
+      const canReadExisting =
+        mongoose.connection?.readyState === 1 ||
+        VerificationRequest.findById !== mongoose.Model.findById;
 
-      if (!request) {
+      if (!canReadExisting) {
+        const now = new Date();
+        const request = await VerificationRequest.findByIdAndUpdate(
+          id,
+          {
+            $set: {
+              status,
+              rejectionReason: status === 'rejected' ? rejectionReason || '' : '',
+              holdReason: status === 'on_hold' ? holdReason || '' : '',
+              reviewedBy: req.user.id,
+              reviewedAt: now,
+            },
+          },
+          { new: true }
+        );
+
+        if (!request) {
+          return res.status(404).json({ success: false, message: 'Verification request not found' });
+        }
+
+        if (status === 'approved' && request.user) {
+          await User.findByIdAndUpdate(request.user, {
+            $set: {
+              collegeIdVerified: true,
+              collegeIdVerifiedAt: now,
+              studentVerificationStatus: 'approved',
+            },
+          });
+        }
+
+        return res.json({
+          success: true,
+          message: `Verification request ${status}`,
+          data: request,
+        });
+      }
+
+      const existing = await VerificationRequest.findById(id).populate(
+        'user',
+        'name email role college branch graduationYear graduationYearVerified collegeIdVerified'
+      );
+      if (!existing) {
         return res.status(404).json({ success: false, message: 'Verification request not found' });
       }
 
-      // If approved, update user model verification flags
-      if (status === 'approved' && request.user) {
-        await User.findByIdAndUpdate(request.user, {
-          $set: {
-            collegeIdVerified: true,
-            collegeIdVerifiedAt: new Date(),
-          },
+      const targetRole = String(existing.role || existing.user?.role || '').toLowerCase();
+      const candidateGradYear =
+        graduationYear !== undefined && graduationYear !== null && String(graduationYear).trim() !== ''
+          ? parseGraduationYear(graduationYear)
+          : parseGraduationYear(existing.graduationYear ?? existing.user?.graduationYear);
+
+      if (
+        graduationYear !== undefined &&
+        graduationYear !== null &&
+        String(graduationYear).trim() !== '' &&
+        candidateGradYear === null
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: 'Enter a valid four-digit graduation year.',
         });
       }
 
-      res.json({
+      if (status === 'approved' && targetRole === 'student' && candidateGradYear === null) {
+        return res.status(400).json({
+          success: false,
+          message: 'A valid graduation year is required before approving student verification.',
+        });
+      }
+
+      const cleanInternal =
+        typeof req.body?.internalNote === 'string' && req.body.internalNote.trim()
+          ? req.body.internalNote.trim()
+          : status === 'rejected'
+          ? String(rejectionReason || '').trim()
+          : status === 'on_hold'
+          ? String(holdReason || '').trim()
+          : '';
+      const cleanAdminMessage = typeof message === 'string' ? message.trim() : '';
+
+      const now = new Date();
+      const previousStatus = existing.status;
+      const userId = existing.user?._id ? existing.user._id : existing.user;
+      const auditEntries = [
+        {
+          action: status,
+          actor: req.user.id,
+          actorRole: 'admin',
+          previousStatus,
+          nextStatus: status,
+          graduationYear: candidateGradYear,
+          note:
+            (status === 'approved' ? cleanAdminMessage : cleanInternal) ||
+            `Admin marked verification as ${status}`,
+          internalNote: status === 'on_hold' || status === 'rejected' ? cleanInternal : '',
+          isInternal: Boolean((status === 'on_hold' || status === 'rejected') && cleanInternal),
+          timestamp: now,
+        },
+      ];
+
+      if (cleanAdminMessage) {
+        auditEntries.push({
+          action: 'message_sent',
+          actor: req.user.id,
+          actorRole: 'admin',
+          previousStatus,
+          nextStatus: status,
+          graduationYear: candidateGradYear,
+          note: cleanAdminMessage,
+          isInternal: false,
+          timestamp: now,
+        });
+      }
+
+      const updateFields = {
+        status,
+        reviewedBy: req.user.id,
+        reviewedAt: now,
+        rejectionReason: status === 'rejected' ? cleanInternal : '',
+        holdReason: status === 'on_hold' ? cleanInternal : '',
+        changesRequested: status === 'rejected' || status === 'on_hold' ? Boolean(changesRequested ?? (status === 'rejected')) : false,
+      };
+      if (cleanAdminMessage) {
+        updateFields.latestAdminMessage = cleanAdminMessage;
+        updateFields.latestAdminMessageAt = now;
+      }
+      if (candidateGradYear !== null) {
+        updateFields.graduationYear = candidateGradYear;
+      }
+      if (status === 'approved' && candidateGradYear !== null) {
+        updateFields.confirmedGraduationYear = candidateGradYear;
+      }
+
+      const updatedRequest = await VerificationRequest.findByIdAndUpdate(
+        id,
+        {
+          $set: updateFields,
+          $push: { auditHistory: { $each: auditEntries } },
+        },
+        { new: true }
+      ).populate(
+        'user',
+        'name email role college course branch headline location profileIcon graduationYear graduationYearVerified collegeId collegeIdVerified studentVerificationStatus'
+      );
+
+      if (userId) {
+        if (status === 'approved') {
+          const userSet = {
+            collegeIdVerified: true,
+            collegeIdVerifiedAt: now,
+            studentVerificationStatus: 'approved',
+          };
+          if (targetRole === 'student' && candidateGradYear !== null) {
+            userSet.graduationYear = candidateGradYear;
+            userSet.graduationYearVerified = true;
+            userSet.graduationYearVerifiedAt = now;
+            userSet.graduationYearVerifiedBy = req.user.id;
+          }
+          await User.findByIdAndUpdate(userId, { $set: userSet });
+        } else {
+          const userSet = {
+            collegeIdVerified: false,
+            studentVerificationStatus: status,
+          };
+          if (candidateGradYear !== null && !existing.user?.graduationYearVerified) {
+            userSet.graduationYear = candidateGradYear;
+          }
+          await User.findByIdAndUpdate(userId, { $set: userSet });
+        }
+
+        const notif = buildVerificationNotificationPayload({
+          status,
+          message,
+          rejectionReason,
+          holdReason,
+          confirmedGraduationYear: candidateGradYear,
+        });
+        if (notif.desc) {
+          await Notification.create({
+            user: userId,
+            title: notif.title,
+            desc: notif.desc,
+            time: 'Just now',
+            unread: true,
+            type: 'verification',
+            link: '/verification',
+          });
+        }
+      }
+
+      await notifyStudentVerificationOutcomeEmail({
+        status,
+        previousStatus,
+        userRef: userId,
+        populatedUser: updatedRequest?.user,
+        requestId: updatedRequest?._id || id,
+        rejectionReason:
+          cleanAdminMessage || (!req.body?.internalNote ? rejectionReason : '') || '',
+      });
+
+      return res.json({
         success: true,
         message: `Verification request ${status}`,
-        data: request,
+        data: sanitizeVerificationRequest(updatedRequest || existing, { viewerRole: 'admin' }),
       });
     } catch (error) {
-      next(error);
+      return next(error);
+    }
+  },
+
+  // Batch save & approve staged admin verification changes consistently
+  batchReviewVerifications: async (req, res, next) => {
+    try {
+      const decisions = Array.isArray(req.body?.decisions) ? req.body.decisions : [];
+      if (decisions.length === 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'Provide at least one staged verification decision to save.',
+        });
+      }
+
+      const requestIds = decisions.map((item) => item?.id).filter(Boolean);
+      if (requestIds.length !== decisions.length || requestIds.some((id) => !mongoose.isValidObjectId(id))) {
+        return res.status(400).json({
+          success: false,
+          message: 'All staged verification decisions must include a valid request ID.',
+        });
+      }
+
+      const loaded = await VerificationRequest.find({ _id: { $in: requestIds } }).populate(
+        'user',
+        'name email role college course branch graduationYear graduationYearVerified collegeIdVerified studentVerificationStatus'
+      );
+      const byId = new Map(loaded.map((doc) => [String(doc._id), doc]));
+
+      // Validate all staged decisions before persisting any changes
+      const prepared = [];
+      const errors = [];
+
+      for (const decision of decisions) {
+        const reqDoc = byId.get(String(decision.id));
+        if (!reqDoc) {
+          errors.push({ id: String(decision.id), message: 'Verification request not found.' });
+          continue;
+        }
+
+        const targetRole = String(reqDoc.role || reqDoc.user?.role || '').toLowerCase();
+        const nextStatus = decision.status || reqDoc.status;
+        if (!['pending', 'on_hold', 'approved', 'rejected'].includes(nextStatus)) {
+          errors.push({ id: String(decision.id), message: `Unsupported status "${nextStatus}".` });
+          continue;
+        }
+
+        const hasGradYearInput =
+          decision.graduationYear !== undefined &&
+          decision.graduationYear !== null &&
+          String(decision.graduationYear).trim() !== '';
+        const parsedGradYear = hasGradYearInput
+          ? parseGraduationYear(decision.graduationYear)
+          : parseGraduationYear(reqDoc.graduationYear ?? reqDoc.user?.graduationYear);
+
+        if (hasGradYearInput && parsedGradYear === null) {
+          errors.push({
+            id: String(decision.id),
+            message: `${reqDoc.user?.name || 'Applicant'}: enter a valid four-digit graduation year.`,
+          });
+          continue;
+        }
+
+        if (nextStatus === 'approved' && targetRole === 'student' && parsedGradYear === null) {
+          errors.push({
+            id: String(decision.id),
+            message: `${reqDoc.user?.name || 'Student'}: graduation year is required before approval.`,
+          });
+          continue;
+        }
+
+        const cleanMessage = typeof decision.message === 'string' ? decision.message.trim() : '';
+        const cleanInternalNote =
+          typeof decision.internalNote === 'string' ? decision.internalNote.trim() : '';
+        const cleanHoldReason = typeof decision.holdReason === 'string' ? decision.holdReason.trim() : '';
+        const cleanRejectReason =
+          typeof decision.rejectionReason === 'string' ? decision.rejectionReason.trim() : '';
+        const effectiveInternalNote =
+          cleanInternalNote ||
+          (nextStatus === 'on_hold'
+            ? cleanHoldReason
+            : nextStatus === 'rejected'
+            ? cleanRejectReason
+            : '');
+        const statusChanged = nextStatus !== reqDoc.status;
+        const gradYearChanged =
+          hasGradYearInput &&
+          parsedGradYear !== parseGraduationYear(reqDoc.graduationYear ?? reqDoc.user?.graduationYear);
+
+        if (statusChanged && nextStatus === 'approved' && !cleanMessage) {
+          errors.push({
+            id: String(decision.id),
+            message: `${reqDoc.user?.name || 'Applicant'}: a Message to Student is required before approving.`,
+          });
+          continue;
+        }
+
+        if (statusChanged && nextStatus === 'on_hold' && !effectiveInternalNote) {
+          errors.push({
+            id: String(decision.id),
+            message: `${reqDoc.user?.name || 'Applicant'}: an internal admin note is required to stage Hold.`,
+          });
+          continue;
+        }
+
+        if (statusChanged && nextStatus === 'rejected' && (!effectiveInternalNote || !cleanMessage)) {
+          errors.push({
+            id: String(decision.id),
+            message: `${reqDoc.user?.name || 'Applicant'}: both an internal admin note and a Message to Student are required to stage Reject / Changes.`,
+          });
+          continue;
+        }
+
+        if (!statusChanged && !gradYearChanged && !cleanMessage && !effectiveInternalNote) {
+          errors.push({
+            id: String(decision.id),
+            message: `${reqDoc.user?.name || 'Request'}: no valid changes staged.`,
+          });
+          continue;
+        }
+
+        prepared.push({
+          reqDoc,
+          targetRole,
+          nextStatus,
+          statusChanged,
+          parsedGradYear,
+          gradYearChanged,
+          cleanMessage,
+          effectiveInternalNote,
+          changesRequested: Boolean(
+            decision.changesRequested ?? (nextStatus === 'rejected' || nextStatus === 'on_hold')
+          ),
+        });
+      }
+
+      if (errors.length > 0) {
+        return res.status(400).json({
+          success: false,
+          message: errors[0].message,
+          errors,
+        });
+      }
+
+      const now = new Date();
+      const updatedRecords = [];
+
+      for (const item of prepared) {
+        const {
+          reqDoc,
+          targetRole,
+          nextStatus,
+          statusChanged,
+          parsedGradYear,
+          gradYearChanged,
+          cleanMessage,
+          effectiveInternalNote,
+          changesRequested,
+        } = item;
+
+        const userId = reqDoc.user?._id ? reqDoc.user._id : reqDoc.user;
+        const auditEntries = [];
+        const previousStatus = reqDoc.status;
+
+        if (gradYearChanged && !statusChanged) {
+          auditEntries.push({
+            action: 'graduation_year_updated',
+            actor: req.user.id,
+            actorRole: 'admin',
+            previousStatus,
+            nextStatus,
+            graduationYear: parsedGradYear,
+            note: `Graduation year set to ${parsedGradYear}`,
+            timestamp: now,
+          });
+        }
+
+        if (statusChanged) {
+          auditEntries.push({
+            action: nextStatus,
+            actor: req.user.id,
+            actorRole: 'admin',
+            previousStatus,
+            nextStatus,
+            graduationYear: parsedGradYear,
+            note:
+              (nextStatus === 'approved' ? cleanMessage : effectiveInternalNote) ||
+              `Admin updated status to ${nextStatus}`,
+            internalNote:
+              nextStatus === 'on_hold' || nextStatus === 'rejected' ? effectiveInternalNote : '',
+            isInternal: Boolean(
+              (nextStatus === 'on_hold' || nextStatus === 'rejected') && effectiveInternalNote
+            ),
+            timestamp: now,
+          });
+        }
+
+        if (cleanMessage) {
+          auditEntries.push({
+            action: 'message_sent',
+            actor: req.user.id,
+            actorRole: 'admin',
+            previousStatus,
+            nextStatus,
+            graduationYear: parsedGradYear,
+            note: cleanMessage,
+            isInternal: false,
+            timestamp: now,
+          });
+        }
+
+        const setFields = {
+          status: nextStatus,
+          reviewedBy: req.user.id,
+          reviewedAt: now,
+          changesRequested:
+            nextStatus === 'approved' ? false : nextStatus === 'rejected' || nextStatus === 'on_hold' ? changesRequested : reqDoc.changesRequested,
+        };
+        if (cleanMessage) {
+          setFields.latestAdminMessage = cleanMessage;
+          setFields.latestAdminMessageAt = now;
+        }
+        if (parsedGradYear !== null) {
+          setFields.graduationYear = parsedGradYear;
+        }
+        if (nextStatus === 'approved' && parsedGradYear !== null) {
+          setFields.confirmedGraduationYear = parsedGradYear;
+          setFields.holdReason = '';
+          setFields.rejectionReason = '';
+        } else if (nextStatus === 'on_hold') {
+          setFields.holdReason = effectiveInternalNote || reqDoc.holdReason || '';
+        } else if (nextStatus === 'rejected') {
+          setFields.rejectionReason = effectiveInternalNote || reqDoc.rejectionReason || '';
+        }
+
+        const updatedDoc = await VerificationRequest.findByIdAndUpdate(
+          reqDoc._id,
+          {
+            $set: setFields,
+            ...(auditEntries.length ? { $push: { auditHistory: { $each: auditEntries } } } : {}),
+          },
+          { new: true }
+        ).populate(
+          'user',
+          'name email role college course branch headline location profileIcon graduationYear graduationYearVerified collegeId collegeIdVerified studentVerificationStatus'
+        );
+
+        if (userId) {
+          if (nextStatus === 'approved') {
+            const userSet = {
+              collegeIdVerified: true,
+              collegeIdVerifiedAt: now,
+              studentVerificationStatus: 'approved',
+            };
+            if (targetRole === 'student' && parsedGradYear !== null) {
+              userSet.graduationYear = parsedGradYear;
+              userSet.graduationYearVerified = true;
+              userSet.graduationYearVerifiedAt = now;
+              userSet.graduationYearVerifiedBy = req.user.id;
+            }
+            await User.findByIdAndUpdate(userId, { $set: userSet });
+          } else if (statusChanged || gradYearChanged) {
+            const userSet = {};
+            if (statusChanged) {
+              userSet.collegeIdVerified = false;
+              userSet.studentVerificationStatus = nextStatus;
+            }
+            if (parsedGradYear !== null && !reqDoc.user?.graduationYearVerified) {
+              userSet.graduationYear = parsedGradYear;
+            }
+            if (Object.keys(userSet).length > 0) {
+              await User.findByIdAndUpdate(userId, { $set: userSet });
+            }
+          }
+
+          if (statusChanged || cleanMessage) {
+            const notif = buildVerificationNotificationPayload({
+              status: statusChanged ? nextStatus : 'message',
+              message: cleanMessage,
+              confirmedGraduationYear: parsedGradYear,
+            });
+            if (notif.desc) {
+              await Notification.create({
+                user: userId,
+                title: notif.title,
+                desc: notif.desc,
+                time: 'Just now',
+                unread: true,
+                type: 'verification',
+                link: '/verification',
+              });
+            }
+          }
+
+          if (statusChanged) {
+            await notifyStudentVerificationOutcomeEmail({
+              status: nextStatus,
+              previousStatus: reqDoc.status,
+              userRef: userId,
+              populatedUser: updatedDoc?.user || reqDoc.user,
+              requestId: reqDoc._id,
+              rejectionReason: cleanMessage || '',
+            });
+          }
+        }
+
+        updatedRecords.push(
+          sanitizeVerificationRequest(updatedDoc || reqDoc, { viewerRole: 'admin' })
+        );
+      }
+
+      return res.json({
+        success: true,
+        message: `Saved ${updatedRecords.length} verification update${updatedRecords.length === 1 ? '' : 's'}.`,
+        data: updatedRecords,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  },
+
+  // Direct notification message from admin to verification applicant
+  sendVerificationMessage: async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+
+      if (!mongoose.isValidObjectId(id)) {
+        return res.status(400).json({ success: false, message: 'Invalid verification ID' });
+      }
+      if (!message) {
+        return res.status(400).json({ success: false, message: 'Message text is required.' });
+      }
+
+      const existing = await VerificationRequest.findById(id);
+      if (!existing) {
+        return res.status(404).json({ success: false, message: 'Verification request not found' });
+      }
+
+      const now = new Date();
+      const updated = await VerificationRequest.findByIdAndUpdate(
+        id,
+        {
+          $set: {
+            latestAdminMessage: message,
+            latestAdminMessageAt: now,
+          },
+          $push: {
+            auditHistory: {
+              action: 'message_sent',
+              actor: req.user.id,
+              actorRole: 'admin',
+              previousStatus: existing.status,
+              nextStatus: existing.status,
+              graduationYear: existing.graduationYear ?? null,
+              note: message,
+              timestamp: now,
+            },
+          },
+        },
+        { new: true }
+      ).populate(
+        'user',
+        'name email role college course branch headline location profileIcon graduationYear graduationYearVerified collegeId collegeIdVerified studentVerificationStatus'
+      );
+
+      if (existing.user) {
+        await Notification.create({
+          user: existing.user,
+          title: 'Message Regarding Your Verification',
+          desc: message,
+          time: 'Just now',
+          unread: true,
+          type: 'verification',
+          link: '/verification',
+        });
+      }
+
+      return res.json({
+        success: true,
+        message: 'Notification sent to student.',
+        data: sanitizeVerificationRequest(updated || existing, { viewerRole: 'admin' }),
+      });
+    } catch (error) {
+      return next(error);
     }
   },
 

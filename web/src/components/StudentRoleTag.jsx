@@ -1,18 +1,23 @@
 "use client";
 
-import { Crown, GraduationCap } from "lucide-react";
+import {
+  Award,
+  Code2,
+  Crown,
+  GraduationCap,
+  Megaphone,
+  ShieldCheck,
+  Wrench,
+} from "lucide-react";
 
 /**
- * Simplified student community honors:
- * - Regular Student: Normal/default student community status (never Admin).
- * - Ambassador: Primary assignable campus community honor.
- *
- * Obsolete or legacy tags (Admin, Maintainer, Promoter, Contributor, Regular)
- * display safely as "Regular Student".
+ * Supported student community tags:
+ * - Student: Default student status (hidden in UI).
+ * - Contributor, Promoter, Ambassador, Maintainer, Admin: Visible community badges.
  */
 export const STUDENT_ROLE_TAGS = {
-  "Regular Student": {
-    label: "Regular Student",
+  Student: {
+    label: "Student",
     icon: GraduationCap,
     bg: "bg-slate-100",
     text: "text-slate-700",
@@ -20,6 +25,26 @@ export const STUDENT_ROLE_TAGS = {
     dot: "bg-slate-500",
     ring: "ring-slate-500/20",
     desc: "Standard verified student member",
+  },
+  Contributor: {
+    label: "Contributor",
+    icon: Code2,
+    bg: "bg-teal-50",
+    text: "text-teal-800",
+    border: "border-teal-200",
+    dot: "bg-teal-500",
+    ring: "ring-teal-500/20",
+    desc: "Active open-source & platform contributor",
+  },
+  Promoter: {
+    label: "Promoter",
+    icon: Megaphone,
+    bg: "bg-sky-50",
+    text: "text-sky-800",
+    border: "border-sky-200",
+    dot: "bg-sky-500",
+    ring: "ring-sky-500/20",
+    desc: "Community growth & event promoter",
   },
   Ambassador: {
     label: "Ambassador",
@@ -31,15 +56,43 @@ export const STUDENT_ROLE_TAGS = {
     ring: "ring-amber-500/20",
     desc: "Campus community & outreach lead",
   },
+  Maintainer: {
+    label: "Maintainer",
+    icon: Wrench,
+    bg: "bg-indigo-50",
+    text: "text-indigo-800",
+    border: "border-indigo-200",
+    dot: "bg-indigo-500",
+    ring: "ring-indigo-500/20",
+    desc: "Project & community maintainer",
+  },
+  Admin: {
+    label: "Admin",
+    icon: ShieldCheck,
+    bg: "bg-purple-50",
+    text: "text-purple-800",
+    border: "border-purple-200",
+    dot: "bg-purple-500",
+    ring: "ring-purple-500/20",
+    desc: "Community administrator",
+  },
+};
+
+const CANONICAL_TAG_MAP = {
+  student: "Student",
+  contributor: "Contributor",
+  promoter: "Promoter",
+  ambassador: "Ambassador",
+  maintainer: "Maintainer",
+  admin: "Admin",
 };
 
 /**
- * Maps legacy stored tags (Admin, Maintainer, Promoter, Contributor, Regular)
- * to the supported community tags without changing the account role.
+ * Normalizes stored or legacy community tags to the canonical set.
  */
 export function resolveStudentRoleTag(tag) {
   const normalized = String(tag || "").trim().toLowerCase();
-  return normalized === "ambassador" ? "Ambassador" : "Regular Student";
+  return CANONICAL_TAG_MAP[normalized] || "Student";
 }
 
 export default function StudentRoleTag({
@@ -50,7 +103,10 @@ export default function StudentRoleTag({
 }) {
   if (!tag) return null;
 
-  const config = STUDENT_ROLE_TAGS[resolveStudentRoleTag(tag)];
+  const resolved = resolveStudentRoleTag(tag);
+  if (resolved === "Student") return null;
+
+  const config = STUDENT_ROLE_TAGS[resolved];
 
   const Icon = config.icon;
 

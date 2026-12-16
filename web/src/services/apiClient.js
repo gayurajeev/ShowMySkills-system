@@ -13,7 +13,7 @@ export const getApiBaseUrl = () => {
     if (hostname === "localhost" || hostname === "127.0.0.1") {
       return "http://localhost:5000/api";
     }
-    return "https://showmyskills.xyphx.com/api";
+    return "https://api.showmyskills.xyphx.com/api";
   }
   return (
     process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ||
@@ -159,6 +159,7 @@ export async function apiRequest(endpoint, method = "GET", body = null, customHe
   const options = {
     method,
     headers,
+    cache: "no-store",
   };
 
   if (body instanceof FormData) {
@@ -180,6 +181,7 @@ export async function apiRequest(endpoint, method = "GET", body = null, customHe
     if (
       res.status === 401 &&
       !formattedEndpoint.includes("/auth/login") &&
+      !formattedEndpoint.includes("/auth/google") &&
       !formattedEndpoint.includes("/auth/register") &&
       !formattedEndpoint.includes("/auth/refresh") &&
       tokenStorage.getRefreshToken()
@@ -385,6 +387,22 @@ export const authService = {
     return res;
   },
 
+  googleAuth: async ({ idToken, role, challengeId, code }) => {
+    const res = await apiRequest("/auth/google", "POST", { idToken, role, challengeId, code });
+    const payload = res?.data;
+    if (payload?.requiresTwoFactor && payload.challengeId) return res;
+    const token = payload?.accessToken || payload?.token;
+    if (!token) {
+      throw new Error(res?.message || "Google authentication response did not include an access token.");
+    }
+    tokenStorage.setTokens({
+      accessToken: token,
+      refreshToken: payload.refreshToken,
+    });
+    storeUserProfile(payload);
+    return res;
+  },
+
   updateTwoFactor: (enabled, challengeId, code) =>
     apiRequest("/auth/two-factor", "POST", { enabled, challengeId, code }),
 
@@ -531,11 +549,30 @@ export const collegeService = {
 
 export const verificationService = {
   submit: async (verificationData) => {
-    return apiRequest("/verifications", "POST", verificationData);
+    return apiRequest("/verifications/submit", "POST", verificationData);
+  },
+
+  getMyStatus: async () => {
+    return apiRequest("/verifications/my-status", "GET");
   },
 
   getMyRequests: async () => {
-    return apiFetchWithFallback("/verifications/my-requests", "GET", null, []);
+    const res = await apiFetchWithFallback("/verifications/my-status", "GET", null, null);
+    return Array.isArray(res?.requests) ? res.requests : [];
+  },
+
+  fetchDocumentBlob: async (verificationId, index = null) => {
+    const query =
+      index !== null && index !== undefined && index !== ""
+        ? `?index=${encodeURIComponent(index)}`
+        : "";
+    return apiRequest(
+      `/verifications/${encodeURIComponent(verificationId)}/document${query}`,
+      "GET",
+      null,
+      {},
+      "blob"
+    );
   },
 };
 
@@ -548,6 +585,10 @@ export const internshipService = {
 
   getById: async (id) => {
     return apiFetchWithFallback(`/internships/${id}`, "GET", null, null);
+  },
+
+  getByIdStrict: async (id) => {
+    return apiRequest(`/internships/${encodeURIComponent(id)}`, "GET");
   },
 
   create: async (internshipData) => {
@@ -710,11 +751,24 @@ export const adminService = {
     return apiFetchWithFallback(endpoint, "GET", null, []);
   },
 
-  reviewVerification: async (verificationId, status, rejectionReason = "") => {
-    return apiRequest(`/admin/verifications/${verificationId}`, "PUT", {
-      status,
-      rejectionReason,
-    });
+  reviewVerification: async (verificationId, status, extra = "") => {
+    const payload =
+      typeof extra === "string"
+        ? { status, rejectionReason: extra }
+        : { status, ...(extra || {}) };
+    return apiRequest(`/admin/verifications/${encodeURIComponent(verificationId)}`, "PUT", payload);
+  },
+
+  batchReviewVerifications: async (decisions = []) => {
+    return apiRequest("/admin/verifications/batch", "POST", { decisions });
+  },
+
+  sendVerificationMessage: async (verificationId, message) => {
+    return apiRequest(
+      `/admin/verifications/${encodeURIComponent(verificationId)}/message`,
+      "POST",
+      { message }
+    );
   },
 
   getAnalytics: async () => {

@@ -1,3 +1,5 @@
+import { VERIFICATION_REMINDER_DESCRIPTION } from "../verification/reminderModalUtils.mjs";
+
 export function getDiscoveryViewState({
   loading,
   searchPending,
@@ -131,4 +133,275 @@ export function getSwipeDirection(offsetX, velocityX) {
   if (offsetX > 110 || velocityX > 400) return "right";
   if (offsetX < -110 || velocityX < -400) return "left";
   return null;
+}
+
+export const GUEST_LOGIN_PATH = "/login";
+
+export function requiresGuestLogin(accessToken) {
+  return !String(accessToken || "").trim();
+}
+
+export function getGuestLoginBannerContent(action) {
+  const normalized = String(action || "").trim().toLowerCase();
+  if (normalized === "accept" || normalized === "accepted" || normalized === "right") {
+    return {
+      action: "accepted",
+      title: "Log in required to accept internships",
+      message: "Sign in to your account to express interest and start applying to roles.",
+      ctaLabel: "Log in",
+      loginPath: GUEST_LOGIN_PATH,
+    };
+  }
+  if (normalized === "skip" || normalized === "rejected" || normalized === "left") {
+    return {
+      action: "rejected",
+      title: "Log in required to skip internships",
+      message: "Sign in so your skipped roles are remembered across your discovery feed.",
+      ctaLabel: "Log in",
+      loginPath: GUEST_LOGIN_PATH,
+    };
+  }
+  if (
+    normalized === "save" ||
+    normalized === "saved" ||
+    normalized === "unsave" ||
+    normalized === "unsaved"
+  ) {
+    return {
+      action: "saved",
+      title: "Log in required to save internships",
+      message: "Sign in to bookmark internships and access your saved list anytime.",
+      ctaLabel: "Log in",
+      loginPath: GUEST_LOGIN_PATH,
+    };
+  }
+  return {
+    action: normalized || "action",
+    title: "Log in required to continue",
+    message: "Sign in to accept, skip, or save internships on ShowMySkills.",
+    ctaLabel: "Log in",
+    loginPath: GUEST_LOGIN_PATH,
+  };
+}
+
+export function resolveGuestActionAttempt({ accessToken, action, onRequireLogin } = {}) {
+  if (!requiresGuestLogin(accessToken)) {
+    return { blocked: false, prompt: null };
+  }
+  const prompt = getGuestLoginBannerContent(action);
+  if (typeof onRequireLogin === "function") {
+    onRequireLogin(prompt);
+  }
+  return { blocked: true, prompt };
+}
+
+export function deriveStudentEligibilityFromUser(user, referenceDate = new Date()) {
+  if (!user) return null;
+  const role = String(user.role || user.user?.role || "").trim().toLowerCase();
+  if (!role) return null;
+
+  if (role !== "student") {
+    return {
+      role,
+      verificationStatus: "approved",
+      isVerified: true,
+      graduationExpired: false,
+      canOpenDetails: true,
+      canSaveInternships: true,
+      canViewSavedInternships: true,
+      canUseChats: true,
+      canSwipeDiscover: true,
+      blockCode: null,
+      discoveryBlockCode: null,
+      blockMessage: "",
+    };
+  }
+
+  const rawStatus = String(user.studentVerificationStatus || "").trim().toLowerCase();
+  const isApproved = user.collegeIdVerified === true || rawStatus === "approved";
+  const verificationStatus = isApproved ? "approved" : rawStatus || "not_submitted";
+  const parsedGradYear = Number(user.graduationYear);
+  const hasGradYear =
+    user.graduationYear !== undefined &&
+    user.graduationYear !== null &&
+    user.graduationYear !== "" &&
+    Number.isInteger(parsedGradYear);
+  const graduationExpired =
+    isApproved &&
+    Boolean(user.graduationYearVerified) &&
+    hasGradYear &&
+    parsedGradYear < referenceDate.getFullYear();
+
+  if (graduationExpired) {
+    return {
+      role: "student",
+      verificationStatus,
+      isVerified: false,
+      graduationExpired: true,
+      canOpenDetails: false,
+      canSaveInternships: false,
+      canViewSavedInternships: false,
+      canUseChats: false,
+      canSwipeDiscover: false,
+      blockCode: "GRADUATION_EXPIRED",
+      discoveryBlockCode: "GRADUATION_EXPIRED",
+      blockMessage:
+        "Your confirmed graduation year has passed. Contact support or request an admin review to update it.",
+    };
+  }
+
+  const canOpenDetails = isApproved;
+  const canSwipeDiscover = true;
+
+  return {
+    role: "student",
+    verificationStatus,
+    isVerified: isApproved,
+    graduationExpired: false,
+    canOpenDetails,
+    canSaveInternships: isApproved,
+    canViewSavedInternships: isApproved,
+    canUseChats: isApproved,
+    canSwipeDiscover,
+    blockCode: isApproved ? null : "VERIFICATION_REQUIRED",
+    discoveryBlockCode: null,
+    blockMessage: VERIFICATION_REMINDER_DESCRIPTION,
+  };
+}
+
+export function resolveStudentActionGate({ eligibility, action } = {}) {
+  if (!eligibility || eligibility.role !== "student") {
+    return { blocked: false, banner: null };
+  }
+
+  const normalized = String(action || "").trim().toLowerCase();
+
+  if (eligibility.graduationExpired || eligibility.blockCode === "GRADUATION_EXPIRED") {
+    return {
+      blocked: true,
+      banner: {
+        code: "GRADUATION_EXPIRED",
+        title: "Graduation eligibility ended",
+        message:
+          eligibility.blockMessage ||
+          "Your confirmed graduation year has passed. Contact support or request an admin review to update it.",
+        ctaLabel: "Contact Support",
+        href: "/help",
+      },
+    };
+  }
+
+  if (normalized === "details" || normalized === "view") {
+    if (!eligibility.canOpenDetails) {
+      return {
+        blocked: true,
+        banner: {
+          code: eligibility.blockCode || "VERIFICATION_REQUIRED",
+          title: "Student Verification Needed",
+          message: VERIFICATION_REMINDER_DESCRIPTION,
+          ctaLabel: "Verify Profile",
+          href: "/verification",
+        },
+      };
+    }
+    return { blocked: false, banner: null };
+  }
+
+  if (normalized === "saved" || normalized === "save") {
+    if (!eligibility.canSaveInternships) {
+      return {
+        blocked: true,
+        banner: {
+          code: "VERIFICATION_REQUIRED",
+          title: "Verification required to save internships",
+          message:
+            eligibility.blockMessage ||
+            "Complete and get approved for student ID verification before saving internships.",
+          ctaLabel: "Verify Profile",
+          href: "/verification",
+        },
+      };
+    }
+    return { blocked: false, banner: null };
+  }
+
+  if (
+    normalized === "accepted" ||
+    normalized === "rejected" ||
+    normalized === "right" ||
+    normalized === "left" ||
+    normalized === "skipped"
+  ) {
+    return { blocked: false, banner: null };
+  }
+
+  return { blocked: false, banner: null };
+}
+
+/**
+ * Filter internship-action entries down to valid saved internships matching an optional search query.
+ */
+export function filterSavedInternshipActions(actions = [], searchQuery = "") {
+  const list = Array.isArray(actions) ? actions : [];
+  const query = String(searchQuery || "").trim().toLowerCase();
+
+  return list.filter((item) => {
+    if (!item?.saved || !item?.internship || typeof item.internship !== "object") {
+      return false;
+    }
+    if (!query) return true;
+    const intern = item.internship;
+    const role = String(intern.role || "").toLowerCase();
+    const company = String(intern.company || "").toLowerCase();
+    const skills = Array.isArray(intern.skills) ? intern.skills : [];
+    return (
+      role.includes(query) ||
+      company.includes(query) ||
+      skills.some((skill) => String(skill || "").toLowerCase().includes(query))
+    );
+  });
+}
+
+/**
+ * Resolve page-level access state for /student/saved so guests, non-students,
+ * and unverified or graduation-expired students are guarded consistently.
+ */
+export function resolveSavedPageAccess({
+  authResolved = false,
+  hasSession = false,
+  user = null,
+  eligibility = null,
+  gateError = null,
+} = {}) {
+  if (!authResolved) {
+    return { status: "checking", expired: false, code: null, message: "" };
+  }
+
+  if (!hasSession || !user) {
+    return { status: "redirect_login", redirectTo: "/login" };
+  }
+
+  const role = String(user.role || user.user?.role || "").trim().toLowerCase();
+  if (role && role !== "student") {
+    return { status: "redirect_role", role };
+  }
+
+  const effectiveEligibility = eligibility || deriveStudentEligibilityFromUser(user);
+  if (gateError || !effectiveEligibility?.canViewSavedInternships) {
+    const expired = Boolean(
+      gateError?.code === "GRADUATION_EXPIRED" || effectiveEligibility?.graduationExpired
+    );
+    return {
+      status: "blocked",
+      expired,
+      code: gateError?.code || effectiveEligibility?.blockCode || "VERIFICATION_REQUIRED",
+      message: expired
+        ? gateError?.message ||
+          effectiveEligibility?.blockMessage ||
+          "Your confirmed graduation year has passed. Contact support or request an admin review to update it."
+        : "Verify your student profile to save internships and view your saved list. You can still browse open internships while verification is incomplete or pending.",
+    };
+  }
+
+  return { status: "allowed", expired: false, code: null, message: "" };
 }

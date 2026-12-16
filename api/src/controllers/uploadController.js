@@ -5,6 +5,18 @@ import User from '../models/User.js';
 import Internship from '../models/Internship.js';
 import Application from '../models/Application.js';
 import { validateResumeUploadMetadata } from '../utils/applicationQuestions.js';
+import { calculateProfileCompletion } from '../utils/profileCompletion.js';
+
+const syncUploadCompletion = async (userId, updatedDoc) => {
+  if (!updatedDoc) return undefined;
+  const plain = typeof updatedDoc.toObject === 'function' ? updatedDoc.toObject() : updatedDoc;
+  if (!plain.name && !plain.role) return undefined;
+  const completionPercentage = calculateProfileCompletion(plain);
+  if (Number(plain.completionPercentage) !== completionPercentage) {
+    await User.findByIdAndUpdate(userId, { $set: { completionPercentage } });
+  }
+  return completionPercentage;
+};
 
 export const isResumeReferencedByApplication = async (userId, resumeUrl) => {
   if (!resumeUrl || typeof resumeUrl !== 'string' || !resumeUrl.trim()) return false;
@@ -114,6 +126,7 @@ const uploadAndPersistUserMedia = async ({
       userId,
     });
 
+    let completionPercentage;
     try {
       const updated = await User.findByIdAndUpdate(
         userId,
@@ -125,6 +138,7 @@ const uploadAndPersistUserMedia = async ({
         notFoundErr.statusCode = 404;
         throw notFoundErr;
       }
+      completionPercentage = await syncUploadCompletion(userId, updated);
     } catch (dbErr) {
       await storageService.compensateFailedDbUpdate({
         fileId: uploaded.fileId,
@@ -145,7 +159,9 @@ const uploadAndPersistUserMedia = async ({
     return res.status(201).json({
       success: true,
       message: successMessage,
-      data: formatUploadResponseData(uploaded),
+      data: formatUploadResponseData(uploaded, {
+        ...(completionPercentage !== undefined ? { completionPercentage } : {}),
+      }),
     });
   } catch (error) {
     return next(error);
@@ -189,7 +205,8 @@ const deleteUserMedia = async ({
       }
     }
 
-    await User.findByIdAndUpdate(userId, { $set: clearFields });
+    const updated = await User.findByIdAndUpdate(userId, { $set: clearFields }, { new: true });
+    const completionPercentage = await syncUploadCompletion(userId, updated);
 
     return res.status(200).json({
       success: true,
@@ -198,6 +215,7 @@ const deleteUserMedia = async ({
         deletedFileId: preservedForApplication ? null : fileId || null,
         legacyRecordCleared: !fileId && Boolean(url),
         ...(preservedForApplication ? { preservedForSubmittedApplication: true } : {}),
+        ...(completionPercentage !== undefined ? { completionPercentage } : {}),
       },
     });
   } catch (error) {
@@ -285,8 +303,25 @@ export const uploadController = {
               },
             });
           } else {
-            await User.findByIdAndUpdate(req.user.id, {
-              $set: { resumeUrl: fileUrl },
+            const updated = await User.findByIdAndUpdate(
+              req.user.id,
+              { $set: { resumeUrl: fileUrl } },
+              { new: true }
+            );
+            const completionPercentage = await syncUploadCompletion(req.user.id, updated);
+            return res.status(201).json({
+              success: true,
+              message: 'Resume uploaded successfully',
+              data: {
+                url: fileUrl,
+                resumeUrl: fileUrl,
+                fileId: null,
+                filename: req.file.filename,
+                originalName,
+                size: req.file.size,
+                scope,
+                ...(completionPercentage !== undefined ? { completionPercentage } : {}),
+              },
             });
           }
         }
@@ -295,6 +330,7 @@ export const uploadController = {
           message: 'Resume uploaded successfully',
           data: {
             url: fileUrl,
+            resumeUrl: fileUrl,
             fileId: null,
             filename: req.file.filename,
             originalName,
@@ -329,6 +365,7 @@ export const uploadController = {
         userId,
       });
 
+      let resumeCompletionPercentage;
       try {
         if (isApplicationScoped) {
           await User.findByIdAndUpdate(userId, {
@@ -362,6 +399,7 @@ export const uploadController = {
             notFoundErr.statusCode = 404;
             throw notFoundErr;
           }
+          resumeCompletionPercentage = await syncUploadCompletion(userId, updated);
         }
       } catch (dbErr) {
         await storageService.compensateFailedDbUpdate({
@@ -389,6 +427,7 @@ export const uploadController = {
         data: formatUploadResponseData(uploaded, {
           originalName: uploaded.originalName || originalName,
           scope,
+          ...(resumeCompletionPercentage !== undefined ? { completionPercentage: resumeCompletionPercentage } : {}),
         }),
       });
     } catch (error) {

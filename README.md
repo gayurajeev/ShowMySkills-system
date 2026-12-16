@@ -52,16 +52,14 @@ The project combines a modern frontend, a RESTful backend, database integration,
 
 | Layer | Technology | Purpose |
 |---|---|---|
-| Frontend | Next.js | Web interface and application routing |
-| Backend | Node.js | JavaScript runtime for server-side services |
-| API Framework | Express.js | REST API and request handling |
-| API Documentation | Swagger / OpenAPI | API documentation and endpoint exploration |
-| Database | MongoDB | Persistent document-oriented data storage |
-| Containerization | Docker | Consistent application environments |
-| Container Orchestration | Docker Compose | Local multi-service development |
-| Reverse Proxy | Nginx | HTTP routing between application services |
-| CI/CD | GitHub Actions | Automated deployment workflow |
-| Production Hosting | AWS EC2 | Application hosting |
+| Frontend | Next.js 16 (App Router, React 19, Tailwind CSS v4) | Web interface and application routing |
+| Backend | Node.js 22 + Express.js (ESM) | REST API and request handling |
+| Authentication | JWT + Google OAuth 2.0 + Email 2FA | Secure session & SSO authentication |
+| Email Notifications | Resend + Handlebars (`.hbs`) | Branded transactional emails (`noreply@xyphx.com`) |
+| API Documentation | Swagger / OpenAPI | Endpoint docs (admin-gated in production) |
+| Database | MongoDB + Mongoose ODM | Persistent document-oriented data storage |
+| Reverse Proxy | Nginx | HTTPS termination & routing |
+| CI/CD | GitHub Actions (`.github/workflows/ci.yml`) | Automated tests, build, and dependency audit |
 
 ---
 
@@ -104,19 +102,20 @@ The following is a representative structure. Adjust directory names to match the
 ShowMySkills-system/
 ├── .github/
 │   └── workflows/
-│       └── deploy-ec2.yml
-├── frontend/                  # Next.js application
-├── backend/                   # Express.js API
+│       └── ci.yml             # Automated CI (API tests, Web build, npm audit)
+├── api/                       # Express.js REST API, Mongoose models, Resend + HBS emails
+├── web/                       # Next.js 16 App Router frontend
+├── deploy/                    # Production deployment guide and host proxy example
+├── tests/                     # Monorepo integration & security regression tests
+├── docs/                      # Architecture, setup, and email notification docs
+├── audit/                     # Production readiness & security audit reports
 ├── docker-compose.yml
 ├── .env.example
-├── .gitignore
 ├── CONTRIBUTING.md
-├── CODE_OF_CONDUCT.md
+├── SECURITY.md
 ├── LICENSE
 └── README.md
 ```
-
-The frontend and backend directory names may differ depending on the current repository layout.
 
 ---
 
@@ -144,22 +143,30 @@ Replace `<YOUR_GITHUB_REPOSITORY_URL>` with the actual repository URL.
 
 ### 2. Configure Environment Variables
 
-Create the required environment files using the provided examples, if available.
-
-```bash
-cp .env.example .env
-```
-
-Configure the required variables for the frontend, backend, and database.
+For local development, use the API defaults and set `NEXT_PUBLIC_API_URL=http://localhost:5000/api` in the frontend environment if needed. For deployment, use the root `.env.example` and the [production deployment guide](deploy/README.md).
 
 Do not commit `.env` files containing credentials, API keys, or other secrets.
 
 ### 3. Start the Application
 
-If Docker Compose is configured for the complete application:
+#### Option A: Local Development (Without Docker)
+
+```bash
+npm install
+npm run api:dev
+npm run web:dev
+```
+
+- **Frontend:** `http://localhost:3000`
+- **Backend API:** `http://localhost:5000/api`
+- **Health Check:** `http://localhost:5000/api/health`
+
+#### Option B: Docker Compose for the API and MongoDB
 
 ```bash
 docker compose up -d --build
+npm ci
+npm run web:dev
 ```
 
 Check the running containers:
@@ -180,7 +187,7 @@ Stop the application:
 docker compose down
 ```
 
-The application will be available at the local addresses configured in Docker Compose.
+Open the frontend at `http://localhost:3000` and the API at `http://localhost:5000/api`.
 
 ---
 
@@ -190,10 +197,16 @@ Environment variables depend on the current application configuration. Typical v
 
 | Variable | Description |
 |---|---|
-| `NODE_ENV` | Application execution environment |
-| `PORT` | Backend server port |
+| `NODE_ENV` | Application execution environment (`development` or `production`) |
+| `PORT` | Backend server port (`5000`) |
 | `MONGODB_URI` | MongoDB connection string |
+| `JWT_SECRET` | Strong random secret (`>= 32` chars required in `production`) |
 | `NEXT_PUBLIC_API_URL` | Public API base URL used by the frontend |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Google OAuth 2.0 Web Client ID for Continue with Google |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth credentials (backend only for secret) |
+| `RESEND_API_KEY` | Resend API key (backend only) |
+| `EMAIL_FROM` | Sender header (`ShowMySkills <noreply@xyphx.com>`) |
+| `APP_URL` / `FRONTEND_URL` | Public web app URL (`https://showmyskills.xyphx.com`) |
 
 These names are examples; use the exact variable names expected by the application's source code and deployment configuration.
 
@@ -203,7 +216,7 @@ For production, configure secrets through GitHub Actions secrets or the appropri
 
 ## 🐳 Running with Docker
 
-Docker Compose provides a convenient way to run the application and its supporting services in a consistent environment.
+Docker Compose runs the API and MongoDB. Run the frontend locally with `npm run web:dev` or deploy the static build to Cloudflare Pages. See the [production guide](deploy/README.md) for the college server.
 
 ```bash
 docker compose up -d --build
@@ -253,7 +266,7 @@ If your Docker configuration uses the ports shown below, the local endpoints are
 | Backend API | `http://localhost:5000/api` |
 | Swagger UI | `http://localhost:5000/api/docs` |
 
-These ports must match the actual mappings in `docker-compose.yml`. When using Nginx, the public-facing local URL may instead be a single proxy address.
+Compose publishes the API to localhost on port 5000. The frontend uses its own development server on port 3000.
 
 ---
 

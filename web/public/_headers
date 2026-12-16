@@ -1,0 +1,4 @@
+/login
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+/signup
+  Cross-Origin-Opener-Policy: same-origin-allow-popups

@@ -3,11 +3,14 @@ import Internship from '../models/Internship.js';
 import Notification from '../models/Notification.js';
 import User from '../models/User.js';
 import mongoose from 'mongoose';
+import { emailService } from '../services/emailService.js';
 import {
   normalizeAndValidateOptionalUrl,
   validateAndSnapshotSubmission,
   validateStudentResumeAccess,
 } from '../utils/applicationQuestions.js';
+import { evaluateStudentApplicationGate } from '../utils/studentVerificationPolicy.js';
+import { isInternshipDeadlinePassed } from '../utils/internshipDeadline.js';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -49,10 +52,28 @@ export const applicationController = {
         });
       }
 
-      if (internship.status && internship.status !== 'active') {
+      const gate = evaluateStudentApplicationGate(student);
+      if (!gate.canApply) {
+        return res.status(403).json({
+          success: false,
+          code: gate.code || 'VERIFICATION_REQUIRED',
+          message: gate.message,
+          data: {
+            eligibility: gate.eligibility,
+            requirements: gate.requirements,
+          },
+        });
+      }
+
+      const deadlinePassed = isInternshipDeadlinePassed(internship);
+      if ((internship.status && internship.status !== 'active') || deadlinePassed) {
+        const expiredOnly = deadlinePassed && (!internship.status || internship.status === 'active');
         return res.status(400).json({
           success: false,
-          message: 'This internship posting is closed and no longer accepting applications.',
+          code: expiredOnly ? 'DEADLINE_EXPIRED' : 'POSTING_CLOSED',
+          message: expiredOnly
+            ? 'Applications for this internship closed after the application end date.'
+            : 'This internship posting is closed and no longer accepting applications.',
         });
       }
 
@@ -326,6 +347,55 @@ export const applicationController = {
           type: 'application',
           link: '/student/applications',
         });
+
+        const approvedStatuses = ['accepted', 'hired', 'approved'];
+        const isApprovedTransition =
+          approvedStatuses.includes(application.status) &&
+          !approvedStatuses.includes(previousStatus);
+        const isRejectedTransition =
+          application.status === 'rejected' && previousStatus !== 'rejected';
+
+        if (isApprovedTransition || isRejectedTransition) {
+          let studentEmail = application.candidateSnapshot?.email || application.basicDetails?.email || '';
+          let studentName = application.candidateSnapshot?.name || application.basicDetails?.name || 'Student';
+
+          if ((!studentEmail || !studentName) && application.student && (mongoose.connection.readyState === 1 || User.findById !== mongoose.Model.findById)) {
+            try {
+              const studentDoc = await User.findById(application.student).select('name email');
+              if (studentDoc) {
+                studentEmail = studentEmail || studentDoc.email || '';
+                studentName = studentName || studentDoc.name || 'Student';
+              }
+            } catch (lookupErr) {
+              console.warn('Student lookup for application email skipped:', lookupErr.message);
+            }
+          }
+
+          if (studentEmail) {
+            if (isApprovedTransition) {
+              await emailService.sendInternshipApproved({
+                to: studentEmail,
+                studentName,
+                companyName: application.companyName,
+                position: application.roleTitle,
+                status: 'Approved',
+                applicationId: application._id,
+                idempotencyKey: `internship-approved:${application._id}:${application.status}`,
+              });
+            } else if (isRejectedTransition) {
+              await emailService.sendInternshipRejected({
+                to: studentEmail,
+                studentName,
+                companyName: application.companyName,
+                position: application.roleTitle,
+                status: 'Rejected',
+                rejectionReason: req.body?.rejectionReason || notes || '',
+                applicationId: application._id,
+                idempotencyKey: `internship-rejected:${application._id}:${previousStatus}`,
+              });
+            }
+          }
+        }
       }
 
       const safeApplication = typeof application.toObject === 'function' ? application.toObject() : { ...application };

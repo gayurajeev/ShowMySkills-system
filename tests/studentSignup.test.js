@@ -39,58 +39,17 @@ const hashOtp = (otp) => {
 // 1. Backend Validation for Student Required Fields
 // ─────────────────────────────────────────────────────────────
 
-test('Backend Student Validation: Rejects registration when college is missing for student', () => {
-  const { req, res, getStatus, getJson, wasNextCalled } = mockReqRes({
+test('Backend Student Validation: Passes when optional academic fields (college, graduationYear, collegeId) are omitted', () => {
+  const { req, res, next, getStatus, wasNextCalled } = mockReqRes({
     name: 'Aarav Sharma',
     email: 'aarav@university.edu',
-    phone: '+919876543210',
     password: 'password123',
     role: 'student',
-    graduationYear: 2026,
-    collegeId: 'UNI-2022-001',
-    // college missing
   });
 
-  validateRegister(req, res, () => {});
-  assert.strictEqual(getStatus(), 400);
-  assert.strictEqual(wasNextCalled(), false);
-  assert.ok(getJson().message.includes('College, graduation year, and college ID are required'));
-});
-
-test('Backend Student Validation: Rejects registration when graduationYear is missing for student', () => {
-  const { req, res, getStatus, getJson, wasNextCalled } = mockReqRes({
-    name: 'Aarav Sharma',
-    email: 'aarav@university.edu',
-    phone: '+919876543210',
-    password: 'password123',
-    role: 'student',
-    college: 'National Institute of Technology',
-    collegeId: 'UNI-2022-001',
-    // graduationYear missing
-  });
-
-  validateRegister(req, res, () => {});
-  assert.strictEqual(getStatus(), 400);
-  assert.strictEqual(wasNextCalled(), false);
-  assert.ok(getJson().message.includes('College, graduation year, and college ID are required'));
-});
-
-test('Backend Student Validation: Rejects registration when collegeId is missing for student', () => {
-  const { req, res, getStatus, getJson, wasNextCalled } = mockReqRes({
-    name: 'Aarav Sharma',
-    email: 'aarav@university.edu',
-    phone: '+919876543210',
-    password: 'password123',
-    role: 'student',
-    college: 'National Institute of Technology',
-    graduationYear: 2026,
-    // collegeId missing
-  });
-
-  validateRegister(req, res, () => {});
-  assert.strictEqual(getStatus(), 400);
-  assert.strictEqual(wasNextCalled(), false);
-  assert.ok(getJson().message.includes('College, graduation year, and college ID are required'));
+  validateRegister(req, res, next);
+  assert.strictEqual(getStatus(), 200);
+  assert.strictEqual(wasNextCalled(), true);
 });
 
 test('Backend Student Validation: Passes when all required student fields are provided', () => {
@@ -239,7 +198,7 @@ test('Phone Number Formatting: Handles leading zeros entered by user', () => {
 // 5. Frontend UI Contract Verification
 // ─────────────────────────────────────────────────────────────
 
-test('Frontend UI Contract: Signup page includes all required student inputs and OTP elements', () => {
+test('Frontend UI Contract: Signup page includes required simplified student inputs and OTP elements', () => {
   const pagePath = path.resolve(__dirname, '../web/src/app/(auth)/signup/page.jsx');
   const pageContent = fs.readFileSync(pagePath, 'utf8');
 
@@ -250,32 +209,30 @@ test('Frontend UI Contract: Signup page includes all required student inputs and
   assert.ok(pageContent.includes('id="student-otp-input"'), 'Must contain student-otp-input');
   assert.ok(pageContent.includes('id="student-verify-otp-btn"'), 'Must contain student-verify-otp-btn');
   assert.ok(pageContent.includes('id="student-email-verified-badge"'), 'Must contain student-email-verified-badge');
-  assert.ok(pageContent.includes('id="student-country-code"'), 'Must contain student-country-code');
-  assert.ok(pageContent.includes('id="student-phone-input"'), 'Must contain student-phone-input');
-  assert.ok(pageContent.includes('id="student-college-input"'), 'Must contain student-college-input');
-  assert.ok(pageContent.includes('id="student-grad-year-input"'), 'Must contain student-grad-year-input');
-  assert.ok(pageContent.includes('id="student-college-id-input"'), 'Must contain student-college-id-input');
-  assert.ok(pageContent.includes('id="student-college-id-file-input"'), 'Must contain student-college-id-file-input');
 
-  // Verify default country code is +91
-  assert.ok(pageContent.includes('"+91"'), 'Must default country code to +91');
+  // Removed student fields must not be rendered
+  assert.ok(!pageContent.includes('id="student-phone-input"'), 'Must omit student-phone-input');
+  assert.ok(!pageContent.includes('id="student-college-input"'), 'Must omit student-college-input');
+  assert.ok(!pageContent.includes('id="student-grad-year-input"'), 'Must omit student-grad-year-input');
+  assert.ok(!pageContent.includes('id="student-college-id-input"'), 'Must omit student-college-id-input');
+  assert.ok(!pageContent.includes('id="student-college-id-file-input"'), 'Must omit student-college-id-file-input');
 
   // Password visibility controls preserved
   assert.ok(pageContent.includes('showPassword'), 'Must preserve password toggle');
   assert.ok(pageContent.includes('showConfirmPassword'), 'Must preserve confirm password toggle');
 });
 
-test('Frontend Navigation: /signup/student redirects seamlessly to unified student signup flow', () => {
+test('Frontend Navigation: /signup/[role] redirects seamlessly to unified signup flow', () => {
   const rolePagePath = path.resolve(__dirname, '../web/src/app/(auth)/signup/[role]/page.jsx');
   const rolePageContent = fs.readFileSync(rolePagePath, 'utf8');
 
   assert.ok(
-    rolePageContent.includes("if (role === 'student')"),
-    'Must handle student role in signup/[role]'
+    rolePageContent.includes("VALID_SIGNUP_ROLES.includes(role)"),
+    'Must validate role in signup/[role]'
   );
   assert.ok(
-    rolePageContent.includes("redirect('/signup?role=student')"),
-    'Must redirect /signup/student to /signup?role=student'
+    rolePageContent.includes('redirect(`/signup?role=${role}`)'),
+    'Must redirect /signup/[role] to /signup?role=...'
   );
 });
 

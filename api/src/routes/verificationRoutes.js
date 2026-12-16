@@ -2,10 +2,21 @@ import { Router } from 'express';
 import { verificationController } from '../controllers/verificationController.js';
 import { authMiddleware } from '../middleware/authMiddleware.js';
 import { submissionRateLimiter } from '../middleware/security.js';
+import {
+  handleStudentIdMultiUpload,
+  uploadStudentIdDocuments,
+} from '../services/uploadService.js';
 
 const router = Router();
 
 router.use(authMiddleware);
+
+const optionalStudentIdUpload = (req, res, next) => {
+  if (req.is('multipart/form-data')) {
+    return handleStudentIdMultiUpload(uploadStudentIdDocuments)(req, res, next);
+  }
+  return next();
+};
 
 /**
  * @openapi
@@ -56,44 +67,9 @@ router.use(authMiddleware);
  *       401:
  *         description: Unauthorized - Bearer token required
  */
-router.post('/submit', submissionRateLimiter, verificationController.submit);
-
-/**
- * @openapi
- * /api/verifications/my-status:
- *   get:
- *     summary: Get current student/company verification milestones & documents
- *     description: Returns verification status checklist (Email Verification, Phone Verification, College ID Verification) and submitted request audit logs.
- *     security:
- *       - bearerAuth: []
- *     tags:
- *       - Verification
- *     responses:
- *       200:
- *         description: Verification milestones retrieved successfully
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 success: { type: boolean, example: true }
- *                 data:
- *                   type: object
- *                   properties:
- *                     items:
- *                       type: array
- *                       items:
- *                         type: object
- *                         properties:
- *                           title: { type: string, example: 'College ID Verification' }
- *                           description: { type: string }
- *                           status: { type: string, enum: [Pending, 'In Review', Completed], example: 'Completed' }
- *                     requests:
- *                       type: array
- *                       items: { $ref: '#/components/schemas/VerificationRequest' }
- *       401:
- *         description: Unauthorized - Bearer token required
- */
+router.post('/submit', submissionRateLimiter, optionalStudentIdUpload, verificationController.submit);
 router.get('/my-status', verificationController.getMyStatus);
+router.get('/:id/document', verificationController.getDocument);
+router.delete('/:id', verificationController.permanentDelete);
 
 export default router;

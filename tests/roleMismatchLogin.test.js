@@ -402,8 +402,8 @@ test('8. Login succeeds for legacy/existing users with empty phone via validateM
     refreshTokens: [],
   });
 
-  // Full document validation fails on missing phone, while modified-only refreshTokens passes
-  await assert.rejects(() => realLegacyUser.validate(), /Path `phone` is required/);
+  // Validate optional phone compatibility and modified-only refreshTokens save
+  await realLegacyUser.validate();
 
   let receivedSaveOptions = null;
   realLegacyUser.save = async function (opts) {
@@ -499,15 +499,16 @@ test('10. app error handler preserves 500 error details in development and masks
 });
 
 test('11. Frontend login page prevents pre-hydration reset, guards duplicate submits, preserves inputs on failure, and routes by role', () => {
+  const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
   const loginSource = fs.readFileSync(
-    path.resolve('web/src/app/(auth)/login/page.jsx'),
+    path.join(repoRoot, 'web/src/app/(auth)/login/page.jsx'),
     'utf8'
   );
   const swRegisterSource = fs.readFileSync(
-    path.resolve('web/src/components/ServiceWorkerRegister.jsx'),
+    path.join(repoRoot, 'web/src/components/ServiceWorkerRegister.jsx'),
     'utf8'
   );
-  const swSource = fs.readFileSync(path.resolve('web/public/sw.js'), 'utf8');
+  const swSource = fs.readFileSync(path.join(repoRoot, 'web/public/sw.js'), 'utf8');
 
   assert.match(loginSource, /e\.preventDefault\(\)/);
   assert.match(loginSource, /submittingRef\.current \|\| loading/);

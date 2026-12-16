@@ -38,11 +38,15 @@ const ROLE_BADGES = {
   admin: "bg-purple-50 text-purple-700 border-purple-200",
 };
 
-// Simplified student community honor options: Regular Student (default) and Ambassador (primary honor)
+// Supported student community tags: Student (default, hidden in UI), Contributor, Promoter, Ambassador, Maintainer, Admin
 const STUDENT_TAG_OPTIONS = [
   { value: "all", label: "All" },
-  { value: "Regular Student", label: "Regular Students" },
+  { value: "Student", label: "Students (Default)" },
+  { value: "Contributor", label: "Contributors" },
+  { value: "Promoter", label: "Promoters" },
   { value: "Ambassador", label: "Ambassadors" },
+  { value: "Maintainer", label: "Maintainers" },
+  { value: "Admin", label: "Admins" },
 ];
 
 // Reference pass-out years for student filtering
@@ -75,7 +79,7 @@ function AdminUsersContent() {
       setActiveRole("all");
     }
   }, [searchParams]);
-  const [selectedTagFilter, setSelectedTagFilter] = useState("all"); // "all" | "Regular Student" | "Ambassador"
+  const [selectedTagFilter, setSelectedTagFilter] = useState("all"); // "all" | "Student" | "Contributor" | "Promoter" | "Ambassador" | "Maintainer" | "Admin"
   const [selectedYearFilter, setSelectedYearFilter] = useState("all"); // "all" | "2026" | "missing" etc.
   const [statusFilter, setStatusFilter] = useState("all"); // "all" | "verified" | "unverified"
   const [searchQuery, setSearchQuery] = useState("");
@@ -132,7 +136,7 @@ function AdminUsersContent() {
             u.companyProfile?.isVerified
           );
 
-          // Legacy community tags are grouped with Regular Student without changing role/permissions.
+          // Default Student tag is hidden in UI; special tags display as badges.
           const displayTag = resolveStudentRoleTag(u.roleTag);
 
           return {
@@ -204,7 +208,7 @@ function AdminUsersContent() {
     fetchUsers();
   }, [fetchUsers]);
 
-  // Handle student community tag change (strictly Regular Student or Ambassador).
+  // Handle student community tag change.
   // The account role is never touched; a failed request restores the previous tag.
   const handleTagChange = async (studentId, newTag) => {
     const target = users.find((s) => s.id === studentId);
@@ -647,7 +651,7 @@ function AdminUsersContent() {
                           )}
                         </td>
 
-                        {/* Student Community Tag Governance (Regular Student or Ambassador strictly) */}
+                        {/* Student Community Tag Governance */}
                         <td className="py-4 px-6">
                           {st.isStudent ? (
                             <div className="flex items-center gap-2">
@@ -659,8 +663,12 @@ function AdminUsersContent() {
                                 aria-label={`Assign honor for ${st.name}`}
                                 className="text-xs font-semibold text-gray-800 bg-white border border-gray-200 rounded-xl px-2.5 py-1.5 focus:outline-none focus:border-[#4B9C93] focus:ring-1 focus:ring-[#4B9C93] shadow-2xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                               >
-                                <option value="Regular Student">Regular Student</option>
+                                <option value="Student">Student (Default)</option>
+                                <option value="Contributor">Contributor</option>
+                                <option value="Promoter">Promoter</option>
                                 <option value="Ambassador">Ambassador</option>
+                                <option value="Maintainer">Maintainer</option>
+                                <option value="Admin">Admin</option>
                               </select>
                             </div>
                           ) : (

@@ -3,6 +3,12 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Star, Zap, FileText, MessageCircle } from "lucide-react";
+import { motion } from "framer-motion";
+import {
+  ParallaxFloat,
+  StaggerContainer,
+  StaggerItem,
+} from "@/components/ScrollReveal";
 import {
   getUserDashboardPath,
   getUserInternshipsPath,
@@ -165,72 +171,97 @@ export default function LandingPage() {
         </div>
 
         {/* Hero Center Text Content */}
-        <div className="relative z-20 max-w-3xl mx-auto px-2 sm:px-4 text-center flex flex-col items-center my-auto">
+        <StaggerContainer
+          stagger={0.09}
+          className="relative z-20 max-w-3xl mx-auto px-2 sm:px-4 text-center flex flex-col items-center my-auto"
+        >
           {/* Logo above ShowMySkills - visible on mobile only */}
-          <Link href="/" className="sm:hidden mb-2 flex items-center justify-center">
-            <img
-              src="/logo.png"
-              alt="ShowMySkills Logo"
-              className="h-24 w-auto object-contain drop-shadow-xs"
-            />
-          </Link>
+          <StaggerItem>
+            <Link href="/" className="sm:hidden mb-2 flex items-center justify-center">
+              <img
+                src="/logo.png"
+                alt="ShowMySkills Logo"
+                className="h-24 w-auto object-contain drop-shadow-xs"
+              />
+            </Link>
+          </StaggerItem>
 
           {/* Main Brand */}
-          <div className="inline-flex items-baseline justify-center relative mb-2 sm:mb-2.5">
-            <span className="text-4xl xs:text-5xl sm:text-5xl md:text-5xl lg:text-[4rem] font-extrabold tracking-tight text-[#4B9C93]">
-              ShowMySkills
-            </span>
-          </div>
-
-  
+          <StaggerItem>
+            <div className="inline-flex items-baseline justify-center relative mb-2 sm:mb-2.5">
+              <span className="text-4xl xs:text-5xl sm:text-5xl md:text-5xl lg:text-[4rem] font-extrabold tracking-tight text-[#4B9C93]">
+                ShowMySkills
+              </span>
+            </div>
+          </StaggerItem>
 
           {/* 3-Line Core Catchphrase */}
-          <h1 className="text-2xl xs:text-2xl sm:text-3.5xl md:text-4xl lg:text-[3.1rem] font-bold text-[#181E29] leading-[1.25] sm:leading-[1.15] tracking-tight mb-3 sm:mb-4">
-            <span className="block">Build your profile</span>
-            <span className="block">Discover opportunities</span>
-            <span className="block">Connect with people</span>
-          </h1>
+          <StaggerItem>
+            <h1 className="text-2xl xs:text-2xl sm:text-3.5xl md:text-4xl lg:text-[3.1rem] font-bold text-[#181E29] leading-[1.25] sm:leading-[1.15] tracking-tight mb-3 sm:mb-4">
+              <span className="block">Build your profile</span>
+              <span className="block">Discover opportunities</span>
+              <span className="block">Connect with people</span>
+            </h1>
+          </StaggerItem>
 
           {/* Value Proposition Description */}
-          <p className="text-xs sm:text-sm md:text-[15.5px] text-gray-600 max-w-[700px] mx-auto mb-5 sm:mb-7 leading-relaxed font-normal px-2">
-            Showcase your skills, explore internship opportunities, connect directly with talented people, and get discovered by companies. Everything you need to take your career forward, in one open platform.
-          </p>
+          <StaggerItem>
+            <p className="text-xs sm:text-sm md:text-[15.5px] text-gray-600 max-w-[700px] mx-auto mb-5 sm:mb-7 leading-relaxed font-normal px-2">
+              Showcase your skills, explore internship opportunities, connect directly with talented people, and get discovered by companies. Everything you need to take your career forward, in one open platform.
+            </p>
+          </StaggerItem>
 
           {/* Call to Action Buttons */}
-          <div className="flex flex-row items-center justify-center gap-3.5 sm:gap-5">
-            <Link
-              href="/about"
-              className="cursor-pointer bg-white hover:bg-slate-50 active:scale-95 text-[#181E29] border border-gray-900 px-7 sm:px-11 py-2.5 sm:py-3 rounded-full text-sm sm:text-lg font-semibold transition-all shadow-xs"
-            >
-              More
-            </Link>
-            <Link
-              href={hasSession ? accountPath : internshipsPath}
-              id="landing-get-started-btn"
-              className="cursor-pointer bg-[#4B9C93] hover:bg-[#3d867e] active:scale-95 text-white px-6 sm:px-9 py-2.5 sm:py-3 rounded-full text-sm sm:text-lg font-semibold transition-all shadow-xs"
-            >
-              {hasSession ? "My Dashboard" : "Get Started"}
-            </Link>
-          </div>
-        </div>
+          <StaggerItem>
+            <div className="flex flex-row items-center justify-center gap-3.5 sm:gap-5">
+              <Link
+                href="/about"
+                className="cursor-pointer bg-white hover:bg-slate-50 active:scale-95 text-[#181E29] border border-gray-900 px-7 sm:px-11 py-2.5 sm:py-3 rounded-full text-sm sm:text-lg font-semibold transition-all shadow-xs"
+              >
+                More
+              </Link>
+              <Link
+                href={hasSession ? accountPath : internshipsPath}
+                id="landing-get-started-btn"
+                className="cursor-pointer bg-[#4B9C93] hover:bg-[#3d867e] active:scale-95 text-white px-6 sm:px-9 py-2.5 sm:py-3 rounded-full text-sm sm:text-lg font-semibold transition-all shadow-xs"
+              >
+                {hasSession ? "My Dashboard" : "Get Started"}
+              </Link>
+            </div>
+          </StaggerItem>
+        </StaggerContainer>
 
         {/* Bottom Left Illustration - Coder */}
-        <div className="absolute bottom-0 left-0 sm:left-4 md:left-6 lg:left-8 z-10 pointer-events-none select-none">
-          <img
-            src="/LandingPage/coder.png"
-            alt="Developer coding at desk"
-            className="w-52 xs:w-60 sm:w-64 md:w-72 lg:w-80 object-contain drop-shadow-xs"
-          />
-        </div>
+        <motion.div
+          initial={{ opacity: 0, x: -24, y: 16 }}
+          animate={{ opacity: 1, x: 0, y: 0 }}
+          transition={{ duration: 0.65, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
+          className="absolute bottom-0 left-0 sm:left-4 md:left-6 lg:left-8 z-10 pointer-events-none select-none"
+        >
+          <ParallaxFloat yRange={16} floatDistance={6}>
+            <img
+              src="/LandingPage/coder.png"
+              alt="Developer coding at desk"
+              className="w-52 xs:w-60 sm:w-64 md:w-72 lg:w-80 object-contain drop-shadow-xs"
+            />
+          </ParallaxFloat>
+        </motion.div>
 
         {/* Bottom Right Illustration - Ideaman */}
-        <div className="absolute -bottom-2 sm:-bottom-10 md:-bottom-11 lg:-bottom-12 xl:-bottom-13 right-0 sm:right-4 md:right-6 lg:right-8 z-10 pointer-events-none select-none">
-          <img
-            src="/LandingPage/ideaman.png"
-            alt="Creative idea generator"
-            className="h-44 xs:h-52 sm:h-74 md:h-84 lg:h-[390px] xl:h-[420px] max-h-[38vh] sm:max-h-[50vh] w-auto object-contain drop-shadow-xs"
-          />
-        </div>
+        <motion.div
+          initial={{ opacity: 0, x: 24, y: 16 }}
+          animate={{ opacity: 1, x: 0, y: 0 }}
+          transition={{ duration: 0.65, delay: 0.28, ease: [0.22, 1, 0.36, 1] }}
+          className="absolute -bottom-2 sm:-bottom-10 md:-bottom-11 lg:-bottom-12 xl:-bottom-13 right-0 sm:right-4 md:right-6 lg:right-8 z-10 pointer-events-none select-none"
+        >
+          <ParallaxFloat yRange={18} floatDistance={7}>
+            <img
+              src="/LandingPage/ideaman.png"
+              alt="Creative idea generator"
+              className="h-44 xs:h-52 sm:h-74 md:h-84 lg:h-[390px] xl:h-[420px] max-h-[38vh] sm:max-h-[50vh] w-auto object-contain drop-shadow-xs"
+            />
+          </ParallaxFloat>
+        </motion.div>
       </div>
     </main>
   );

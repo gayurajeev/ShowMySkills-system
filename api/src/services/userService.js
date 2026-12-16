@@ -5,14 +5,22 @@ import { emailService } from './emailService.js';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { User } from '../models/User.js';
+import VerificationRequest from '../models/VerificationRequest.js';
 import { OtpVerification } from '../models/OtpVerification.js';
 import {
   validateRoleSettingsPayload,
   sanitizeUserForClient,
+  isVerifiedGraduationYearLocked,
+  isModifyingVerifiedGraduationYear,
 } from '../utils/roleSettingsPolicy.js';
 import { storageService } from './storageService.js';
+import { validateUploadedFile } from './uploadService.js';
 import { issueTwoFactorChallenge, verifyTwoFactorChallenge } from './twoFactorService.js';
 import { sanitizeProfileUpdate } from '../utils/profileUpdateSanitizer.js';
+import { calculateProfileCompletion } from '../utils/profileCompletion.js';
+import { verifyGoogleIdentity } from './googleIdentity.js';
+
+export { calculateProfileCompletion };
 
 const OTP_EXPIRY_MS = 10 * 60 * 1000; // 10 minutes
 const RATE_LIMIT_COOLDOWN_MS = 60 * 1000; // 60 seconds between resends
@@ -26,15 +34,16 @@ const SAFE_USER_SELECT = '-password -emailVerificationOtp -emailVerificationOtpE
 // fields are never exposed by these APIs by default.
 const AUTHENTICATED_PROFILE_FIELDS = [
   'name email phone role roleTag displayOrder headline bio dob location profileIcon',
-  'college course branch graduationYear experienceLevel',
-  'skills primarySkills projects certifications achievements metrics reputationScore topPercentile',
+  'college course branch graduationYear graduationYearVerified graduationYearVerifiedAt experienceLevel',
+  'studentVerificationStatus pendingVerificationActionCount',
+  'skills primarySkills interests projects certifications achievements metrics reputationScore topPercentile',
   'completionPercentage resumeUrl resumeFileId portfolioUrl githubUrl linkedinUrl openToWorkMessage',
   'companyProfile collegeProfile notificationPreferences privacyPreferences createdAt updatedAt',
 ].join(' ');
 
 const PUBLIC_PROFILE_FIELDS = [
   '_id name role roleTag headline bio location profileIcon',
-  'college course branch graduationYear experienceLevel skills primarySkills projects certifications',
+  'college course branch graduationYear experienceLevel skills primarySkills interests projects certifications',
   'achievements metrics reputationScore topPercentile completionPercentage portfolioUrl',
   'githubUrl linkedinUrl openToWorkMessage createdAt updatedAt',
   'companyProfile.companyName companyProfile.logo companyProfile.tagline companyProfile.aboutCompany',
@@ -49,7 +58,7 @@ const PUBLIC_PROFILE_FIELDS = [
 
 export const DIRECTORY_PROFILE_FIELDS = [
   '_id name role roleTag headline bio location profileIcon',
-  'college course branch graduationYear experienceLevel skills primarySkills projects certifications',
+  'college course branch graduationYear experienceLevel skills primarySkills interests projects certifications',
   'achievements metrics reputationScore topPercentile completionPercentage portfolioUrl githubUrl linkedinUrl',
   'openToWorkMessage createdAt updatedAt',
   'companyProfile.companyName companyProfile.tagline companyProfile.industryType companyProfile.companySize',
@@ -164,77 +173,6 @@ const sanitizePublicProfile = (profile) => {
   return sanitized;
 };
 
-const hasText = (value) => typeof value === 'string' && value.trim().length > 0;
-const hasItems = (value, predicate = (item) => Boolean(item)) =>
-  Array.isArray(value) && value.some(predicate);
-const hasNamedItem = (value, field) => hasItems(value, (item) => hasText(item?.[field]));
-
-const weightedCompletion = (criteria) => {
-  const total = criteria.reduce((score, [weight, complete]) => score + (complete ? weight : 0), 0);
-  return Math.max(0, Math.min(100, Math.round(total)));
-};
-
-/** Calculate a whole-profile completion score using the user's applicable profile fields. */
-export const calculateProfileCompletion = (profile = {}) => {
-  const role = String(profile.role || 'student').toLowerCase();
-
-  // Company and college accounts use the fields relevant to their profile types.
-  if (role === 'company') {
-    const company = profile.companyProfile || {};
-    return weightedCompletion([
-      [10, hasText(profile.name)],
-      [10, hasText(company.companyName)],
-      [10, hasText(company.tagline)],
-      [20, hasText(company.aboutCompany)],
-      [5, hasText(profile.location)],
-      [5, hasText(company.logo)],
-      [5, Number(company.establishedYear) > 0],
-      [10, hasText(company.industryType)],
-      [10, hasText(company.companySize)],
-      [5, hasText(company.website)],
-      [5, hasText(company.linkedin)],
-      [5, hasNamedItem(company.awards, 'name') || hasNamedItem(company.certifications, 'name')],
-    ]);
-  }
-
-  if (role === 'college') {
-    const college = profile.collegeProfile || {};
-    return weightedCompletion([
-      [10, hasText(profile.name)],
-      [10, hasText(college.collegeName)],
-      [15, hasText(college.aboutCollege)],
-      [5, hasText(profile.profileIcon)],
-      [5, hasText(profile.location)],
-      [5, Number(college.establishedYear) > 0],
-      [10, hasText(college.collegeType)],
-      [5, hasText(college.pincode)],
-      [10, hasItems(college.departments, hasText)],
-      [10, hasItems(college.courses, hasText)],
-      [5, hasText(college.website)],
-      [5, hasText(college.linkedin)],
-      [5, Number(college.numberOfStudents) > 0],
-    ]);
-  }
-
-  const hasEducation = [profile.college, profile.course, profile.branch].map(hasText);
-  return weightedCompletion([
-    [10, hasText(profile.name)],
-    [10, hasText(profile.headline)],
-    [10, hasText(profile.bio)],
-    [5, hasText(profile.location)],
-    [5, hasText(profile.profileIcon)],
-    [5, hasEducation[0]],
-    [5, hasEducation[1]],
-    [5, hasEducation[2]],
-    [5, Number(profile.graduationYear) > 0],
-    [10, hasNamedItem(profile.skills, 'name') || hasItems(profile.primarySkills, hasText)],
-    [10, hasNamedItem(profile.projects, 'title')],
-    [10, hasText(profile.resumeUrl)],
-    [5, hasText(profile.portfolioUrl) || hasText(profile.githubUrl) || hasText(profile.linkedinUrl)],
-    [5, hasNamedItem(profile.certifications, 'name') || hasNamedItem(profile.achievements, 'achievement')],
-  ]);
-};
-
 const mergeProfileUpdate = (currentProfile, updateData) => {
   const merged = { ...currentProfile };
   for (const [path, value] of Object.entries(updateData)) {
@@ -316,13 +254,27 @@ const hashOtp = (otp) => {
 };
 
 const getJwtSecrets = () => {
-  const jwtSecret = process.env.JWT_SECRET || 'dev_secret_key_showmyskills_2026';
+  const configured = process.env.JWT_SECRET;
+  const placeholders = new Set([
+    'dev_secret_key_showmyskills_2026',
+    'replace-this-with-a-long-random-secret-before-deployment',
+  ]);
+  if (process.env.NODE_ENV === 'production') {
+    if (!configured || configured.length < 32 || placeholders.has(configured)) {
+      throw new Error('CRITICAL: JWT_SECRET must be set to a strong (>=32 chars) secret in production.');
+    }
+  }
+  const jwtSecret = configured || 'dev_secret_key_showmyskills_2026';
   const refreshSecret =
     process.env.JWT_REFRESH_SECRET || `${jwtSecret}_refresh_showmyskills_secret`;
   return { jwtSecret, refreshSecret };
 };
 
 export const generateTokenPair = async (user) => {
+  if (process.env.SINGLE_ADMIN_MODE === 'true' && user.role === 'admin' &&
+      user.email !== process.env.OFFICIAL_ADMIN_EMAIL) {
+    throw Object.assign(new Error('This administrator is disabled.'), { statusCode: 403 });
+  }
   const { jwtSecret, refreshSecret } = getJwtSecrets();
 
   const accessToken = jwt.sign(
@@ -333,7 +285,7 @@ export const generateTokenPair = async (user) => {
       roleTag: user.roleTag,
     },
     jwtSecret,
-    { expiresIn: '15m' }
+    { expiresIn: '15m', algorithm: 'HS256' }
   );
 
   const refreshToken = jwt.sign(
@@ -343,7 +295,7 @@ export const generateTokenPair = async (user) => {
       jti: Math.random().toString(36).substring(2) + Date.now().toString(36),
     },
     refreshSecret,
-    { expiresIn: '7d' }
+    { expiresIn: '7d', algorithm: 'HS256' }
   );
 
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
@@ -501,13 +453,7 @@ export const userService = {
 
     const tokens = await generateTokenPair(user);
 
-    const userObj = user.toObject();
-    delete userObj.password;
-    delete userObj.refreshTokens;
-    delete userObj.emailVerificationOtp;
-    delete userObj.emailVerificationOtpExpires;
-    delete userObj.passwordResetOtp;
-    delete userObj.passwordResetOtpExpires;
+    const userObj = sanitizeUserForClient(user);
     delete userObj.twoFactorConfirmedAt;
 
     return {
@@ -515,6 +461,73 @@ export const userService = {
       ...userObj,
       ...tokens,
     };
+  },
+
+  authenticateWithGoogle: async ({ idToken, role, challengeId, code } = {}) => {
+    const error = (message, statusCode) => Object.assign(new Error(message), { statusCode });
+    if (!['student', 'company'].includes(role)) {
+      throw error('Choose Student or Company for Google sign-in.', 403);
+    }
+    const identity = await verifyGoogleIdentity(idToken);
+    const email = identity?.email?.trim().toLowerCase();
+    const subject = identity?.sub;
+    if (!email || !subject || identity.email_verified !== true) {
+      throw error('A verified Google account is required.', 401);
+    }
+
+    let user = await User.findOne({ googleSubject: subject }).select('+googleSubject +twoFactorConfirmedAt');
+    if (!user) {
+      const existing = await User.findOne({ email }).select('+googleSubject +twoFactorConfirmedAt');
+      if (existing) {
+        if (!['student', 'company'].includes(existing.role) || existing.role !== role) {
+          throw error('Choose the account type you registered with.', 403);
+        }
+        if (existing.googleSubject || !existing.emailVerified ||
+            (!email.endsWith('@gmail.com') && !identity.hd)) {
+          throw error('Sign in with your ShowMySkills email and password for this account.', 403);
+        }
+        user = existing;
+      }
+    }
+    if (user && user.role !== role) {
+      throw error('Choose the account type you registered with.', 403);
+    }
+    if (user?.twoFactorEnabled && user.twoFactorConfirmedAt) {
+      if (!challengeId) {
+        return { requiresTwoFactor: true, ...await issueTwoFactorChallenge(user, 'login') };
+      }
+      await verifyTwoFactorChallenge(user, 'login', challengeId, code);
+    }
+    if (user) {
+      if (!user.googleSubject) {
+        const linked = await User.updateOne(
+          { _id: user._id, googleSubject: { $exists: false } }, { $set: { googleSubject: subject } }
+        );
+        if (!linked.matchedCount && !await User.exists({ _id: user._id, googleSubject: subject })) {
+          throw error('This account is already linked to a different Google account.', 409);
+        }
+      }
+    } else {
+      const name = String(identity.name || '').trim().slice(0, 200) || email.split('@')[0];
+      const payload = {
+        name, email, role, googleSubject: subject, emailVerified: true,
+        password: await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10),
+        roleTag: role === 'student' ? 'Student' : null,
+        ...(role === 'company' ? { companyProfile: { companyName: name } } : {}),
+      };
+      try {
+        user = await User.create({ ...payload, completionPercentage: calculateProfileCompletion(payload) });
+      } catch (err) {
+        if (err.code === 11000) throw error('This account already exists. Try signing in again.', 409);
+        throw err;
+      }
+    }
+
+    const tokens = await generateTokenPair(user);
+    const safeUser = sanitizeUserForClient(user);
+    delete safeUser.googleSubject;
+    delete safeUser.twoFactorConfirmedAt;
+    return { ...safeUser, id: String(user._id), ...tokens };
   },
 
   refreshAccessToken: async (refreshToken) => {
@@ -604,11 +617,16 @@ export const userService = {
       graduationYear = null,
       collegeId = '',
       collegeIdDocument = null,
+      collegeIdFile = null,
       companyName = '',
       website = '',
       collegeName = '',
       verificationToken = null,
     } = userData;
+
+    if (!['student', 'company', 'college'].includes(role)) {
+      throw Object.assign(new Error('This role cannot register directly.'), { statusCode: 403 });
+    }
 
     const normalizedEmail = String(email).trim().toLowerCase();
 
@@ -620,6 +638,25 @@ export const userService = {
       const error = new Error('Email is already registered');
       error.statusCode = 409;
       throw error;
+    }
+
+    let uploadedIdDoc = null;
+    const newUserId = new mongoose.Types.ObjectId();
+    if (collegeIdFile && collegeIdFile.buffer) {
+      const fileCheck = validateUploadedFile(collegeIdFile, 'studentIdDocument', {
+        requireExtension: true,
+      });
+      if (!fileCheck.valid) {
+        const err = new Error(fileCheck.message);
+        err.statusCode = fileCheck.statusCode || 400;
+        throw err;
+      }
+      uploadedIdDoc = await storageService.uploadFile({
+        buffer: collegeIdFile.buffer,
+        originalName: collegeIdFile.originalname || `student-id-${Date.now()}`,
+        mimeType: collegeIdFile.mimetype,
+        userId: newUserId.toString(),
+      });
     }
 
     let isEmailPreVerified = false;
@@ -641,18 +678,23 @@ export const userService = {
     const hashedPassword = await bcrypt.hash(password, 10);
     const otp = generateOtp();
     const otpExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
+    const parsedGradYear = graduationYear ? Number(graduationYear) : null;
+    const hasInitialIdProof = Boolean(uploadedIdDoc?.fileId || collegeIdDocument);
 
     const userPayload = {
+      _id: newUserId,
       name: name || companyName || collegeName || 'New User',
       email: normalizedEmail,
       phone: phone || '',
       password: hashedPassword,
       role,
-      roleTag: role === 'student' ? 'Regular Student' : null,
+      roleTag: role === 'student' ? 'Student' : null,
       college: college || collegeName || '',
-      graduationYear: graduationYear ? Number(graduationYear) : null,
+      graduationYear: parsedGradYear,
       collegeId,
-      collegeIdDocument,
+      collegeIdDocument: uploadedIdDoc ? null : collegeIdDocument,
+      collegeIdDocumentFileId: uploadedIdDoc?.fileId || null,
+      studentVerificationStatus: role === 'student' && hasInitialIdProof ? 'pending' : 'not_submitted',
       emailVerified: isEmailPreVerified,
       emailVerificationOtp: isEmailPreVerified ? null : otp,
       emailVerificationOtpExpires: isEmailPreVerified ? null : otpExpiresAt,
@@ -672,20 +714,82 @@ export const userService = {
 
     userPayload.completionPercentage = calculateProfileCompletion(userPayload);
 
-    const user = await User.create(userPayload);
+    let user;
+    try {
+      user = await User.create(userPayload);
+      if (role === 'student' && hasInitialIdProof) {
+        await VerificationRequest.create({
+          user: user._id,
+          role: 'student',
+          type: 'College ID Document',
+          institution: user.college || '',
+          department: user.branch || '',
+          studentSuppliedGraduationYear: parsedGradYear,
+          graduationYear: parsedGradYear,
+          docName: uploadedIdDoc?.originalName || collegeIdFile?.originalname || 'College_ID_Document',
+          docMimeType: uploadedIdDoc?.mimeType || collegeIdFile?.mimetype || '',
+          docSizeBytes: uploadedIdDoc?.sizeBytes || collegeIdFile?.size || 0,
+          docUrl: '',
+          docFileId: uploadedIdDoc?.fileId || '',
+          storageProvider: uploadedIdDoc?.fileId ? 'centralized' : 'legacy',
+          notes: 'Submitted during student registration.',
+          status: 'pending',
+          auditHistory: [
+            {
+              action: 'submitted',
+              actor: user._id,
+              actorRole: 'student',
+              previousStatus: 'not_submitted',
+              nextStatus: 'pending',
+              graduationYear: parsedGradYear,
+              note: 'Submitted during student registration.',
+              timestamp: new Date(),
+            },
+          ],
+        });
+      }
+    } catch (err) {
+      if (uploadedIdDoc?.fileId) {
+        await storageService.compensateFailedDbUpdate({
+          fileId: uploadedIdDoc.fileId,
+          userId: newUserId.toString(),
+          context: 'student_signup_id_upload',
+        });
+      }
+      throw err;
+    }
 
     if (!isEmailPreVerified) {
       try {
-        await emailService.sendVerificationOtp(normalizedEmail, otp);
+        const appUrl = (process.env.APP_URL || 'https://showmyskills.xyphx.com').replace(/\/$/, '');
+        const rawVerificationToken = crypto.randomBytes(32).toString('hex');
+        const tokenHash = hashOtp(rawVerificationToken);
+        await OtpVerification.findOneAndUpdate(
+          { target: normalizedEmail, type: 'email_verification_link' },
+          {
+            otpHash: tokenHash,
+            expiresAt: otpExpiresAt,
+            attempts: 0,
+            lastSentAt: new Date(),
+            verified: false,
+            used: false,
+          },
+          { upsert: true, new: true, setDefaultsOnInsert: true }
+        );
+        const verificationUrl = `${appUrl}/verify-email?token=${rawVerificationToken}&email=${encodeURIComponent(normalizedEmail)}`;
+        await emailService.sendEmailVerificationLink({
+          to: normalizedEmail,
+          name: user.name,
+          verificationUrl,
+          otp,
+          expiresInMinutes: 15,
+        });
       } catch (e) {
         console.warn('Email dispatch failed, continuing:', e.message);
       }
     }
 
-    const userResponse = user.toObject();
-    delete userResponse.password;
-    delete userResponse.emailVerificationOtp;
-    delete userResponse.emailVerificationOtpExpires;
+    const userResponse = sanitizeUserForClient(user);
 
     if (isEmailPreVerified) {
       const tokens = await generateTokenPair(user);
@@ -768,7 +872,14 @@ export const userService = {
     );
 
     try {
-      await emailService.sendVerificationOtp(normalizedEmail, plainOtp);
+      const appUrl = (process.env.APP_URL || 'https://showmyskills.xyphx.com').replace(/\/$/, '');
+      await emailService.sendEmailVerificationLink({
+        to: normalizedEmail,
+        name: 'there',
+        verificationUrl: `${appUrl}/signup?email=${encodeURIComponent(normalizedEmail)}`,
+        otp: plainOtp,
+        expiresInMinutes: 10,
+      });
     } catch (e) {
       console.warn('[UserService] Email dispatch failed, continuing:', e.message);
     }
@@ -891,28 +1002,111 @@ export const userService = {
     };
   },
 
-  sendPasswordResetOtp: async (email) => {
-    const normalizedEmail = String(email).trim().toLowerCase();
-    const user = await User.findOne({ email: normalizedEmail });
+  verifyEmailLink: async (email, token) => {
+    const normalizedEmail = String(email || '').trim().toLowerCase();
+    if (!normalizedEmail || !token) {
+      const error = new Error('Email and verification token are required');
+      error.statusCode = 400;
+      throw error;
+    }
 
+    const tokenHash = hashOtp(String(token).trim());
+    const record = await OtpVerification.findOne({
+      target: normalizedEmail,
+      type: 'email_verification_link',
+      used: false,
+    });
+
+    if (!record || record.otpHash !== tokenHash) {
+      const error = new Error('Invalid or expired verification link');
+      error.statusCode = 400;
+      throw error;
+    }
+
+    if (record.expiresAt && record.expiresAt < new Date()) {
+      const error = new Error('Verification link has expired. Please request a new one.');
+      error.statusCode = 400;
+      throw error;
+    }
+
+    const user = await User.findOne({ email: normalizedEmail });
     if (!user) {
-      const error = new Error('No account found with this email address');
+      const error = new Error('User not found');
       error.statusCode = 404;
       throw error;
     }
 
-    const otp = generateOtp();
-    user.passwordResetOtp = otp;
-    user.passwordResetOtpExpires = new Date(Date.now() + 15 * 60 * 1000);
+    user.emailVerified = true;
+    user.emailVerificationOtp = null;
+    user.emailVerificationOtpExpires = null;
     await user.save({ validateModifiedOnly: true });
 
+    record.verified = true;
+    record.verifiedAt = new Date();
+    record.used = true;
+    await record.save();
+
+    return { success: true, message: 'Email verified successfully' };
+  },
+
+  sendPasswordResetOtp: async (email) => {
+    const normalizedEmail = String(email || '').trim().toLowerCase();
+    if (!normalizedEmail || !normalizedEmail.includes('@')) {
+      const error = new Error('A valid email address is required');
+      error.statusCode = 400;
+      throw error;
+    }
+
+    const user = await User.findOne({ email: normalizedEmail });
+
+    // Protect against email enumeration
+    if (!user) {
+      return {
+        success: true,
+        message: 'If an account exists for this email, password recovery instructions have been sent.',
+      };
+    }
+
+    const otp = generateOtp();
+    const rawResetToken = crypto.randomBytes(32).toString('hex');
+    const resetExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
+
+    user.passwordResetOtp = otp;
+    user.passwordResetOtpExpires = resetExpiresAt;
+    await user.save({ validateModifiedOnly: true });
+
+    await OtpVerification.findOneAndUpdate(
+      { target: normalizedEmail, type: 'password_reset' },
+      {
+        otpHash: hashOtp(rawResetToken),
+        expiresAt: resetExpiresAt,
+        attempts: 0,
+        lastSentAt: new Date(),
+        verified: false,
+        used: false,
+      },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
+
+    const appUrl = (process.env.APP_URL || 'https://showmyskills.xyphx.com').replace(/\/$/, '');
+    const resetUrl = `${appUrl}/forgot-password?token=${rawResetToken}&email=${encodeURIComponent(normalizedEmail)}`;
+
     try {
-      await emailService.sendVerificationOtp(normalizedEmail, otp);
+      await emailService.sendForgotPasswordLink({
+        to: normalizedEmail,
+        name: user.name,
+        resetUrl,
+        otp,
+        expiresInMinutes: 15,
+      });
     } catch (e) {
       console.warn('Password reset email dispatch warning:', e.message);
     }
 
-    return { success: true, message: 'Password recovery OTP sent to your email.' };
+    return {
+      success: true,
+      message: 'If an account exists for this email, password recovery instructions have been sent.',
+    };
   },
 
   verifyPasswordResetOtp: async (email, otp) => {
@@ -940,8 +1134,8 @@ export const userService = {
     return { success: true, message: 'OTP verified successfully.' };
   },
 
-  resetPassword: async (email, otp, newPassword) => {
-    const normalizedEmail = String(email).trim().toLowerCase();
+  resetPassword: async (email, otp, newPassword, token = null) => {
+    const normalizedEmail = String(email || '').trim().toLowerCase();
     const user = await User.findOne({ email: normalizedEmail });
 
     if (!user) {
@@ -950,10 +1144,44 @@ export const userService = {
       throw error;
     }
 
-    if (!user.passwordResetOtp || user.passwordResetOtp !== String(otp)) {
-      const error = new Error('Invalid or expired OTP code');
+    if (!newPassword || String(newPassword).length < 6) {
+      const error = new Error('New password must be at least 6 characters long');
       error.statusCode = 400;
       throw error;
+    }
+
+    if (token) {
+      const tokenHash = hashOtp(String(token).trim());
+      const tokenRecord = await OtpVerification.findOne({
+        target: normalizedEmail,
+        type: 'password_reset',
+        used: false,
+      });
+      if (!tokenRecord || tokenRecord.otpHash !== tokenHash) {
+        const error = new Error('Invalid or expired reset link');
+        error.statusCode = 400;
+        throw error;
+      }
+      if (tokenRecord.expiresAt && tokenRecord.expiresAt < new Date()) {
+        const error = new Error('Reset link has expired. Please request a new one.');
+        error.statusCode = 400;
+        throw error;
+      }
+      tokenRecord.used = true;
+      tokenRecord.verified = true;
+      tokenRecord.verifiedAt = new Date();
+      await tokenRecord.save();
+    } else {
+      if (!user.passwordResetOtp || user.passwordResetOtp !== String(otp)) {
+        const error = new Error('Invalid or expired OTP code');
+        error.statusCode = 400;
+        throw error;
+      }
+      if (user.passwordResetOtpExpires && user.passwordResetOtpExpires < new Date()) {
+        const error = new Error('OTP code has expired. Please request a new one.');
+        error.statusCode = 400;
+        throw error;
+      }
     }
 
     user.password = await bcrypt.hash(newPassword, 10);
@@ -962,6 +1190,137 @@ export const userService = {
     await user.save({ validateModifiedOnly: true });
 
     return { success: true, message: 'Password updated successfully. You can now log in.' };
+  },
+
+  requestAccountDeletionOtp: async (userId) => {
+    const user = await User.findById(userId).select('name email');
+    if (!user) {
+      const error = new Error('User not found');
+      error.statusCode = 404;
+      throw error;
+    }
+
+    const normalizedEmail = String(user.email).trim().toLowerCase();
+    const existingOtp = await OtpVerification.findOne({
+      target: normalizedEmail,
+      type: 'account_deletion',
+    });
+
+    const now = new Date();
+    if (existingOtp && !existingOtp.used) {
+      const elapsedSinceLastSend = now.getTime() - existingOtp.lastSentAt.getTime();
+      if (elapsedSinceLastSend < RATE_LIMIT_COOLDOWN_MS) {
+        const remainingSec = Math.ceil((RATE_LIMIT_COOLDOWN_MS - elapsedSinceLastSend) / 1000);
+        const err = new Error(`Please wait ${remainingSec} seconds before requesting a new code.`);
+        err.statusCode = 429;
+        throw err;
+      }
+
+      const isWithinResendWindow =
+        now.getTime() - existingOtp.updatedAt.getTime() < RESEND_WINDOW_MS;
+      if (isWithinResendWindow && existingOtp.resendCount >= MAX_RESENDS_WINDOW) {
+        const err = new Error('Maximum resend attempts reached. Please try again after 15 minutes.');
+        err.statusCode = 429;
+        throw err;
+      }
+    }
+
+    const plainOtp = generateOtp();
+    const otpHash = hashOtp(plainOtp);
+    const expiresAt = new Date(Date.now() + OTP_EXPIRY_MS);
+
+    await OtpVerification.findOneAndUpdate(
+      { target: normalizedEmail, type: 'account_deletion' },
+      {
+        otpHash,
+        expiresAt,
+        attempts: 0,
+        resendCount: existingOtp ? existingOtp.resendCount + 1 : 1,
+        lastSentAt: now,
+        verified: false,
+        verifiedAt: null,
+        used: false,
+      },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
+
+    await emailService.sendAccountDeletionOtp({
+      to: normalizedEmail,
+      name: user.name,
+      otp: plainOtp,
+      expiresInMinutes: 10,
+    });
+
+    return {
+      success: true,
+      message: 'Account deletion verification OTP sent to your registered email.',
+    };
+  },
+
+  confirmAccountDeletion: async (userId, otp) => {
+    const cleanOtp = String(otp || '').trim();
+    if (!cleanOtp) {
+      const err = new Error('Verification OTP is required to delete your account.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const user = await User.findById(userId).select('email');
+    if (!user) {
+      const err = new Error('User not found');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const normalizedEmail = String(user.email).trim().toLowerCase();
+    const record = await OtpVerification.findOne({
+      target: normalizedEmail,
+      type: 'account_deletion',
+      used: false,
+    });
+
+    if (!record) {
+      const err = new Error('No active account deletion request found. Please request a new OTP.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    if (record.expiresAt < new Date()) {
+      const err = new Error('OTP code has expired. Please request a new one.');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    if (record.attempts >= MAX_OTP_ATTEMPTS) {
+      const err = new Error('Maximum verification attempts reached. Please request a new OTP.');
+      err.statusCode = 429;
+      throw err;
+    }
+
+    if (hashOtp(cleanOtp) !== record.otpHash) {
+      record.attempts += 1;
+      await record.save();
+      const remaining = Math.max(0, MAX_OTP_ATTEMPTS - record.attempts);
+      const err = new Error(
+        remaining > 0
+          ? `Invalid OTP code. ${remaining} attempt(s) remaining.`
+          : 'Maximum verification attempts reached. Please request a new OTP.'
+      );
+      err.statusCode = remaining > 0 ? 400 : 429;
+      throw err;
+    }
+
+    record.verified = true;
+    record.verifiedAt = new Date();
+    record.used = true;
+    await record.save();
+
+    await User.findByIdAndDelete(user._id);
+
+    return {
+      success: true,
+      message: 'Your account has been permanently deleted.',
+    };
   },
 
   getCurrentUserById: async (userId) => {
@@ -1040,12 +1399,12 @@ export const userService = {
       'experienceLevel',
       'skills',
       'primarySkills',
+      'interests',
       'projects',
       'certifications',
       'achievements',
       'resumeUrl',
       'resumeFileId',
-      'collegeIdDocument',
       'portfolioUrl',
       'githubUrl',
       'linkedinUrl',
@@ -1170,7 +1529,9 @@ export const userService = {
       updateData.graduationYear = Number(safeData.gradYear);
     }
 
-    const currentProfile = await User.findById(userId).select(`${AUTHENTICATED_PROFILE_FIELDS} isVerified`);
+    const currentProfile = await User.findById(userId).select(
+      `${AUTHENTICATED_PROFILE_FIELDS} isVerified collegeIdVerified`
+    );
     if (!currentProfile) {
       const error = new Error('User not found');
       error.statusCode = 404;
@@ -1179,6 +1540,22 @@ export const userService = {
     const currentProfileData = typeof currentProfile.toObject === 'function'
       ? currentProfile.toObject()
       : currentProfile;
+    if (
+      currentProfileData.role === 'student' &&
+      isModifyingVerifiedGraduationYear(safeData, currentProfileData)
+    ) {
+      const error = new Error(
+        'Forbidden: verified graduation year cannot be modified after administrator confirmation'
+      );
+      error.statusCode = 403;
+      throw error;
+    }
+    if (
+      currentProfileData.role === 'student' &&
+      isVerifiedGraduationYearLocked(currentProfileData)
+    ) {
+      delete updateData.graduationYear;
+    }
     if (currentProfileData.role === 'college' && currentProfileData.isVerified) {
       const savedInstitution = String(
         currentProfileData.collegeProfile?.collegeName || currentProfileData.college || ''
@@ -1222,7 +1599,7 @@ export const userService = {
       }
     }
 
-    return updatedUser;
+    return sanitizeUserForClient(updatedUser);
   },
 
   updateResume: async (userId, resumeUrl) => {
@@ -1269,7 +1646,7 @@ export const userService = {
       AUTHENTICATED_PROFILE_FIELDS
     );
 
-    return updatedUser;
+    return sanitizeUserForClient(updatedUser);
   },
 
   searchUsers: async ({ search = '', role = 'student', roleTag, college, skill, page = 1, limit = 20 }) => {

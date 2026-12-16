@@ -1,0 +1,37 @@
+name: Deploy production API
+
+on:
+  push:
+    branches: [production]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-api
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/production'
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    if: github.ref == 'refs/heads/production'
+    needs: verify
+    environment: production
+    runs-on: [self-hosted, linux, showmyskills-production]
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Deploy and wait for health checks
+        env:
+          COMPOSE_ENV: /etc/showmyskills/production.env
+        run: |
+          test -r "$COMPOSE_ENV"
+          docker compose --project-name showmyskills-production --env-file "$COMPOSE_ENV" -f compose.production.yml config --quiet
+          docker compose --project-name showmyskills-production --env-file "$COMPOSE_ENV" -f compose.production.yml up -d --build --wait --wait-timeout 180 --remove-orphans
+          curl --fail --silent --show-error --retry 6 --retry-all-errors --max-time 10 https://api.showmyskills.xyphx.com/api/health > /dev/null

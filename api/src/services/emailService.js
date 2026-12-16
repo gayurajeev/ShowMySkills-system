@@ -1,115 +1,275 @@
+import { sendEmail, getEmailConfig } from '../emails/email.service.js';
+import { EMAIL_SUBJECTS, EMAIL_TEMPLATES } from '../emails/email.constants.js';
+import { ROLE_METADATA } from '../emails/roleNormalization.js';
+
+function getAppUrl() {
+  return getEmailConfig().appUrl;
+}
+
 export const emailService = {
+  sendEmail,
+
   sendVerificationOtp: async (email, otp) => {
-    if (!process.env.BREVO_API_KEY) {
-      // In development / testing without active Brevo credentials
-      console.log(`[EmailService] Verification OTP email dispatched to recipient: ${email}`);
-      return { success: true, simulated: true };
-    }
-
-    const response = await fetch(
-      'https://api.brevo.com/v3/smtp/email',
-      {
-        method: 'POST',
-        headers: {
-          accept: 'application/json',
-          'content-type': 'application/json',
-          'api-key': process.env.BREVO_API_KEY
-        },
-        body: JSON.stringify({
-          sender: {
-            name: process.env.BREVO_SENDER_NAME || 'ShowMySkills',
-            email: process.env.BREVO_SENDER_EMAIL || 'admin@showmyskills.com'
-          },
-          to: [
-            {
-              email
-            }
-          ],
-          subject: 'ShowMySkills Email Verification',
-          textContent: `Your ShowMySkills verification OTP is ${otp}. This OTP is valid for 10 minutes.`
-        })
-      }
-    );
-
-    if (!response.ok) {
-      const errorData = await response.text();
-      throw new Error(`Brevo email failed: ${errorData}`);
-    }
-
-    return response.json();
+    const appUrl = getAppUrl();
+    return sendEmail({
+      to: email,
+      subject: EMAIL_SUBJECTS.OTP_GENERIC,
+      template: EMAIL_TEMPLATES.OTP_GENERIC,
+      data: {
+        name: 'there',
+        title: 'ShowMySkills Verification Code',
+        message: 'Use the one-time verification code below to complete your verification:',
+        otp,
+        expiresInMinutes: 10,
+        ctaUrl: appUrl,
+        ctaLabel: 'Open ShowMySkills',
+      },
+    });
   },
 
   sendOfficialAdminOtp: async (officialEmail, otp, applicantEmail) => {
-    if (!process.env.BREVO_API_KEY) {
-      console.log(`[EmailService] Official authorization OTP dispatched to fixed address for applicant: ${applicantEmail}`);
-      return { success: true, simulated: true };
-    }
-
-    const response = await fetch(
-      'https://api.brevo.com/v3/smtp/email',
-      {
-        method: 'POST',
-        headers: {
-          accept: 'application/json',
-          'content-type': 'application/json',
-          'api-key': process.env.BREVO_API_KEY
-        },
-        body: JSON.stringify({
-          sender: {
-            name: process.env.BREVO_SENDER_NAME || 'ShowMySkills System',
-            email: process.env.BREVO_SENDER_EMAIL || 'admin@showmyskills.com'
-          },
-          to: [
-            {
-              email: officialEmail
-            }
-          ],
-          subject: 'ShowMySkills Admin Access Request - Official Authorization Code',
-          textContent: `An admin access application was initiated by applicant ${applicantEmail}.\n\nThe official authorization OTP code is: ${otp}\n\nThis OTP is valid for 10 minutes. If this application was not authorized, do not share this code.`
-        })
-      }
-    );
-
-    if (!response.ok) {
-      const errorData = await response.text();
-      throw new Error(`Brevo email failed: ${errorData}`);
-    }
-
-    return response.json();
+    const appUrl = getAppUrl();
+    return sendEmail({
+      to: officialEmail,
+      subject: EMAIL_SUBJECTS.ADMIN_OFFICIAL_OTP,
+      template: EMAIL_TEMPLATES.OTP_GENERIC,
+      data: {
+        name: 'Administrator',
+        title: 'Admin Access Authorization Code',
+        message: `An admin access application was initiated by ${applicantEmail}. Use this official authorization code:`,
+        otp,
+        expiresInMinutes: 10,
+        ctaUrl: `${appUrl}/admin/dashboard`,
+        ctaLabel: 'Open Admin Portal',
+      },
+    });
   },
 
   sendApplicationApprovedEmail: async (email, name) => {
-    if (!process.env.BREVO_API_KEY) {
-      console.log(`[EmailService] Admin approval confirmation dispatched to: ${email}`);
-      return { success: true, simulated: true };
-    }
+    const appUrl = getAppUrl();
+    return sendEmail({
+      to: email,
+      subject: EMAIL_SUBJECTS.ADMIN_APPLICATION_APPROVED,
+      template: EMAIL_TEMPLATES.ADMIN_APPLICATION_APPROVED,
+      data: {
+        name: name || 'there',
+        loginUrl: `${appUrl}/login?role=admin`,
+      },
+    });
+  },
 
-    const response = await fetch(
-      'https://api.brevo.com/v3/smtp/email',
-      {
-        method: 'POST',
-        headers: {
-          accept: 'application/json',
-          'content-type': 'application/json',
-          'api-key': process.env.BREVO_API_KEY
-        },
-        body: JSON.stringify({
-          sender: {
-            name: process.env.BREVO_SENDER_NAME || 'ShowMySkills',
-            email: process.env.BREVO_SENDER_EMAIL || 'admin@showmyskills.com'
-          },
-          to: [{ email }],
-          subject: 'Your ShowMySkills Admin Access Application has been Approved',
-          textContent: `Hello ${name},\n\nYour application for ShowMySkills Administrator access has been reviewed and approved by a core administrator. Your account has been activated, and your submitted photo has been set as your public admin profile icon with your consent.\n\nYou may now log in to the admin portal.`
-        })
-      }
-    );
+  sendInternshipApproved: async ({
+    to,
+    studentName,
+    companyName,
+    position,
+    status = 'Approved',
+    applicationId,
+    idempotencyKey,
+  }) => {
+    const appUrl = getAppUrl();
+    return sendEmail({
+      to,
+      subject: EMAIL_SUBJECTS.INTERNSHIP_APPROVED,
+      template: EMAIL_TEMPLATES.INTERNSHIP_APPROVED,
+      idempotencyKey:
+        idempotencyKey ||
+        (applicationId ? `internship-approved:${applicationId}` : null),
+      data: {
+        studentName: studentName || 'Student',
+        companyName: companyName || 'Company',
+        position: position || 'Internship',
+        status,
+        applicationUrl: `${appUrl}/student/applications`,
+      },
+    });
+  },
 
-    if (!response.ok) {
-      const errorData = await response.text();
-      throw new Error(`Brevo email failed: ${errorData}`);
-    }
+  sendInternshipRejected: async ({
+    to,
+    studentName,
+    companyName,
+    position,
+    status = 'Not Selected',
+    rejectionReason = '',
+    applicationId,
+    idempotencyKey,
+  }) => {
+    const appUrl = getAppUrl();
+    return sendEmail({
+      to,
+      subject: EMAIL_SUBJECTS.INTERNSHIP_REJECTED,
+      template: EMAIL_TEMPLATES.INTERNSHIP_REJECTED,
+      idempotencyKey:
+        idempotencyKey ||
+        (applicationId ? `internship-rejected:${applicationId}` : null),
+      data: {
+        studentName: studentName || 'Student',
+        companyName: companyName || 'Company',
+        position: position || 'Internship',
+        status,
+        rejectionReason: rejectionReason ? String(rejectionReason).trim() : '',
+        internshipsUrl: `${appUrl}/student/internships`,
+      },
+    });
+  },
 
-    return response.json();
-  }
+  sendAccountDeletionOtp: async ({
+    to,
+    name,
+    otp,
+    expiresInMinutes = 10,
+  }) => {
+    const appUrl = getAppUrl();
+    return sendEmail({
+      to,
+      subject: EMAIL_SUBJECTS.ACCOUNT_DELETION_OTP,
+      template: EMAIL_TEMPLATES.ACCOUNT_DELETION_OTP,
+      data: {
+        name: name || 'there',
+        otp,
+        expiresInMinutes,
+        settingsUrl: `${appUrl}/settings`,
+      },
+    });
+  },
+
+  sendEmailVerificationLink: async ({
+    to,
+    name,
+    verificationUrl,
+    otp = null,
+    expiresInMinutes = 15,
+  }) => {
+    return sendEmail({
+      to,
+      subject: EMAIL_SUBJECTS.EMAIL_VERIFICATION,
+      template: EMAIL_TEMPLATES.EMAIL_VERIFICATION,
+      data: {
+        name: name || 'there',
+        verificationUrl,
+        otp,
+        expiresInMinutes,
+        linkOrCodeLabel: verificationUrl && otp ? 'link and code' : verificationUrl ? 'link' : 'code',
+      },
+    });
+  },
+
+  sendForgotPasswordLink: async ({
+    to,
+    name,
+    resetUrl,
+    otp = null,
+    expiresInMinutes = 15,
+  }) => {
+    return sendEmail({
+      to,
+      subject: EMAIL_SUBJECTS.FORGOT_PASSWORD,
+      template: EMAIL_TEMPLATES.FORGOT_PASSWORD,
+      data: {
+        name: name || 'there',
+        resetUrl,
+        otp,
+        expiresInMinutes,
+      },
+    });
+  },
+
+  sendStudentVerificationApproved: async ({
+    to,
+    studentName,
+    requestId,
+    idempotencyKey,
+  }) => {
+    const appUrl = getAppUrl();
+    return sendEmail({
+      to,
+      subject: EMAIL_SUBJECTS.STUDENT_VERIFICATION_APPROVED,
+      template: EMAIL_TEMPLATES.STUDENT_VERIFICATION_APPROVED,
+      idempotencyKey:
+        idempotencyKey ||
+        (requestId ? `student-verification-approved:${requestId}` : null),
+      data: {
+        studentName: studentName || 'Student',
+        status: 'Verified',
+        dashboardUrl: `${appUrl}/student/internships`,
+      },
+    });
+  },
+
+  sendStudentVerificationRejected: async ({
+    to,
+    studentName,
+    rejectionReason = '',
+    requestId,
+    idempotencyKey,
+  }) => {
+    const appUrl = getAppUrl();
+    return sendEmail({
+      to,
+      subject: EMAIL_SUBJECTS.STUDENT_VERIFICATION_REJECTED,
+      template: EMAIL_TEMPLATES.STUDENT_VERIFICATION_REJECTED,
+      idempotencyKey:
+        idempotencyKey ||
+        (requestId ? `student-verification-rejected:${requestId}` : null),
+      data: {
+        studentName: studentName || 'Student',
+        status: 'Not Approved',
+        rejectionReason: rejectionReason ? String(rejectionReason).trim() : '',
+        verificationUrl: `${appUrl}/settings`,
+      },
+    });
+  },
+
+  sendRoleAssigned: async ({
+    to,
+    name,
+    assignedRole,
+    dashboardUrl,
+    idempotencyKey,
+  }) => {
+    const appUrl = getAppUrl();
+    const meta = ROLE_METADATA[assignedRole] || {};
+    return sendEmail({
+      to,
+      subject: EMAIL_SUBJECTS.ROLE_ASSIGNED,
+      template: EMAIL_TEMPLATES.ROLE_ASSIGNED,
+      idempotencyKey,
+      data: {
+        name: name || 'there',
+        assignedRole,
+        roleDescription: meta.description || `You have been granted the ${assignedRole} role on ShowMySkills.`,
+        roleBenefits: meta.benefits || '',
+        dashboardUrl: dashboardUrl || `${appUrl}/student/internships`,
+      },
+    });
+  },
+
+  sendRoleChanged: async ({
+    to,
+    name,
+    previousRole,
+    newRole,
+    dashboardUrl,
+    idempotencyKey,
+  }) => {
+    const appUrl = getAppUrl();
+    const meta = ROLE_METADATA[newRole] || {};
+    return sendEmail({
+      to,
+      subject: EMAIL_SUBJECTS.ROLE_CHANGED,
+      template: EMAIL_TEMPLATES.ROLE_CHANGED,
+      idempotencyKey,
+      data: {
+        name: name || 'there',
+        previousRole,
+        newRole,
+        roleDescription: meta.description || '',
+        roleBenefits: meta.benefits || '',
+        dashboardUrl: dashboardUrl || `${appUrl}/student/internships`,
+      },
+    });
+  },
 };
+
+export default emailService;

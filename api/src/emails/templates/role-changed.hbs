@@ -1,0 +1,38 @@
+<p style="margin:0 0 16px;">Hello {{name}},</p>
+
+<h1 style="margin:0 0 12px;font-size:22px;line-height:1.3;color:#0f172a;font-weight:700;">
+  Your ShowMySkills Account Role Has Been Updated
+</h1>
+
+<div style="display:inline-block;margin:0 0 18px;padding:6px 12px;border-radius:999px;background-color:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8;font-size:12px;font-weight:700;">
+  {{previousRole}} &rarr; {{newRole}}
+</div>
+
+<p style="margin:0 0 16px;">
+  An administrator has updated your ShowMySkills account role from <strong>{{previousRole}}</strong> to <strong>{{newRole}}</strong>.
+</p>
+
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 22px;background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;">
+  <tr>
+    <td style="padding:14px 16px;font-size:14px;color:#334155;">
+      <div style="margin-bottom:6px;"><strong>Previous Role:</strong> {{previousRole}}</div>
+      <div style="margin-bottom:6px;"><strong>New Role:</strong> {{newRole}}</div>
+      {{#if roleDescription}}
+      <div style="margin-bottom:6px;"><strong>Role Overview:</strong> {{roleDescription}}</div>
+      {{/if}}
+      {{#if roleBenefits}}
+      <div><strong>Updated Access:</strong> {{roleBenefits}}</div>
+      {{/if}}
+    </td>
+  </tr>
+</table>
+
+<table role="presentation" cellspacing="0" cellpadding="0" border="0">
+  <tr>
+    <td align="center" style="border-radius:8px;background-color:#009689;">
+      <a href="{{dashboardUrl}}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 24px;font-size:14px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:8px;">
+        Visit Dashboard
+      </a>
+    </td>
+  </tr>
+</table>

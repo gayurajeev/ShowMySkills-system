@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
 import { authService } from "@/services/apiClient";
 import { getEmailVerificationPath } from "@/features/auth/authFlowUtils.mjs";
+import GoogleContinue from "@/features/auth/GoogleContinue";
 
 const signupRoleConfigs = {
   student: {
@@ -743,6 +744,7 @@ function SignupFormContent() {
       setError(err.message || "Failed to create account. Please try again.");
     }
   };
+
 
   // --- Admin Flow Handlers ---
 
@@ -1952,39 +1954,7 @@ function SignupFormContent() {
             </div>
 
             {/* Google SSO Button (Preserved for Student and Company only) */}
-            <button
-              type="button"
-              onClick={() => router.push(config.dashboardRoute)}
-              className="w-full h-[46px] rounded-xl border border-[#D1D5DC] bg-white hover:bg-gray-50 flex items-center justify-center gap-2.5 transition-colors cursor-pointer shadow-2xs"
-            >
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 20 20"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <path
-                  d="M9.99993 3.95833C11.4749 3.95833 12.6499 4.47083 13.4541 4.9L16.0291 2.325C14.5333 0.8875 12.4208 0 9.99993 0C6.09993 0 2.6666 2.35 1.0166 5.77917L4.18743 8.24583C5.0541 5.47083 7.3166 3.95833 9.99993 3.95833Z"
-                  fill="#4285F4"
-                />
-                <path
-                  d="M19.2083 10.2084C19.2083 9.52508 19.1458 8.86675 19.025 8.22925H10V11.9792H15.1833C14.9583 13.1334 14.275 14.1126 13.2458 14.7709L16.2583 17.1126C18.325 15.4709 19.2083 13.0542 19.2083 10.2084Z"
-                  fill="#34A853"
-                />
-                <path
-                  d="M4.1875 11.9958C3.71667 10.5917 3.71667 8.99168 4.1875 7.58752L1.01667 5.12085C0.358333 7.02918 0 8.57085 0 10.2083C0 11.8458 0.358333 13.3875 1.01667 14.8792L4.1875 12.4125V11.9958Z"
-                  fill="#FBBC05"
-                />
-                <path
-                  d="M9.99993 19.9999C12.6999 19.9999 14.9708 19.1124 16.6374 17.5499L13.6249 15.2082C12.7874 15.7707 11.7124 16.1041 9.99993 16.1041C7.3166 16.1041 5.0541 14.5916 4.18743 12.6499L1.0166 15.1166C2.6666 17.6499 6.09993 19.9999 9.99993 19.9999Z"
-                  fill="#EA4335"
-                />
-              </svg>
-              <span className="text-sm font-medium text-[#005F5A]">
-                Continue with Google
-              </span>
-            </button>
+              <GoogleContinue role={activeRole} disabled={loading} onAuthenticated={(user) => router.push(config.dashboardRoute)} />
           </div>
         )}
 

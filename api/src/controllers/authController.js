@@ -13,6 +13,16 @@ export const authController = {
     }
   },
 
+  googleAuth: async (req, res, next) => {
+    try {
+      const { idToken, role, challengeId, code } = req.body || {};
+      const user = await userService.authenticateWithGoogle({ idToken, role, challengeId, code });
+      res.json({ success: true, data: user });
+    } catch (error) {
+      next(error);
+    }
+  },
+
   getTwoFactor: async (req, res, next) => {
     try {
       const user = await User.findById(req.user.id).select('twoFactorEnabled +twoFactorConfirmedAt');
@@ -73,7 +83,8 @@ export const authController = {
     try {
       const newUser = await userService.createUser({
         ...req.body,
-        collegeIdDocument: req.file ? req.file.path : null,
+        collegeIdDocument: null,
+        collegeIdFile: req.file || null,
       });
       res.status(201).json({ success: true, data: newUser });
     } catch (error) {
@@ -83,13 +94,26 @@ export const authController = {
 
   verifyEmail: async (req, res, next) => {
     try {
-      const { email, otp } = req.body;
-      const user = await userService.verifyEmailOtp(email, otp);
+      const { email, otp, token } = req.body;
+      const result = token
+        ? await userService.verifyEmailLink(email, token)
+        : await userService.verifyEmailOtp(email, otp);
       res.json({
         success: true,
         message: 'Email verified successfully',
-        data: user,
+        data: result,
       });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  verifyEmailLink: async (req, res, next) => {
+    try {
+      const email = req.body?.email || req.query?.email;
+      const token = req.body?.token || req.query?.token;
+      const result = await userService.verifyEmailLink(email, token);
+      res.json(result);
     } catch (error) {
       next(error);
     }
@@ -117,9 +141,28 @@ export const authController = {
 
   resetPassword: async (req, res, next) => {
     try {
-      const { email, otp, newPassword } = req.body;
-      const result = await userService.resetPassword(email, otp, newPassword);
+      const { email, otp, token, newPassword } = req.body;
+      const result = await userService.resetPassword(email, otp, newPassword, token);
       res.json({ success: true, ...result });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  requestAccountDeletionOtp: async (req, res, next) => {
+    try {
+      const result = await userService.requestAccountDeletionOtp(req.user.id);
+      res.json(result);
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  confirmAccountDeletion: async (req, res, next) => {
+    try {
+      const { otp } = req.body;
+      const result = await userService.confirmAccountDeletion(req.user.id, otp);
+      res.json(result);
     } catch (error) {
       next(error);
     }

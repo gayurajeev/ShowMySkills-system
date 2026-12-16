@@ -1,6 +1,14 @@
 import mongoose from 'mongoose';
 import Internship from '../models/Internship.js';
 import InternshipAction from '../models/InternshipAction.js';
+import User from '../models/User.js';
+import {
+  STUDENT_ELIGIBILITY_USER_SELECT,
+  buildRestrictedFeatureMessage,
+  evaluateStudentEligibility,
+} from '../utils/studentVerificationPolicy.js';
+
+const STUDENT_ELIGIBILITY_SELECT = STUDENT_ELIGIBILITY_USER_SELECT;
 
 export const updateInternshipAction = async (req, res, next) => {
   try {
@@ -23,10 +31,24 @@ export const updateInternshipAction = async (req, res, next) => {
       });
     }
 
-    const internship = await Internship.findOne({
-      _id: id,
-      status: 'active',
-    });
+    const [internship, student, decisionCount] = await Promise.all([
+      Internship.findOne({
+        _id: id,
+        status: 'active',
+      }),
+      User.findById(req.user.id).select(STUDENT_ELIGIBILITY_SELECT),
+      InternshipAction.countDocuments({
+        user: req.user.id,
+        decision: { $in: ['accepted', 'rejected'] },
+      }),
+    ]);
+
+    if (!student) {
+      return res.status(404).json({
+        success: false,
+        message: 'Student account not found',
+      });
+    }
 
     if (!internship) {
       return res.status(404).json({
@@ -35,7 +57,34 @@ export const updateInternshipAction = async (req, res, next) => {
       });
     }
 
-    const update = normalizedAction === 'accepted' || normalizedAction === 'rejected'
+    const eligibility = evaluateStudentEligibility(student, {
+      pendingActionCount: decisionCount,
+    });
+
+    if (eligibility.graduationExpired) {
+      return res.status(403).json({
+        success: false,
+        code: 'GRADUATION_EXPIRED',
+        message: eligibility.blockMessage,
+        data: { eligibility },
+      });
+    }
+
+    const isDecisionAction = normalizedAction === 'accepted' || normalizedAction === 'rejected';
+    const isSaveAction = normalizedAction === 'saved';
+
+    if (isSaveAction && !eligibility.canSaveInternships) {
+      return res.status(403).json({
+        success: false,
+        code: 'VERIFICATION_REQUIRED',
+        message: eligibility.blockMessage,
+        data: { eligibility },
+      });
+    }
+
+    const nextEligibility = eligibility;
+
+    const update = isDecisionAction
       ? { decision: normalizedAction }
       : { saved: normalizedAction === 'saved' };
 
@@ -57,22 +106,62 @@ export const updateInternshipAction = async (req, res, next) => {
       success: true,
       message: 'Internship action updated',
       data: result,
+      eligibility: nextEligibility,
     });
   } catch (error) {
-    next(error);
+    return next(error);
   }
 };
 
 export const getMyInternshipActions = async (req, res, next) => {
   try {
-    const actions = await InternshipAction.find({
-      user: req.user.id,
-    })
-      .populate('internship')
-      .sort({ updatedAt: -1 });
+    const [actions, student] = await Promise.all([
+      InternshipAction.find({
+        user: req.user.id,
+      })
+        .populate('internship')
+        .sort({ updatedAt: -1 }),
+      User.findById(req.user.id).select(STUDENT_ELIGIBILITY_SELECT),
+    ]);
 
-    return res.json({ success: true, data: actions });
+    const decisionCount = actions.filter(
+      (entry) => entry?.decision === 'accepted' || entry?.decision === 'rejected'
+    ).length;
+
+    const eligibility = student
+      ? evaluateStudentEligibility(student, { pendingActionCount: decisionCount })
+      : null;
+
+    const wantsSavedOnly =
+      req.query?.saved === 'true' ||
+      req.query?.tab === 'saved' ||
+      req.query?.view === 'saved';
+
+    if (wantsSavedOnly && eligibility && !eligibility.canViewSavedInternships) {
+      return res.status(403).json({
+        success: false,
+        code: eligibility.blockCode || 'VERIFICATION_REQUIRED',
+        message: buildRestrictedFeatureMessage(eligibility, 'view saved internships'),
+        eligibility,
+      });
+    }
+
+    const sanitizedActions =
+      eligibility && !eligibility.canViewSavedInternships
+        ? actions
+            .filter((entry) => entry?.decision === 'accepted' || entry?.decision === 'rejected')
+            .map((entry) => {
+              const plain = typeof entry.toObject === 'function' ? entry.toObject() : { ...entry };
+              return { ...plain, saved: false };
+            })
+        : actions;
+
+    return res.json({
+      success: true,
+      data: sanitizedActions,
+      eligibility,
+    });
   } catch (error) {
-    next(error);
+    return next(error);
   }
 };

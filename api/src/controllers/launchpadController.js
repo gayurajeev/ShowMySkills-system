@@ -25,13 +25,15 @@ export const launchpadController = {
         ];
       }
 
-      const skip = (Math.max(1, Number(page)) - 1) * Number(limit);
+      const safePage = Math.max(1, Number(page) || 1);
+      const safeLimit = Math.min(100, Math.max(1, Number(limit) || 20));
+      const skip = (safePage - 1) * safeLimit;
 
       const [items, total] = await Promise.all([
         LaunchpadItem.find(filter)
           .sort({ displayOrder: 1, createdAt: 1 })
           .skip(skip)
-          .limit(Number(limit))
+          .limit(safeLimit)
           .lean(),
         LaunchpadItem.countDocuments(filter),
       ]);
@@ -40,10 +42,10 @@ export const launchpadController = {
         success: true,
         data: items,
         pagination: {
-          page: Number(page),
-          limit: Number(limit),
+          page: safePage,
+          limit: safeLimit,
           total,
-          totalPages: Math.ceil(total / Number(limit)),
+          totalPages: Math.ceil(total / safeLimit),
         },
       });
     } catch (error) {
@@ -81,10 +83,41 @@ export const launchpadController = {
     }
   },
 
-  // Create a new launchpad opportunity (Admin)
+  // Create a new launchpad opportunity (Admin only)
   create: async (req, res, next) => {
     try {
-      const item = await LaunchpadItem.create(req.body);
+      if (!req.user || req.user.role !== 'admin') {
+        return res.status(403).json({
+          success: false,
+          message: 'Forbidden: Only administrators can create launchpad opportunities',
+        });
+      }
+
+      const {
+        position,
+        company,
+        location,
+        batchYear,
+        skills,
+        oneLiner,
+        about,
+        applyUrl,
+        logoType,
+        displayOrder,
+      } = req.body || {};
+
+      const item = await LaunchpadItem.create({
+        position,
+        company,
+        location,
+        batchYear,
+        skills: Array.isArray(skills) ? skills : [],
+        oneLiner,
+        about,
+        applyUrl,
+        logoType,
+        displayOrder: Number.isFinite(Number(displayOrder)) ? Number(displayOrder) : 0,
+      });
       res.status(201).json({ success: true, data: item });
     } catch (error) {
       next(error);

@@ -65,6 +65,14 @@ export const UPLOAD_RULES = {
     errorMessage:
       'Unsupported file format. Only PDF, JPEG, PNG, and WebP files are allowed for project media.',
   },
+  studentIdDocument: {
+    label: 'student ID card',
+    maxSizeBytes: 5 * MB,
+    allowedMimes: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'],
+    allowedExts: ['.pdf', '.jpg', '.jpeg', '.png', '.webp'],
+    errorMessage:
+      'Unsupported student ID format. Only JPEG, PNG, WebP images or PDF files up to 5 MB are allowed.',
+  },
 };
 
 export const MEDIA_UPLOAD_TYPE_TO_CATEGORY = Object.freeze({
@@ -100,38 +108,25 @@ const avatarFilter = (req, file, cb) => {
   cb(new Error('Invalid file format. Only JPEG, PNG, and WebP avatar images are allowed.'));
 };
 
-const pdfResumeFilter = (req, file, cb) => {
-  const applicationScoped = String(req.query?.scope || req.body?.scope || 'profile').toLowerCase() === 'application';
-  if (applicationScoped) {
-    const check = validateResumeUploadMetadata(file);
-    if (!check.isValid) {
-      const err = new Error(check.error);
-      err.statusCode = 400;
-      return cb(err);
-    }
-    return cb(null, true);
+const pdfResumeFilter = (_req, file, cb) => {
+  const check = validateResumeUploadMetadata(file);
+  if (!check.isValid) {
+    const err = new Error(check.error);
+    err.statusCode = 400;
+    return cb(err);
   }
-  const allowed = new Set([
-    'application/pdf',
-    'application/msword',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  ]);
-  const ext = path.extname(file.originalname || '').toLowerCase();
-  if (allowed.has(file.mimetype) && (!ext || ['.pdf', '.doc', '.docx'].includes(ext))) return cb(null, true);
-  const err = new Error('Invalid document format. Only PDF, DOC, and DOCX files are allowed.');
-  err.statusCode = 400;
-  return cb(err);
+  return cb(null, true);
 };
 
 const memoryStorage = multer.memoryStorage();
 
-const createUploader = (categoryKey, customFilter = null) => {
+const createUploader = (categoryKey, customFilter = null, maxFiles = 1) => {
   const rule = UPLOAD_RULES[categoryKey];
   return multer({
     storage: memoryStorage,
     limits: {
       fileSize: rule.maxSizeBytes,
-      files: 1,
+      files: maxFiles,
     },
     fileFilter: customFilter || createFileFilter(categoryKey),
   });
@@ -144,6 +139,8 @@ export const uploadCompanyLogo = createUploader('companyLogo');
 export const uploadCompanyBackground = createUploader('companyBackground');
 export const uploadChatAttachment = createUploader('chatAttachment');
 export const uploadInternshipPoster = createUploader('internshipPoster');
+export const uploadStudentIdDocument = createUploader('studentIdDocument');
+export const uploadStudentIdDocuments = createUploader('studentIdDocument', null, 2);
 
 // Centralized Object Storage In-Memory Upload (used by /api/media/upload)
 export const uploadMemory = multer({
@@ -228,6 +225,134 @@ export const validateUploadedFile = (file, categoryKey, { requireExtension = fal
   }
 
   return { valid: true };
+};
+
+export const handleStudentIdMultiUpload = (multerInstance = uploadStudentIdDocuments) => {
+  const middleware = multerInstance.fields([
+    { name: 'front', maxCount: 1 },
+    { name: 'file', maxCount: 2 },
+    { name: 'files', maxCount: 2 },
+    { name: 'back', maxCount: 1 },
+  ]);
+
+  return (req, res, next) => {
+    middleware(req, res, (err) => {
+      if (!err) {
+        return next();
+      }
+
+      if (err instanceof multer.MulterError || err?.name === 'MulterError') {
+        if (err.code === 'LIMIT_FILE_SIZE') {
+          return res.status(400).json({
+            success: false,
+            message: 'Each student ID file must be 5 MB or smaller.',
+          });
+        }
+        if (err.code === 'LIMIT_UNEXPECTED_FILE' || err.code === 'LIMIT_FILE_COUNT') {
+          return res.status(400).json({
+            success: false,
+            message: 'Upload either 1 PDF file or up to 2 image files (JPG, PNG, or WebP).',
+          });
+        }
+        return res.status(400).json({
+          success: false,
+          message: err.message || 'Invalid student ID upload request.',
+        });
+      }
+
+      return res.status(err.statusCode || 400).json({
+        success: false,
+        message: err.message || 'Unsupported file format.',
+      });
+    });
+  };
+};
+
+const isPdfFileEntry = (file) => {
+  const mime = String(file?.mimetype || '').toLowerCase();
+  const ext = path.extname(file?.originalname || '').toLowerCase();
+  return mime === 'application/pdf' || ext === '.pdf';
+};
+
+/**
+ * Normalize single-file (`req.file`) or multi-file (`req.files`) student ID uploads
+ * and enforce type, size, count, and PDF-vs-image exclusivity rules.
+ */
+export const extractAndValidateStudentIdUploads = (req) => {
+  const entries = [];
+  if (req?.files && Array.isArray(req.files)) {
+    for (const file of req.files) {
+      entries.push({ file, explicitSide: null });
+    }
+  } else if (req?.files && typeof req.files === 'object') {
+    for (const [fieldName, explicitSide] of [
+      ['front', 'front'],
+      ['file', null],
+      ['files', null],
+      ['back', 'back'],
+    ]) {
+      const list = Array.isArray(req.files[fieldName]) ? req.files[fieldName] : [];
+      for (const file of list) {
+        entries.push({ file, explicitSide });
+      }
+    }
+  } else if (req?.file) {
+    entries.push({ file: req.file, explicitSide: null });
+  }
+
+  if (entries.length === 0) {
+    return { valid: true, statusCode: 200, message: '', items: [] };
+  }
+
+  if (entries.length > 2) {
+    return {
+      valid: false,
+      statusCode: 400,
+      message: 'Upload either 1 PDF file or up to 2 separate image files (JPG, PNG, or WebP).',
+      items: [],
+    };
+  }
+
+  for (const { file } of entries) {
+    const check = validateUploadedFile(file, 'studentIdDocument', { requireExtension: true });
+    if (!check.valid) {
+      return {
+        valid: false,
+        statusCode: check.statusCode || 400,
+        message: check.message,
+        items: [],
+      };
+    }
+  }
+
+  const pdfCount = entries.filter(({ file }) => isPdfFileEntry(file)).length;
+  if (pdfCount > 0 && entries.length > 1) {
+    return {
+      valid: false,
+      statusCode: 400,
+      message:
+        'Cannot combine a PDF and image files. Upload either one PDF showing both sides or up to two images (JPG, PNG, or WebP).',
+      items: [],
+    };
+  }
+
+  const normalized = entries.map(({ file, explicitSide }, index) => {
+    if (isPdfFileEntry(file)) {
+      return {
+        file,
+        side: 'combined',
+        label: 'Front & Back (PDF)',
+      };
+    }
+    const side = explicitSide || (index === 0 ? 'front' : 'back');
+    return {
+      file,
+      side,
+      label: side === 'back' ? 'Back' : 'Front',
+    };
+  });
+
+  return { valid: true, statusCode: 200, message: '', items: normalized };
 };
 
 export const formatFileUrl = (req, file, subfolder) => {

@@ -1,4 +1,5 @@
 import { sanitizeProfileUpdate } from '../utils/profileUpdateSanitizer.js';
+import { ALLOWED_EXPERIENCE_LEVELS } from '../models/User.js';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -81,7 +82,7 @@ const PROFILE_STRING_FIELDS = [
 ];
 
 const PROFILE_ARRAY_FIELDS = [
-  'skills', 'primarySkills', 'projects', 'certifications', 'achievements', 'metrics',
+  'skills', 'primarySkills', 'interests', 'projects', 'certifications', 'achievements', 'metrics',
 ];
 
 const PROFILE_OBJECT_FIELDS = [
@@ -170,7 +171,7 @@ export const validateProfileUpdate = (req, res, next) => {
   }
 
   if (data.experienceLevel !== undefined &&
-    !['Beginner', 'Intermediate', 'Experienced', ''].includes(data.experienceLevel)) {
+    !ALLOWED_EXPERIENCE_LEVELS.includes(data.experienceLevel)) {
     return invalid('experienceLevel');
   }
 

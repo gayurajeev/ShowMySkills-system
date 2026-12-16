@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { getSwipeDirection } from "@/features/internships/feedUtils.mjs";
 import {
+  formatApplicationEndDate,
   formatStipend,
   formatWorkMode,
   formatLocation,
@@ -38,6 +39,7 @@ export default function InternshipCard({
   isTopCard = false,
   indexOffset = 0,
   onSwipe,
+  onOpenDetails,
   swipeDirection = null,
 }) {
   const {
@@ -55,9 +57,11 @@ export default function InternshipCard({
     jobType,
     postedTime,
     description,
+    applicationDeadline,
   } = internship;
 
   const cleanDescription = normalizeOptionalText(description);
+  const endDateText = formatApplicationEndDate(applicationDeadline);
   const skillsList = Array.isArray(skills) ? skills : [];
   const skillsRef = useRef(null);
   const firstSetRef = useRef(null);
@@ -266,9 +270,12 @@ export default function InternshipCard({
   const router = useRouter();
 
   const handleOpenDetails = () => {
-    if (isTopCard && internship?.id) {
-      router.push(`/internships/details?id=${encodeURIComponent(internship.id)}`);
+    if (!isTopCard || !internship?.id) return;
+    if (typeof onOpenDetails === "function") {
+      onOpenDetails(internship);
+      return;
     }
+    router.push(`/internships/details?id=${encodeURIComponent(internship.id)}`);
   };
 
   return (
@@ -420,6 +427,13 @@ export default function InternshipCard({
               <CalendarDays className="w-3.5 h-3.5 text-gray-400 shrink-0" />
               <span>{duration || "N/A"}</span>
             </span>
+
+            {endDateText && (
+              <span className="inline-flex items-center gap-1.5 text-gray-600">
+                <CalendarDays className="w-3.5 h-3.5 text-[#4B9C93] shrink-0" />
+                <span>Ends {endDateText}</span>
+              </span>
+            )}
           </div>
 
           {/* Description (omitted when empty/absent/invalid) */}

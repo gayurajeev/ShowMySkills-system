@@ -1,24 +1,9 @@
 import { Router } from 'express';
-import multer from 'multer';
 import { authController } from '../controllers/authController.js';
 import { authMiddleware } from '../middleware/authMiddleware.js';
 import { authRateLimiter, otpRateLimiter } from '../middleware/security.js';
 import { validateLogin, validateProfileUpdate, validateRegister } from '../validators/authValidator.js';
-
-const upload = multer({
-  dest: 'uploads/college-ids/',
-  limits: {
-    fileSize: 5 * 1024 * 1024,
-  },
-  fileFilter: (req, file, cb) => {
-    const allowedTypes = ['image/jpeg', 'image/png', 'application/pdf'];
-    if (allowedTypes.includes(file.mimetype)) {
-      cb(null, true);
-    } else {
-      cb(new Error('Only JPG, PNG, and PDF files are allowed'));
-    }
-  },
-});
+import { handleSingleUpload, uploadStudentIdDocument } from '../services/uploadService.js';
 
 const router = Router();
 
@@ -235,11 +220,38 @@ router.get('/two-factor', authMiddleware, authController.getTwoFactor);
  */
 router.post('/send-otp', otpRateLimiter, authController.sendOtp);
 router.post('/verify-otp', otpRateLimiter, authController.verifyOtp);
+/**
+ * @openapi
+ * /api/auth/google:
+ *   post:
+ *     summary: Sign in with a Google Identity Services ID token
+ *     tags: [Authentication]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [idToken, role]
+ *             properties:
+ *               idToken: { type: string }
+ *               role: { type: string, enum: [student, company] }
+ *               challengeId: { type: string }
+ *               code: { type: string }
+ *     responses:
+ *       200:
+ *         description: Application session or a two-factor challenge
+ *       401:
+ *         description: Google credential could not be verified
+ *       403:
+ *         description: Account or role is ineligible for Google sign-in
+ */
+router.post('/google', authRateLimiter, authController.googleAuth);
 
 router.post(
   '/register',
   authRateLimiter,
-  upload.single('collegeIdFile'),
+  handleSingleUpload(uploadStudentIdDocument, 'collegeIdFile'),
   validateRegister,
   authController.register
 );
@@ -293,6 +305,8 @@ router.post(
  *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.post('/verify-email', otpRateLimiter, authController.verifyEmail);
+router.post('/verify-email-link', otpRateLimiter, authController.verifyEmailLink);
+router.get('/verify-email-link', otpRateLimiter, authController.verifyEmailLink);
 
 /**
  * @openapi
@@ -337,6 +351,8 @@ router.post('/verify-email', otpRateLimiter, authController.verifyEmail);
  *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.post('/forgot-password', authRateLimiter, authController.forgotPassword);
+router.post('/delete-account/request-otp', authMiddleware, otpRateLimiter, authController.requestAccountDeletionOtp);
+router.post('/delete-account/confirm', authMiddleware, otpRateLimiter, authController.confirmAccountDeletion);
 
 /**
  * @openapi

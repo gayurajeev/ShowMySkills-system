@@ -24,6 +24,7 @@ import {
   internshipService,
   uploadService,
 } from "@/services/apiClient";
+import { evaluateStudentApplicationRequirements } from "@/features/profile/profileUtils.mjs";
 import {
   applyReplacementResumeToBasicDetails,
   getApplicationSteps,
@@ -56,6 +57,7 @@ export default function StudentApplicationPortal({
   const [step, setStep] = useState("basic");
   const [loadingProfile, setLoadingProfile] = useState(true);
   const [studentRoleError, setStudentRoleError] = useState("");
+  const [applicationGateError, setApplicationGateError] = useState(null);
 
   const [basicDetails, setBasicDetails] = useState({
     name: "",
@@ -111,6 +113,7 @@ export default function StudentApplicationPortal({
     setAnswersMap({});
     setNotes("");
     setStudentRoleError("");
+    setApplicationGateError(null);
     setLoadingProfile(true);
 
     authService
@@ -126,6 +129,12 @@ export default function StudentApplicationPortal({
           setStudentRoleError(
             `Only student accounts can submit internship applications (signed in as ${user.role}).`
           );
+          setLoadingProfile(false);
+          return;
+        }
+        const requirements = evaluateStudentApplicationRequirements(user);
+        if (!requirements.canApply) {
+          setApplicationGateError(requirements);
           setLoadingProfile(false);
           return;
         }
@@ -205,6 +214,10 @@ export default function StudentApplicationPortal({
   };
 
   const handleSubmitApplication = async () => {
+    if (applicationGateError) {
+      setSubmitError(applicationGateError.message);
+      return;
+    }
     if (!explicitConfirm) {
       setSubmitError("Please confirm your details before submitting your application.");
       return;
@@ -284,7 +297,7 @@ export default function StudentApplicationPortal({
         </div>
 
         {/* Step Indicator */}
-        {!submittedRecord && !studentRoleError && (
+        {!submittedRecord && !studentRoleError && !applicationGateError && (
           <nav
             aria-label="Application progress"
             className="px-4 py-3 sm:px-6 border-b border-slate-100 bg-white"
@@ -349,6 +362,46 @@ export default function StudentApplicationPortal({
                 >
                   Sign In as Student
                 </Link>
+              </div>
+            </div>
+          ) : applicationGateError ? (
+            <div
+              data-testid="portal-application-requirements-gate"
+              className="p-5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 space-y-3"
+            >
+              <div className="flex items-start gap-2.5">
+                <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                <div>
+                  <h3 className="text-sm font-bold">Application Requirements Not Met</h3>
+                  <p className="text-xs text-amber-800 mt-1 leading-relaxed">
+                    {applicationGateError.message}
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {!applicationGateError.verificationApproved && (
+                  <Link
+                    href="/verification"
+                    className="px-4 py-2 rounded-xl bg-[#4B9C93] text-white text-xs font-bold hover:bg-[#3d867e]"
+                  >
+                    Verify Student Profile
+                  </Link>
+                )}
+                {!applicationGateError.profileComplete && (
+                  <Link
+                    href="/settings"
+                    className="px-4 py-2 rounded-xl border border-amber-300 bg-white text-amber-900 text-xs font-bold hover:bg-amber-100"
+                  >
+                    Complete Profile ({applicationGateError.completionPercentage}%)
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                >
+                  Close
+                </button>
               </div>
             </div>
           ) : submittedRecord ? (
@@ -1094,7 +1147,7 @@ export default function StudentApplicationPortal({
         </div>
 
         {/* Footer Controls */}
-        {!loadingProfile && !submittedRecord && !studentRoleError && (
+        {!loadingProfile && !submittedRecord && !studentRoleError && !applicationGateError && (
           <div className="px-5 py-3.5 sm:px-6 border-t border-slate-100 bg-white flex items-center justify-between gap-3">
             <div>
               {step !== "basic" ? (

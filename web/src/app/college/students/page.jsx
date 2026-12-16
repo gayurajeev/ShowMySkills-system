@@ -215,9 +215,9 @@ export default function CollegeStudentsPage() {
                             <div>
                               <p className="font-bold text-slate-900 text-xs flex items-center gap-1.5">
                                 {student.name}
-                                {student.roleTag && student.roleTag !== "Regular" && (
+                                {student.roleTag && resolveStudentRoleTag(student.roleTag) !== "Student" && (
                                   <span className="px-1.5 py-0.2 rounded-full bg-teal-50 text-[#2b8a78] text-[9px] font-semibold border border-teal-200">
-                                    {student.roleTag}
+                                    {resolveStudentRoleTag(student.roleTag)}
                                   </span>
                                 )}
                               </p>

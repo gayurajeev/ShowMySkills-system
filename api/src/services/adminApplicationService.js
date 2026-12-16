@@ -8,7 +8,6 @@ import { emailService } from './emailService.js';
 // Fixed destination on the server — never trust client-supplied destination
 const GET_OFFICIAL_EMAIL = () =>
   process.env.OFFICIAL_ADMIN_EMAIL ||
-  process.env.BREVO_SENDER_EMAIL ||
   'admin@showmyskills.com';
 
 const OTP_EXPIRY_MS = 10 * 60 * 1000; // 10 minutes
@@ -477,6 +476,9 @@ export const adminApplicationService = {
    * Core Admin: Approve application and create/activate admin account
    */
   approveApplication: async (applicationId, coreAdminId) => {
+    if (process.env.SINGLE_ADMIN_MODE === 'true') {
+      throw Object.assign(new Error('Additional administrators are disabled.'), { statusCode: 403 });
+    }
     const application = await AdminApplication.findById(applicationId);
     if (!application) {
       const err = new Error('Application not found');

@@ -3,6 +3,73 @@
  * Handles deck reload, shuffle, deduplication, status annotation (saved/applied), pagination, and empty state categorization.
  */
 
+// Application End Date helpers (matches backend end-of-day UTC calendar semantics)
+export function parseDeadlineDate(rawValue) {
+  if (!rawValue) return null;
+  if (rawValue instanceof Date) {
+    return Number.isNaN(rawValue.getTime()) ? null : rawValue;
+  }
+  const str = String(rawValue).trim();
+  if (!str) return null;
+
+  const dateOnlyMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (dateOnlyMatch) {
+    const year = Number(dateOnlyMatch[1]);
+    const month = Number(dateOnlyMatch[2]);
+    const day = Number(dateOnlyMatch[3]);
+    const utcDate = new Date(Date.UTC(year, month - 1, day, 23, 59, 59, 999));
+    if (
+      Number.isNaN(utcDate.getTime()) ||
+      utcDate.getUTCFullYear() !== year ||
+      utcDate.getUTCMonth() !== month - 1 ||
+      utcDate.getUTCDate() !== day
+    ) {
+      return null;
+    }
+    return utcDate;
+  }
+
+  const parsed = new Date(str);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+export function isInternshipDeadlinePassed(internship, referenceDate = new Date()) {
+  if (!internship?.applicationDeadline) return false;
+  const deadline = parseDeadlineDate(internship.applicationDeadline);
+  if (!deadline) return false;
+  const now = referenceDate instanceof Date ? referenceDate : new Date(referenceDate);
+  return deadline.getTime() < now.getTime();
+}
+
+export function resolveEffectiveInternshipStatus(internship, referenceDate = new Date()) {
+  if (!internship) return "active";
+  const currentStatus = internship.status || "active";
+  if (currentStatus !== "active") {
+    return currentStatus;
+  }
+  if (isInternshipDeadlinePassed(internship, referenceDate)) {
+    return "closed";
+  }
+  return currentStatus;
+}
+
+export function formatDeadlineDateInputValue(rawValue) {
+  const parsed = parseDeadlineDate(rawValue);
+  if (!parsed) return "";
+  return parsed.toISOString().slice(0, 10);
+}
+
+export function formatApplicationEndDate(rawValue) {
+  const parsed = parseDeadlineDate(rawValue);
+  if (!parsed) return "";
+  return parsed.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 // Pay period suffix helper
 export function getPayPeriodSuffix(period) {
   const normalized = String(period || "monthly").trim().toLowerCase();
@@ -236,6 +303,9 @@ export function mapInternship(
     applicationUrl: normalizeOptionalText(item.applicationUrl),
     department: normalizeOptionalText(item.department),
     track: normalizeOptionalText(item.track),
+    applicationDeadline: item.applicationDeadline || null,
+    isDeadlineExpired: Boolean(item.isDeadlineExpired || isInternshipDeadlinePassed(item)),
+    status: resolveEffectiveInternshipStatus(item),
   };
 }
 

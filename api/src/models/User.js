@@ -59,6 +59,23 @@ const metricSchema = new mongoose.Schema(
   { _id: false }
 );
 
+export const STUDENT_EXPERIENCE_LEVELS = [
+  'Fresher',
+  'Freelancer',
+  'Personal Projects',
+  'Internship Experience',
+  'Entry-level',
+  'Experienced',
+];
+
+export const LEGACY_EXPERIENCE_LEVELS = ['Beginner', 'Intermediate'];
+
+export const ALLOWED_EXPERIENCE_LEVELS = [
+  ...STUDENT_EXPERIENCE_LEVELS,
+  ...LEGACY_EXPERIENCE_LEVELS,
+  '',
+];
+
 const userSchema = new mongoose.Schema(
   {
     name: {
@@ -82,17 +99,23 @@ const userSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    googleSubject: {
+      type: String,
+      select: false,
+      unique: true,
+      sparse: true,
+    },
     role: {
       type: String,
       enum: ['student', 'company', 'college', 'admin'],
       default: 'student',
     },
-    // Student community honor only. Legacy stored values remain readable,
-    // but new writes may only use the two supported community tags.
+    // Student community tag. Default is 'Student' (hidden in UI); special tags
+    // are Contributor, Promoter, Ambassador, Maintainer, and Admin.
     roleTag: {
       type: String,
-      enum: ['Regular Student', 'Ambassador'],
-      default: 'Regular Student',
+      enum: ['Student', 'Contributor', 'Promoter', 'Ambassador', 'Maintainer', 'Admin'],
+      default: 'Student',
     },
     displayOrder: {
       type: Number,
@@ -143,7 +166,7 @@ const userSchema = new mongoose.Schema(
     },
     experienceLevel: {
       type: String,
-      enum: ['Beginner', 'Intermediate', 'Experienced', ''],
+      enum: ALLOWED_EXPERIENCE_LEVELS,
       default: '',
     },
     collegeId: {
@@ -166,6 +189,29 @@ const userSchema = new mongoose.Schema(
     collegeIdVerifiedAt: {
       type: Date,
       default: null,
+    },
+    studentVerificationStatus: {
+      type: String,
+      enum: ['not_submitted', 'pending', 'on_hold', 'approved', 'rejected'],
+      default: 'not_submitted',
+    },
+    graduationYearVerified: {
+      type: Boolean,
+      default: false,
+    },
+    graduationYearVerifiedAt: {
+      type: Date,
+      default: null,
+    },
+    graduationYearVerifiedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    pendingVerificationActionCount: {
+      type: Number,
+      default: 0,
+      min: 0,
     },
     verificationExpiresAt: {
       type: Date,
@@ -198,6 +244,10 @@ const userSchema = new mongoose.Schema(
       default: [],
     },
     primarySkills: {
+      type: [String],
+      default: [],
+    },
+    interests: {
       type: [String],
       default: [],
     },
@@ -381,18 +431,23 @@ userSchema.index({
   'skills.name': 'text',
 });
 
-// Production data may still contain obsolete community tags. Normalize them on
-// document saves so the narrowed enum cannot break unrelated profile updates.
-userSchema.pre('validate', function normalizeLegacyRoleTag(next) {
-  const supportedTags = ['Regular Student', 'Ambassador'];
+// Normalize legacy/case-variant community tags on document saves.
+userSchema.pre('validate', function normalizeLegacyRoleTag() {
+  const canonicalTags = {
+    student: 'Student',
+    contributor: 'Contributor',
+    promoter: 'Promoter',
+    ambassador: 'Ambassador',
+    maintainer: 'Maintainer',
+    admin: 'Admin',
+  };
 
   if (this.role !== 'student') {
     if (this.roleTag) this.roleTag = null;
-  } else if (this.roleTag && !supportedTags.includes(this.roleTag)) {
-    this.roleTag = 'Regular Student';
+  } else if (this.roleTag) {
+    const key = String(this.roleTag).trim().toLowerCase();
+    this.roleTag = canonicalTags[key] || 'Student';
   }
-
-  next();
 });
 
 export const User = mongoose.models.User || mongoose.model('User', userSchema);

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import User from '../src/models/User.js';
+import { OtpVerification } from '../src/models/OtpVerification.js';
 import { userService, calculateProfileCompletion } from '../src/services/userService.js';
 import { uploadController } from '../src/controllers/uploadController.js';
 import { emailService } from '../src/services/emailService.js';
@@ -9,7 +10,6 @@ const completeStudent = {
   role: 'student',
   name: 'Asha Student',
   headline: 'Backend Developer',
-  bio: 'I build reliable systems.',
   location: 'Bengaluru',
   profileIcon: 'https://images.example.com/asha.png',
   college: 'Example University',
@@ -17,10 +17,7 @@ const completeStudent = {
   branch: 'Computer Science',
   graduationYear: 2027,
   skills: [{ name: 'Node.js' }],
-  projects: [{ title: 'Portfolio API' }],
   resumeUrl: 'https://files.example.com/asha.pdf',
-  githubUrl: 'https://github.com/asha',
-  certifications: [{ name: 'Cloud Fundamentals' }],
 };
 
 const mockResponse = () => ({
@@ -46,7 +43,11 @@ const installProfilePersistence = (profile) => {
   User.findByIdAndUpdate = (_id, update) => {
     lastUpdate = update;
     persisted = { ...persisted, ...update.$set };
-    return { select: async () => structuredClone(persisted) };
+    const result = structuredClone(persisted);
+    return {
+      select: async () => result,
+      then: (resolve, reject) => Promise.resolve(result).then(resolve, reject),
+    };
   };
 
   return {
@@ -68,7 +69,7 @@ test('current profile reads correct and persist a stale saved completion score',
   const originalFindById = User.findById;
   const existing = {
     ...completeStudent,
-    bio: '',
+    headline: '',
     completionPercentage: 80,
     toObject() {
       return { ...this };
@@ -90,10 +91,20 @@ test('current profile reads correct and persist a stale saved completion score',
 
 test('production calculator scores partial and fully complete student profiles', () => {
   assert.equal(calculateProfileCompletion({ role: 'student', name: 'Asha' }), 10);
+  // Projects, certifications, achievements, bio, openToWorkMessage, portfolioUrl, githubUrl, linkedinUrl, and interests are all optional
   assert.equal(calculateProfileCompletion(completeStudent), 100);
 
   const withoutAvatar = { ...completeStudent, profileIcon: '' };
   assert.equal(calculateProfileCompletion(withoutAvatar), 95);
+
+  const withoutResume = { ...completeStudent, resumeUrl: '' };
+  assert.equal(calculateProfileCompletion(withoutResume), 75);
+
+  const withNonPdfResume = { ...completeStudent, resumeUrl: '/uploads/resumes/legacy-resume.docx' };
+  assert.equal(calculateProfileCompletion(withNonPdfResume), 75);
+
+  const withoutSkill = { ...completeStudent, skills: [], primarySkills: [] };
+  assert.equal(calculateProfileCompletion(withoutSkill), 80);
 });
 
 test('production calculator uses role-specific company and college profile fields', () => {
@@ -137,11 +148,11 @@ test('completion stays an integer between zero and 100 for all inputs', () => {
 });
 
 test('partial profile update calculates from saved fields plus the submitted change', async () => {
-  const savedProfile = { ...completeStudent, bio: '' };
+  const savedProfile = { ...completeStudent, headline: '' };
   const persistence = installProfilePersistence(savedProfile);
   try {
-    const updated = await userService.updateProfile('64f1a2b3c4d5e6f7a8b9c111', { bio: 'Updated biography' });
-    assert.equal(persistence.update.$set.bio, 'Updated biography');
+    const updated = await userService.updateProfile('64f1a2b3c4d5e6f7a8b9c111', { headline: 'Full Stack Developer' });
+    assert.equal(persistence.update.$set.headline, 'Full Stack Developer');
     assert.equal(persistence.update.$set.completionPercentage, 100);
     assert.equal(updated.completionPercentage, 100);
     assert.equal(persistence.persisted.name, savedProfile.name);
@@ -158,9 +169,9 @@ test('profile update persists and returns its recalculated completion percentage
       headline: 'Backend Developer',
       bio: 'I build reliable systems.',
     });
-    assert.equal(persistence.update.$set.completionPercentage, 30);
-    assert.equal(persistence.persisted.completionPercentage, 30);
-    assert.equal(updated.completionPercentage, 30);
+    assert.equal(persistence.update.$set.completionPercentage, 20);
+    assert.equal(persistence.persisted.completionPercentage, 20);
+    assert.equal(updated.completionPercentage, 20);
   } finally {
     persistence.restore();
   }
@@ -178,7 +189,30 @@ test('resume upload recalculates completion using the saved profile and returns 
     await uploadController.handleResumeUpload(req, res, assert.fail);
     assert.equal(persistence.update.$set.completionPercentage, 100);
     assert.equal(res.body.data.completionPercentage, 100);
-    assert.equal(res.body.data.resumeUrl, persistence.update.$set.resumeUrl);
+    assert.equal(res.body.data.resumeUrl, persistence.persisted.resumeUrl);
+  } finally {
+    persistence.restore();
+  }
+});
+
+test('invalid or non-PDF resume uploads are rejected and leave completion below 100 percent', async () => {
+  const savedProfile = { ...completeStudent, resumeUrl: '', completionPercentage: 75 };
+  const persistence = installProfilePersistence(savedProfile);
+  try {
+    const req = {
+      user: { id: '64f1a2b3c4d5e6f7a8b9c111' },
+      file: {
+        originalname: 'fake.pdf',
+        mimetype: 'application/pdf',
+        size: 128,
+        buffer: Buffer.from('not-a-pdf-document'),
+      },
+    };
+    const res = mockResponse();
+    await uploadController.handleResumeUpload(req, res, assert.fail);
+    assert.equal(res.statusCode, 400);
+    assert.equal(persistence.update, undefined);
+    assert.equal(calculateProfileCompletion(savedProfile), 75);
   } finally {
     persistence.restore();
   }
@@ -201,6 +235,7 @@ test('avatar upload applies the chosen five point contribution through the profi
 test('signup persists a calculated profile percentage in the created user', async () => {
   const originalFindOne = User.findOne;
   const originalCreate = User.create;
+  const originalOtpUpdate = OtpVerification.findOneAndUpdate;
   const originalSendVerificationOtp = emailService.sendVerificationOtp;
   let createdPayload;
   User.findOne = async () => null;
@@ -208,6 +243,7 @@ test('signup persists a calculated profile percentage in the created user', asyn
     createdPayload = payload;
     return { toObject: () => ({ ...payload, _id: 'new-user' }) };
   };
+  OtpVerification.findOneAndUpdate = async () => ({});
   emailService.sendVerificationOtp = async () => {};
 
   try {
@@ -221,10 +257,11 @@ test('signup persists a calculated profile percentage in the created user', asyn
       graduationYear: 2028,
       collegeId: 'EX-123',
     });
-    assert.equal(createdPayload.completionPercentage, 20);
+    assert.equal(createdPayload.completionPercentage, 25);
   } finally {
     User.findOne = originalFindOne;
     User.create = originalCreate;
+    OtpVerification.findOneAndUpdate = originalOtpUpdate;
     emailService.sendVerificationOtp = originalSendVerificationOtp;
   }
 });

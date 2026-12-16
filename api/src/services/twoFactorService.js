@@ -15,7 +15,7 @@ const Challenge = mongoose.model('TwoFactorChallenge', challengeSchema);
 const challengeError = (message, statusCode) => Object.assign(new Error(message), { statusCode });
 
 export async function issueTwoFactorChallenge(user, purpose) {
-  if (!process.env.BREVO_API_KEY) {
+  if (!process.env.RESEND_API_KEY && !process.env.BREVO_API_KEY) {
     throw challengeError('Email verification is temporarily unavailable.', 503);
   }
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0');

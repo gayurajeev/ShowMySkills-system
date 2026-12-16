@@ -8,7 +8,7 @@ import {
   getMyDefaultApplicationQuestions,
   updateMyDefaultApplicationQuestions,
 } from '../controllers/internshipController.js';
-import { authMiddleware } from '../middleware/authMiddleware.js';
+import { authMiddleware, optionalAuthMiddleware } from '../middleware/authMiddleware.js';
 import { validateInternshipPayload } from '../validators/internshipValidator.js';
 
 const router = express.Router();
@@ -318,7 +318,7 @@ router.put('/company/default-questions', authMiddleware, updateMyDefaultApplicat
  *             schema:
  *               $ref: '#/components/schemas/ErrorResponse'
  */
-router.get('/:id', internshipDetails);
+router.get('/:id', optionalAuthMiddleware, internshipDetails);
 router.put('/:id', authMiddleware, validateInternshipPayload, updateExistingInternship);
 router.delete('/:id', authMiddleware, removeInternship);
 

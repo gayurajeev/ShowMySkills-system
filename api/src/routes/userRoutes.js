@@ -10,7 +10,7 @@ const router = Router();
  * /api/users:
  *   get:
  *     summary: Discover and search people / campus student directory
- *     description: Search and filter platform talent by keyword, college/university, student community tag (Regular Student or Ambassador), and specific skill.
+ *     description: Search and filter platform talent by keyword, college/university, student community tag, and specific skill.
  *     tags:
  *       - Users & Directory
  *     parameters:
@@ -23,7 +23,7 @@ const router = Router();
  *         name: roleTag
  *         schema:
  *           type: string
- *           enum: [Regular Student, Ambassador]
+ *           enum: [Student, Contributor, Promoter, Ambassador, Maintainer, Admin]
  *         description: Filter students by supported community tag
  *       - in: query
  *         name: college

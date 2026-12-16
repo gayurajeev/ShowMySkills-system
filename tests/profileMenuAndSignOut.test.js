@@ -132,6 +132,7 @@ function isProtectedPath(pathname) {
 test('Route Protection: accurately identifies protected routes vs public pages', () => {
   // Protected paths
   assert.strictEqual(isProtectedPath('/student/internships'), true);
+  assert.strictEqual(isProtectedPath('/student/saved'), true);
   assert.strictEqual(isProtectedPath('/student/applications'), true);
   assert.strictEqual(isProtectedPath('/student/chats'), true);
   assert.strictEqual(isProtectedPath('/company/dashboard'), true);

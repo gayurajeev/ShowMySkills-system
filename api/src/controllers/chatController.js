@@ -2,6 +2,42 @@ import mongoose from 'mongoose';
 import Conversation from '../models/Conversation.js';
 import Message from '../models/Message.js';
 import User from '../models/User.js';
+import {
+  STUDENT_ELIGIBILITY_USER_SELECT,
+  buildRestrictedFeatureMessage,
+  evaluateStudentEligibility,
+} from '../utils/studentVerificationPolicy.js';
+
+export const requireVerifiedStudentChatAccess = async (req, res, next) => {
+  try {
+    if (String(req.user?.role || '').trim().toLowerCase() !== 'student') {
+      return next();
+    }
+
+    const student = await User.findById(req.user.id).select(STUDENT_ELIGIBILITY_USER_SELECT);
+    if (!student) {
+      return res.status(401).json({
+        success: false,
+        code: 'LOGIN_REQUIRED',
+        message: 'Authentication required',
+      });
+    }
+
+    const eligibility = evaluateStudentEligibility(student);
+    if (!eligibility.canUseChats) {
+      return res.status(403).json({
+        success: false,
+        code: eligibility.blockCode || 'VERIFICATION_REQUIRED',
+        message: buildRestrictedFeatureMessage(eligibility, 'access student chats'),
+        data: { eligibility },
+      });
+    }
+
+    return next();
+  } catch (error) {
+    return next(error);
+  }
+};
 
 const invalidConversationId = (res) =>
   res.status(400).json({ success: false, message: 'Invalid conversation ID' });

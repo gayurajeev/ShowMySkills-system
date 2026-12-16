@@ -97,7 +97,7 @@ Features role-based access control (Student, Company, College, Admin), ATS job a
       },
       {
         name: 'Admin Portal',
-        description: 'Platform executive KPIs, student community tags (Regular Student, Ambassador), internship moderation, and analytics.',
+        description: 'Platform executive KPIs, student community tags (Student, Contributor, Promoter, Ambassador, Maintainer, Admin), internship moderation, and analytics.',
       },
       {
         name: 'Admin Application',
@@ -173,8 +173,8 @@ Features role-based access control (Student, Company, College, Admin), ATS job a
             },
             roleTag: {
               type: 'string',
-              enum: ['Regular Student', 'Ambassador'],
-              example: 'Regular Student',
+              enum: ['Student', 'Contributor', 'Promoter', 'Ambassador', 'Maintainer', 'Admin'],
+              example: 'Student',
             },
             headline: { type: 'string', example: 'Full Stack Engineer & Open Source Contributor' },
             bio: { type: 'string', example: 'Computer Science student passionate about distributed systems.' },

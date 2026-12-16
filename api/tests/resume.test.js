@@ -18,6 +18,7 @@ import storageService from '../src/services/storageService.js';
 
 const resumeDirectory = path.join(process.cwd(), 'uploads', 'resumes');
 const makeFile = async (name, content = 'resume content') => {
+  await fs.mkdir(resumeDirectory, { recursive: true });
   const filePath = path.join(resumeDirectory, name);
   await fs.writeFile(filePath, content);
   return filePath;

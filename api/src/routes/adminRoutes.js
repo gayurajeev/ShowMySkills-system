@@ -87,7 +87,7 @@ router.get('/overview', adminController.getOverview);
  *         name: roleTag
  *         schema:
  *           type: string
- *           enum: [All, Regular Student, Ambassador]
+ *           enum: [All, Student, Contributor, Promoter, Ambassador, Maintainer, Admin]
  *         description: Filter students by community honor tag
  *       - in: query
  *         name: graduationYear
@@ -135,7 +135,7 @@ router.get('/users', adminController.getUsers);
  * /api/admin/users/{id}/role-tag:
  *   put:
  *     summary: Assign student community honor tag
- *     description: Assign community honor tag (Ambassador or Regular Student) to a student profile. Admin is an account role, not a community tag.
+ *     description: Assign community honor tag (Student, Contributor, Promoter, Ambassador, Maintainer, or Admin) to a student profile.
  *     security:
  *       - bearerAuth: []
  *     tags:
@@ -158,7 +158,7 @@ router.get('/users', adminController.getUsers);
  *             properties:
  *               roleTag:
  *                 type: string
- *                 enum: [Regular Student, Ambassador]
+ *                 enum: [Student, Contributor, Promoter, Ambassador, Maintainer, Admin]
  *                 example: 'Ambassador'
  *     responses:
  *       200:
@@ -279,6 +279,8 @@ router.delete('/internships/:id', adminController.deleteInternship);
  *                     $ref: '#/components/schemas/VerificationRequest'
  */
 router.get('/verifications', adminController.getVerifications);
+router.post('/verifications/batch', adminController.batchReviewVerifications);
+router.post('/verifications/:id/message', adminController.sendVerificationMessage);
 
 /**
  * @openapi

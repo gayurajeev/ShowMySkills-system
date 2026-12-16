@@ -1,8 +1,25 @@
 const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
+const normalizeStringList = (value) => {
+  if (Array.isArray(value)) {
+    return value
+      .filter((entry) => typeof entry === 'string')
+      .map((entry) => entry.trim())
+      .filter(Boolean);
+  }
+  if (typeof value === 'string') {
+    return value
+      .split(',')
+      .map((entry) => entry.trim())
+      .filter(Boolean);
+  }
+  return [];
+};
+
 const arrayFieldAllowLists = {
   skills: new Set(['name', 'level']),
   primarySkills: null,
+  interests: null,
   projects: new Set(['id', 'title', 'description', 'tags', 'repoUrl', 'liveUrl']),
   certifications: new Set(['name', 'issuingOrganization', 'validationDate']),
   achievements: new Set(['achievement', 'year']),
@@ -31,6 +48,8 @@ const companyArrayAllowLists = {
   certifications: new Set(['name', 'issuingBody', 'validationDate']),
 };
 
+const VALID_SKILL_LEVELS = new Set(['beginner', 'intermediate', 'advanced', 'expert']);
+
 const sanitizeItems = (items, allowedFields) => {
   if (!Array.isArray(items)) return items;
   return items
@@ -38,12 +57,16 @@ const sanitizeItems = (items, allowedFields) => {
     .map((item) => Object.fromEntries(
       Object.entries(item)
         .filter(([field]) => allowedFields.has(field))
-        .map(([field, value]) => [
-          field,
-          field === 'tags' && Array.isArray(value)
-            ? value.filter((tag) => typeof tag === 'string')
-            : value,
-        ])
+        .map(([field, value]) => {
+          if (field === 'tags' && Array.isArray(value)) {
+            return [field, value.filter((tag) => typeof tag === 'string')];
+          }
+          if (field === 'level' && allowedFields.has('name')) {
+            const normalized = typeof value === 'string' ? value.trim().toLowerCase() : '';
+            return [field, VALID_SKILL_LEVELS.has(normalized) ? normalized : 'intermediate'];
+          }
+          return [field, value];
+        })
     ));
 };
 
@@ -57,9 +80,15 @@ export const sanitizeProfileUpdate = (data) => {
 
   for (const [field, allowedFields] of Object.entries(arrayFieldAllowLists)) {
     if (data[field] === undefined) continue;
-    sanitized[field] = field === 'primarySkills'
-      ? (Array.isArray(data[field]) ? data[field].filter((value) => typeof value === 'string') : data[field])
-      : sanitizeItems(data[field], allowedFields);
+    if (field === 'interests') {
+      sanitized[field] = normalizeStringList(data[field]);
+    } else if (field === 'primarySkills') {
+      sanitized[field] = Array.isArray(data[field])
+        ? data[field].filter((value) => typeof value === 'string')
+        : data[field];
+    } else {
+      sanitized[field] = sanitizeItems(data[field], allowedFields);
+    }
   }
 
   for (const [field, allowedFields] of Object.entries(objectFieldAllowLists)) {

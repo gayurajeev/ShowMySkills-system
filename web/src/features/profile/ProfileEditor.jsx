@@ -3,6 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { X, Plus, Trash2, Upload } from "lucide-react";
 import { uploadService } from "@/services/apiClient";
+import {
+  PHONE_COUNTRY_CODES,
+  parseProfilePhone,
+  validateAndFormatProfilePhone,
+} from "@/features/profile/profileUtils.mjs";
 
 const inputClass = "w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-900 focus:border-[#4B9C93] focus:outline-none focus:ring-2 focus:ring-[#4B9C93]/15";
 
@@ -12,13 +17,16 @@ const toDateInput = (value) => {
   return Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 10);
 };
 
-const makeForm = (user) => ({
-  name: user.name || "",
-  headline: user.headline || "",
-  bio: user.bio || "",
-  location: user.location || "",
-  phone: user.phone || "",
-  college: user.college || "",
+const makeForm = (user) => {
+  const parsedPhone = parseProfilePhone(user.phone);
+  return {
+    name: user.name || "",
+    headline: user.headline || "",
+    bio: user.bio || "",
+    location: user.location || "",
+    phoneCountryCode: parsedPhone.countryCode,
+    phoneNumber: parsedPhone.phoneNumber,
+    college: user.college || "",
   course: user.course || "",
   branch: user.branch || "",
   graduationYear: user.graduationYear ? String(user.graduationYear) : "",
@@ -53,14 +61,19 @@ const makeForm = (user) => ({
     achievement: item?.achievement || "",
     year: item?.year ? String(item.year) : "",
   })) : [],
-});
+  };
+};
 
 const cleanRows = (items, field) => items.filter((item) => item[field]?.trim());
 
 export default function ProfileEditor({ user, onClose, onSaved, onResumeUploaded }) {
+  const isGraduationYearLocked = Boolean(
+    user.graduationYearVerified || user.studentVerificationStatus === "approved"
+  );
   const [form, setForm] = useState(() => makeForm(user));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [phoneError, setPhoneError] = useState("");
   const [resumeBusy, setResumeBusy] = useState(false);
   const [resumeMessage, setResumeMessage] = useState("");
   const [currentResumeUrl, setCurrentResumeUrl] = useState(user.resumeUrl || "");
@@ -95,13 +108,23 @@ export default function ProfileEditor({ user, onClose, onSaved, onResumeUploaded
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError("");
+    setPhoneError("");
     const name = form.name.trim();
     if (!name) {
       setError("Enter your full name before saving.");
       return;
     }
+    const phoneValidation = validateAndFormatProfilePhone(
+      form.phoneCountryCode,
+      form.phoneNumber,
+    );
+    if (!phoneValidation.isValid) {
+      setPhoneError(phoneValidation.error);
+      setError(phoneValidation.error);
+      return;
+    }
     const year = form.graduationYear.trim();
-    if (year && (!/^\d{4}$/.test(year) || Number(year) < 1900 || Number(year) > 2200)) {
+    if (!isGraduationYearLocked && year && (!/^\d{4}$/.test(year) || Number(year) < 1900 || Number(year) > 2200)) {
       setError("Enter a valid four-digit graduation year.");
       return;
     }
@@ -111,11 +134,11 @@ export default function ProfileEditor({ user, onClose, onSaved, onResumeUploaded
       headline: form.headline.trim(),
       bio: form.bio.trim(),
       location: form.location.trim(),
-      phone: form.phone.trim(),
+      phone: phoneValidation.value,
       college: form.college.trim(),
       course: form.course.trim(),
       branch: form.branch.trim(),
-      ...(year ? { graduationYear: Number(year) } : {}),
+      ...(!isGraduationYearLocked && year ? { graduationYear: Number(year) } : {}),
       experienceLevel: form.experienceLevel,
       openToWorkMessage: form.openToWorkMessage.trim(),
       portfolioUrl: form.portfolioUrl.trim(),
@@ -219,12 +242,78 @@ export default function ProfileEditor({ user, onClose, onSaved, onResumeUploaded
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Full name" required><input required maxLength={100} value={form.name} onChange={(e) => update("name", e.target.value)} className={inputClass} /></Field>
               <Field label="Professional headline"><input maxLength={160} value={form.headline} onChange={(e) => update("headline", e.target.value)} className={inputClass} /></Field>
-              <Field label="Phone"><input type="tel" maxLength={30} value={form.phone} onChange={(e) => update("phone", e.target.value)} className={inputClass} /></Field>
+              <div className="min-w-0 block">
+                <label htmlFor="profile-phone-number" className="mb-1.5 block text-xs font-semibold text-gray-700">
+                  Phone
+                </label>
+                <div className="flex flex-col min-[420px]:flex-row min-[420px]:items-center gap-2">
+                  <select
+                    id="profile-phone-country-code"
+                    aria-label="Country calling code"
+                    value={form.phoneCountryCode}
+                    onChange={(e) => {
+                      update("phoneCountryCode", e.target.value);
+                      if (phoneError) setPhoneError("");
+                    }}
+                    className={`w-full min-[420px]:w-[154px] min-[420px]:shrink-0 rounded-xl border bg-white px-2.5 py-2.5 text-sm text-gray-900 focus:border-[#4B9C93] focus:outline-none focus:ring-2 focus:ring-[#4B9C93]/15 ${phoneError ? "border-red-400" : "border-gray-200"}`}
+                  >
+                    <option value="">Select country</option>
+                    {PHONE_COUNTRY_CODES.map((item) => (
+                      <option key={item.code} value={item.code}>
+                        {item.label}
+                      </option>
+                    ))}
+                    {form.phoneCountryCode &&
+                      !PHONE_COUNTRY_CODES.some((item) => item.code === form.phoneCountryCode) && (
+                        <option value={form.phoneCountryCode}>{form.phoneCountryCode}</option>
+                      )}
+                  </select>
+                  <input
+                    id="profile-phone-number"
+                    type="tel"
+                    inputMode="tel"
+                    aria-label="Phone number"
+                    maxLength={24}
+                    placeholder="98765 43210"
+                    value={form.phoneNumber}
+                    onChange={(e) => {
+                      update("phoneNumber", e.target.value);
+                      if (phoneError) setPhoneError("");
+                    }}
+                    className={`${inputClass} min-w-0 min-[420px]:flex-1 ${phoneError ? "border-red-400 focus:border-red-500 focus:ring-red-200" : ""}`}
+                  />
+                </div>
+                {phoneError && (
+                  <p role="alert" className="mt-1.5 text-xs font-medium text-red-600">
+                    {phoneError}
+                  </p>
+                )}
+              </div>
               <Field label="Location"><input maxLength={120} value={form.location} onChange={(e) => update("location", e.target.value)} className={inputClass} /></Field>
               <Field label="College / university"><input maxLength={160} value={form.college} onChange={(e) => update("college", e.target.value)} className={inputClass} /></Field>
               <Field label="Course"><input maxLength={120} value={form.course} onChange={(e) => update("course", e.target.value)} className={inputClass} /></Field>
               <Field label="Branch"><input maxLength={120} value={form.branch} onChange={(e) => update("branch", e.target.value)} className={inputClass} /></Field>
-              <Field label="Graduation year"><input type="number" min="1900" max="2200" value={form.graduationYear} onChange={(e) => update("graduationYear", e.target.value)} className={inputClass} /></Field>
+              <div className="min-w-0 block">
+                <label htmlFor="profile-graduation-year" className="mb-1.5 block text-xs font-semibold text-gray-700">
+                  Graduation year
+                </label>
+                <input
+                  id="profile-graduation-year"
+                  type="number"
+                  min="1900"
+                  max="2200"
+                  disabled={isGraduationYearLocked}
+                  readOnly={isGraduationYearLocked}
+                  value={form.graduationYear}
+                  onChange={(e) => update("graduationYear", e.target.value)}
+                  className={`${inputClass} ${isGraduationYearLocked ? "bg-gray-100 text-gray-500 cursor-not-allowed" : ""}`}
+                />
+                {isGraduationYearLocked && (
+                  <p className="mt-1 text-[11px] font-medium text-emerald-700">
+                    Admin-verified graduation year is locked and cannot be edited.
+                  </p>
+                )}
+              </div>
               <Field label="Experience level"><select value={form.experienceLevel} onChange={(e) => update("experienceLevel", e.target.value)} className={inputClass}>
                 <option value="">Select level</option><option>Beginner</option><option>Intermediate</option><option>Experienced</option>
               </select></Field>

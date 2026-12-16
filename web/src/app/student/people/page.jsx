@@ -21,11 +21,16 @@ import {
 
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
+import GuestLoginModal from "@/features/people/GuestLoginModal";
+import {
+  isPeopleGuest,
+  resolvePeopleGuestAction,
+} from "@/features/people/guestPeopleUtils.mjs";
 import StudentRoleTag, {
   STUDENT_ROLE_TAGS,
   resolveStudentRoleTag,
 } from "@/components/StudentRoleTag";
-import { bookmarkService, peopleService } from "@/services/apiClient";
+import { bookmarkService, peopleService, tokenStorage } from "@/services/apiClient";
 
 const portfolioHref = (id) => `/people/profile?id=${encodeURIComponent(id)}`;
 
@@ -42,6 +47,7 @@ export default function StudentPeoplePage({
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [starredIds, setStarredIds] = useState(new Set());
   const [selectedCandidate, setSelectedCandidate] = useState(null);
+  const [guestLoginModal, setGuestLoginModal] = useState(null);
   const [toastMessage, setToastMessage] = useState("");
   const [visibleCount, setVisibleCount] = useState(6);
   const [navigationMode, setNavigationMode] = useState("scroll");
@@ -51,12 +57,14 @@ export default function StudentPeoplePage({
   const [pageError, setPageError] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
   const loadMoreRef = useRef(null);
+  const lastGuestTriggerRef = useRef(null);
 
   useEffect(() => {
     if (localStorage.getItem("people-navigation") === "pages") setNavigationMode("pages");
   }, []);
 
   useEffect(() => {
+    if (isPeopleGuest(tokenStorage.getAccessToken())) return;
     let isMounted = true;
     bookmarkService.getMyBookmarks("candidate").then((bookmarks) => {
       if (!isMounted || !Array.isArray(bookmarks)) return;
@@ -116,7 +124,32 @@ export default function StudentPeoplePage({
     setTimeout(() => setToastMessage(""), 3000);
   };
 
-  const toggleStar = async (id, name) => {
+  const guardGuestProfileAction = (action, candidate, event = null) => {
+    const result = resolvePeopleGuestAction({
+      accessToken: tokenStorage.getAccessToken(),
+      action,
+      candidateName: candidate?.name || "",
+      onRequireLogin: (modalContent) => {
+        lastGuestTriggerRef.current =
+          event?.currentTarget instanceof HTMLElement
+            ? event.currentTarget
+            : typeof document !== "undefined"
+            ? document.activeElement
+            : null;
+        setGuestLoginModal(modalContent);
+      },
+    });
+
+    if (result.blocked && event) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+
+    return result.blocked;
+  };
+
+  const toggleStar = async (id, name, event = null) => {
+    if (guardGuestProfileAction("star", { id, name }, event)) return;
     const candidateId = String(id);
     const wasStarred = starredIds.has(candidateId) || starredIds.has(id);
     setStarredIds((prev) => {
@@ -470,6 +503,8 @@ export default function StudentPeoplePage({
                 return (
                   <div
                     key={candidate.id}
+                    data-testid={`candidate-card-${candidate.id}`}
+                    onClick={(event) => guardGuestProfileAction("profile", candidate, event)}
                     className="bg-white rounded-2xl border border-[#E2E8F0] shadow-[0_4px_12px_0_rgba(15,23,42,0.02)] hover:shadow-md transition-all duration-200 p-4 sm:p-6 flex flex-col justify-between"
                   >
                     {/* Top Row: Avatar + Info */}
@@ -509,7 +544,7 @@ export default function StudentPeoplePage({
                           </div>
                           <button
                             type="button"
-                            onClick={() => toggleStar(candidate.id, candidate.name)}
+                            onClick={(event) => toggleStar(candidate.id, candidate.name, event)}
                             aria-label={isStarred ? "Remove star" : "Give star to candidate"}
                             title={isStarred ? "Starred" : "Give star"}
                             className={`w-7 h-7 rounded-full border flex items-center justify-center transition-all cursor-pointer shrink-0 ${
@@ -567,7 +602,10 @@ export default function StudentPeoplePage({
                         ))}
                         <button
                           type="button"
-                          onClick={() => setSelectedCandidate(candidate)}
+                          onClick={(event) => {
+                            if (guardGuestProfileAction("profile", candidate, event)) return;
+                            setSelectedCandidate(candidate);
+                          }}
                           className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-[#F8FAFC] text-[11px] sm:text-xs font-medium text-[#64748B] hover:text-[#0F172A] hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
                         >
                           + More
@@ -578,6 +616,7 @@ export default function StudentPeoplePage({
                       <div className="flex items-center gap-2 self-end sm:self-auto shrink-0 w-full sm:w-auto">
                         <Link
                           href={`${chatPath}?user=${candidate.id}&name=${encodeURIComponent(candidate.name)}`}
+                          onClick={(event) => guardGuestProfileAction("chat", candidate, event)}
                           className="flex-1 sm:flex-none justify-center px-3 sm:px-3.5 py-1.5 rounded-lg bg-[#4B9C93] hover:bg-[#3d867e] text-white text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs whitespace-nowrap"
                         >
                           <MessageSquare className="w-3.5 h-3.5" />
@@ -585,6 +624,7 @@ export default function StudentPeoplePage({
                         </Link>
                         <Link
                           href={portfolioHref(candidate.id)}
+                          onClick={(event) => guardGuestProfileAction("portfolio", candidate, event)}
                           className="flex-1 sm:flex-none justify-center px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-[#C5F1EC] hover:bg-[#b0eae3] text-xs font-semibold text-[#475569] hover:text-[#0F172A] flex items-center gap-1 transition-all cursor-pointer shadow-xs whitespace-nowrap"
                         >
                           <span>Portfolio</span>
@@ -678,8 +718,8 @@ export default function StudentPeoplePage({
 
             {/* Modal Body */}
             <div className="py-6 space-y-6">
-              {/* Student Community Tag */}
-              {selectedCandidate.tag && (
+              {/* Student Community Tag (hidden for default Student) */}
+              {selectedCandidate.tag && resolveStudentRoleTag(selectedCandidate.tag) !== "Student" && (
                 <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
                     <StudentRoleTag tag={selectedCandidate.tag} size="md" />
@@ -770,8 +810,8 @@ export default function StudentPeoplePage({
             <div className="pt-4 border-t border-gray-100 flex items-center justify-between gap-3">
               <button
                 type="button"
-                onClick={() => {
-                  toggleStar(selectedCandidate.id, selectedCandidate.name);
+                onClick={(event) => {
+                  toggleStar(selectedCandidate.id, selectedCandidate.name, event);
                 }}
                 className={`px-4 py-2 border rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
                   starredIds.has(selectedCandidate.id)
@@ -810,6 +850,7 @@ export default function StudentPeoplePage({
                 </button>
                 <Link
                   href={`${chatPath}?user=${selectedCandidate.id}&name=${encodeURIComponent(selectedCandidate.name)}`}
+                  onClick={(event) => guardGuestProfileAction("chat", selectedCandidate, event)}
                   className="px-5 py-2 bg-[#4B9C93] hover:bg-[#3d837b] text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 cursor-pointer"
                 >
                   <MessageSquare className="w-4 h-4" />
@@ -820,6 +861,12 @@ export default function StudentPeoplePage({
           </div>
         </div>
       )}
+
+      <GuestLoginModal
+        modalContent={guestLoginModal}
+        returnFocusToRef={lastGuestTriggerRef}
+        onClose={() => setGuestLoginModal(null)}
+      />
     </div>
   );
 }

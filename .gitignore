@@ -37,6 +37,7 @@ Thumbs.db
 .env.development.local
 .env.test.local
 .env.production.local
+.env.production
 
 # Diagnostic & Coverage
 coverage/
@@ -46,3 +47,4 @@ coverage/
 # Temp files
 *.tmp
 *.bak
+web/AGENTS.md

@@ -30,20 +30,47 @@ function extractExtension(value = '') {
 }
 
 export function isPdfResumeCandidate(url, originalName = '') {
+  const trimmedUrl = String(url || '').trim();
+  if (!trimmedUrl || /\s/.test(trimmedUrl)) {
+    return false;
+  }
+
   const nameExt = extractExtension(originalName);
   if (nameExt) {
     return nameExt === '.pdf';
   }
-  const urlExt = extractExtension(url);
+
+  const isRootRelative = trimmedUrl.startsWith('/') && !trimmedUrl.startsWith('//');
+  const isUploadsRelative = trimmedUrl.startsWith('uploads/');
+  let isHttpUrl = false;
+  if (!isRootRelative && !isUploadsRelative) {
+    try {
+      const parsed = new URL(trimmedUrl);
+      isHttpUrl =
+        ['http:', 'https:'].includes(parsed.protocol) &&
+        Boolean(parsed.hostname) &&
+        (parsed.hostname.includes('.') || parsed.hostname.toLowerCase() === 'localhost');
+    } catch {
+      return false;
+    }
+  }
+
+  if (!isRootRelative && !isUploadsRelative && !isHttpUrl) {
+    return false;
+  }
+
+  const urlExt = extractExtension(trimmedUrl);
   if (urlExt) {
     return urlExt === '.pdf';
   }
-  return Boolean(String(url || '').trim());
+
+  return true;
 }
 
 /**
  * Validates uploaded resume file metadata on the server:
- * requires .pdf extension, application/pdf MIME type, and <= 5 MB size.
+ * requires .pdf extension, application/pdf MIME type, non-empty <= 5 MB size,
+ * and valid %PDF header when file buffer is present.
  */
 export function validateResumeUploadMetadata(file) {
   if (!file || typeof file !== 'object') {
@@ -61,11 +88,35 @@ export function validateResumeUploadMetadata(file) {
     };
   }
 
-  if (typeof file.size === 'number' && file.size > MAX_RESUME_BYTES) {
-    return {
-      isValid: false,
-      error: 'Resume file size must be 5 MB or smaller.',
-    };
+  if (typeof file.size === 'number') {
+    if (file.size <= 0) {
+      return {
+        isValid: false,
+        error: 'Uploaded resume file is empty.',
+      };
+    }
+    if (file.size > MAX_RESUME_BYTES) {
+      return {
+        isValid: false,
+        error: 'Resume file size must be 5 MB or smaller.',
+      };
+    }
+  }
+
+  if (Buffer.isBuffer(file.buffer)) {
+    if (file.buffer.length === 0) {
+      return {
+        isValid: false,
+        error: 'Uploaded resume file is empty.',
+      };
+    }
+    const header = file.buffer.subarray(0, 4).toString('ascii');
+    if (header !== '%PDF') {
+      return {
+        isValid: false,
+        error: 'Invalid PDF file content. Please upload a valid PDF document.',
+      };
+    }
   }
 
   return { isValid: true, error: '' };

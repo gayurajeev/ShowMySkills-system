@@ -35,6 +35,7 @@ import Bookmark from './models/Bookmark.js';
 const DEFAULT_MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/showmyskills';
 
 export const seedSingleDatabase = async (targetUri) => {
+  if (process.env.NODE_ENV === 'production') throw new Error('Demo seeding is disabled in production.');
   try {
     console.log(`\n======================================================`);
     console.log(`Connecting to MongoDB: ${targetUri}`);
@@ -246,7 +247,7 @@ export const seedSingleDatabase = async (targetUri) => {
       phone: '+91 98765 43210',
       password: studentHashedPassword,
       role: 'student',
-      roleTag: 'Regular Student',
+      roleTag: 'Student',
       headline: 'Full-Stack Developer | React & Node.js',
       college: 'Xyphx Institute of Technology',
       course: 'B.Tech',
@@ -312,7 +313,7 @@ export const seedSingleDatabase = async (targetUri) => {
       phone: '+91 98471 23456',
       password: defaultHashedPassword,
       role: 'student',
-      roleTag: 'Regular Student',
+      roleTag: 'Student',
       headline: 'Frontend Developer',
       college: 'College of Engineering Trivandrum',
       course: 'B.Tech',
@@ -363,7 +364,7 @@ export const seedSingleDatabase = async (targetUri) => {
       phone: '+91 94470 65432',
       password: defaultHashedPassword,
       role: 'student',
-      roleTag: 'Regular Student',
+      roleTag: 'Student',
       headline: 'UI/UX Designer',
       college: 'College of Engineering Trivandrum',
       course: 'B.Tech',
@@ -413,7 +414,7 @@ export const seedSingleDatabase = async (targetUri) => {
       phone: '+91 98460 11223',
       password: defaultHashedPassword,
       role: 'student',
-      roleTag: 'Regular Student',
+      roleTag: 'Student',
       headline: 'FullStack Developer',
       college: 'College of Engineering Trivandrum',
       course: 'B.Tech',
@@ -499,7 +500,7 @@ export const seedSingleDatabase = async (targetUri) => {
       phone: '+91 95670 44332',
       password: defaultHashedPassword,
       role: 'student',
-      roleTag: 'Regular Student',
+      roleTag: 'Student',
       headline: 'FullStack Developer',
       college: 'College of Engineering Trivandrum',
       course: 'B.Tech',
@@ -565,7 +566,7 @@ export const seedSingleDatabase = async (targetUri) => {
       phone: '+91 94460 33445',
       password: defaultHashedPassword,
       role: 'student',
-      roleTag: 'Regular Student',
+      roleTag: 'Student',
       headline: 'Frontend Developer',
       college: 'College of Engineering Trivandrum',
       course: 'B.Tech',
@@ -588,7 +589,7 @@ export const seedSingleDatabase = async (targetUri) => {
       phone: '+91 95670 11992',
       password: defaultHashedPassword,
       role: 'student',
-      roleTag: 'Regular Student',
+      roleTag: 'Student',
       headline: 'UI/UX Designer',
       college: 'College of Engineering Trivandrum',
       course: 'B.Tech',
@@ -611,7 +612,7 @@ export const seedSingleDatabase = async (targetUri) => {
       phone: '+91 98450 77665',
       password: defaultHashedPassword,
       role: 'student',
-      roleTag: 'Regular Student',
+      roleTag: 'Student',
       headline: 'Machine Learning Research Intern & Deep Learning Fellow',
       college: 'Indian Institute of Technology Madras',
       course: 'B.Tech',
@@ -635,7 +636,7 @@ export const seedSingleDatabase = async (targetUri) => {
       phone: '+91 94470 12389',
       password: defaultHashedPassword,
       role: 'student',
-      roleTag: 'Regular Student',
+      roleTag: 'Student',
       headline: 'Mobile Engineering Specialist | React Native & iOS',
       college: 'National Institute of Technology Calicut',
       course: 'B.Tech',

@@ -1,8 +1,7 @@
 
 "use client";
 
-import { useRef } from "react";
-import { BadgeCheck, Pencil, Download, Camera, Upload } from "lucide-react";
+import { BadgeCheck, Pencil, Download, Upload } from "lucide-react";
 import StudentRoleTag from "@/components/StudentRoleTag";
 
 export default function ProfileHeader({
@@ -11,16 +10,7 @@ export default function ProfileHeader({
   onUploadResume,
   onDownloadResume,
   downloadingResume = false,
-  onAvatarFile,
-  uploadingAvatar = false,
-  avatarFeedback = "",
 }) {
-  const avatarInput = useRef(null);
-
-  const primarySkills = (data.primarySkills || [])
-    .map((skill) => (typeof skill === "string" ? skill : skill?.name))
-    .filter(Boolean);
-
   return (
     <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
       <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
@@ -37,32 +27,6 @@ export default function ProfileHeader({
               {data.name?.charAt(0)?.toUpperCase() || "U"}
             </div>
           )}
-
-          <input
-            ref={avatarInput}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            className="hidden"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) onAvatarFile?.(file);
-              event.target.value = "";
-            }}
-          />
-
-          <button
-            type="button"
-            onClick={() => avatarInput.current?.click()}
-            disabled={uploadingAvatar}
-            aria-label="Change profile picture"
-            className="absolute bottom-0 right-0 rounded-full bg-blue-600 p-2 text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {uploadingAvatar ? (
-              <span className="text-xs">...</span>
-            ) : (
-              <Camera size={16} />
-            )}
-          </button>
         </div>
 
         {/* Profile Information */}
@@ -85,10 +49,6 @@ export default function ProfileHeader({
             <p className="mt-1 text-sm text-gray-600">{data.email}</p>
           )}
 
-          {data.headline && (
-            <p className="mt-2 text-sm text-gray-700">{data.headline}</p>
-          )}
-
           {data.college && (
             <p className="mt-1 text-sm text-gray-600">
               🎓 {data.college}
@@ -101,35 +61,10 @@ export default function ProfileHeader({
             </p>
           )}
 
-          {data.openToWorkMessage && (
-            <p className="mt-2 text-sm font-medium text-green-700">
-              {data.openToWorkMessage}
-            </p>
-          )}
-
           {data.role && (
             <div className="mt-3">
               <StudentRoleTag tag={data.role} />
             </div>
-          )}
-
-          {primarySkills.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {primarySkills.slice(0, 5).map((skill, index) => (
-                <span
-                  key={`${skill}-${index}`}
-                  className="rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700"
-                >
-                  {skill}
-                </span>
-              ))}
-            </div>
-          )}
-
-          {avatarFeedback && (
-            <p className="mt-2 text-sm text-gray-600" role="status">
-              {avatarFeedback}
-            </p>
           )}
         </div>
 

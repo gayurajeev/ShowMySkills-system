@@ -25,20 +25,46 @@ function extractFileExtension(value = "") {
 }
 
 export function isPdfResumeCandidate(url, explicitName = "") {
+  const trimmedUrl = String(url || "").trim();
+  if (!trimmedUrl || /\s/.test(trimmedUrl)) {
+    return false;
+  }
+
   const nameExt = extractFileExtension(explicitName);
   if (nameExt) {
     return nameExt === ".pdf";
   }
-  const urlExt = extractFileExtension(url);
+
+  const isRootRelative = trimmedUrl.startsWith("/") && !trimmedUrl.startsWith("//");
+  const isUploadsRelative = trimmedUrl.startsWith("uploads/");
+  let isHttpUrl = false;
+  if (!isRootRelative && !isUploadsRelative) {
+    try {
+      const parsed = new URL(trimmedUrl);
+      isHttpUrl =
+        ["http:", "https:"].includes(parsed.protocol) &&
+        Boolean(parsed.hostname) &&
+        (parsed.hostname.includes(".") || parsed.hostname.toLowerCase() === "localhost");
+    } catch {
+      return false;
+    }
+  }
+
+  if (!isRootRelative && !isUploadsRelative && !isHttpUrl) {
+    return false;
+  }
+
+  const urlExt = extractFileExtension(trimmedUrl);
   if (urlExt) {
     return urlExt === ".pdf";
   }
-  return Boolean(String(url || "").trim());
+
+  return true;
 }
 
 /**
  * Shared client-side validation for PDF-only resumes up to 5 MB.
- * Validates both file extension and MIME type rather than relying solely on <input accept>.
+ * Validates file extension, MIME type, non-empty size, and size limit.
  */
 export function validateResumeFile(file) {
   if (!file || typeof file !== "object") {
@@ -56,11 +82,19 @@ export function validateResumeFile(file) {
     };
   }
 
-  if (typeof file.size === "number" && file.size > MAX_RESUME_BYTES) {
-    return {
-      isValid: false,
-      error: "Resume file size must be 5 MB or smaller.",
-    };
+  if (typeof file.size === "number") {
+    if (file.size <= 0) {
+      return {
+        isValid: false,
+        error: "Resume file cannot be empty.",
+      };
+    }
+    if (file.size > MAX_RESUME_BYTES) {
+      return {
+        isValid: false,
+        error: "Resume file size must be 5 MB or smaller.",
+      };
+    }
   }
 
   return { isValid: true, error: "" };

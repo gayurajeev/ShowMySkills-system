@@ -43,16 +43,20 @@ test("Community tags assignment is moved from dashboard to Users & Handles page"
   assert(dashboardSource.includes("Verification & Credential Approvals"));
   assert(dashboardSource.includes("Tickets"));
 
-  // Users & Handles page manages student community tags (Regular Student and Ambassador only)
-  assert(usersPageSource.includes("Regular Student"));
-  assert(usersPageSource.includes("Ambassador"));
-  assert(!usersPageSource.includes('value="Admin"'));
+  // Users & Handles page manages the 6 supported student community tags
+  for (const tag of ["Student", "Contributor", "Promoter", "Ambassador", "Maintainer", "Admin"]) {
+    assert(usersPageSource.includes(`value="${tag}"`), `Users & Handles must include ${tag}`);
+  }
+  assert(!usersPageSource.includes("Regular Student"));
 });
 
-test("Every student defaults to Regular Student and legacy stored tags display safely", async () => {
+test("Every student defaults to Student and unsupported tags normalize safely", async () => {
   const roleTagPath = User.schema.path("roleTag");
-  assert.equal(roleTagPath.defaultValue, "Regular Student");
-  assert.deepEqual([...roleTagPath.enumValues], ["Regular Student", "Ambassador"]);
+  assert.equal(roleTagPath.defaultValue, "Student");
+  assert.deepEqual(
+    [...roleTagPath.enumValues],
+    ["Student", "Contributor", "Promoter", "Ambassador", "Maintainer", "Admin"]
+  );
 
   assert(
     usersPageSource.includes("resolveStudentRoleTag(u.roleTag)"),
@@ -65,10 +69,10 @@ test("Every student defaults to Regular Student and legacy stored tags display s
     phone: "1000000003",
     password: "test-password",
     role: "student",
-    roleTag: "Maintainer",
+    roleTag: "Regular Student",
   });
   await legacyStudent.validate();
-  assert.equal(legacyStudent.roleTag, "Regular Student");
+  assert.equal(legacyStudent.roleTag, "Student");
   assert.equal(legacyStudent.role, "student");
 });
 
@@ -110,7 +114,7 @@ test("Community tag assignment preserves the Student account role", async (t) =>
   assert.equal(capturedUpdate.$set.roleTag, "Ambassador");
 });
 
-test("Legacy elevated tags cannot be assigned through the admin tag endpoint", async (t) => {
+test("Unsupported tags cannot be assigned through the admin tag endpoint", async (t) => {
   const originalFindById = User.findById;
   User.findById = () => ({ select: async () => ({ role: "student" }) });
 
@@ -118,14 +122,14 @@ test("Legacy elevated tags cannot be assigned through the admin tag endpoint", a
     User.findById = originalFindById;
   });
 
-  for (const legacyTag of ["Admin", "Maintainer", "Promoter", "Contributor"]) {
+  for (const invalidTag of ["Regular Student", "Regular", "SuperAdmin", "Unknown"]) {
     const res = createMockResponse();
     await adminController.updateRoleTag(
-      { params: { id: "std-1" }, body: { roleTag: legacyTag } },
+      { params: { id: "std-1" }, body: { roleTag: invalidTag } },
       res,
       () => {}
     );
-    assert.equal(res.statusCode, 400, `${legacyTag} must not be assignable`);
+    assert.equal(res.statusCode, 400, `${invalidTag} must not be assignable`);
   }
 });
 

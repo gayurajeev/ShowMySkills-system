@@ -38,7 +38,6 @@ test('Backend Architecture: Profile Completion Percentage Calculator', () => {
     role: 'student',
     name: 'Candidate User',
     headline: 'Frontend Engineer',
-    bio: 'Passionate builder',
     location: 'Bengaluru',
     profileIcon: '/uploads/avatars/candidate.png',
     college: 'Example University',
@@ -48,11 +47,23 @@ test('Backend Architecture: Profile Completion Percentage Calculator', () => {
     skills: [{ name: 'React' }, { name: 'Next.js' }],
     projects: [{ title: 'CampusHub' }],
     resumeUrl: 'https://example.com/resume.pdf',
-    githubUrl: 'https://github.com/candidate',
     certifications: [{ name: 'Cloud Fundamentals' }],
   };
 
   assert.strictEqual(calculateProfileCompletion(fullProfile), 100);
+  assert.strictEqual(
+    calculateProfileCompletion({
+      ...fullProfile,
+      bio: '',
+      openToWorkMessage: '',
+      portfolioUrl: '',
+      githubUrl: '',
+      linkedinUrl: '',
+      interests: [],
+    }),
+    100
+  );
+  assert.ok(calculateProfileCompletion({ ...fullProfile, skills: [] }) < 100);
   assert.strictEqual(calculateProfileCompletion({ name: 'New Student' }), 10);
   assert.strictEqual(calculateProfileCompletion({}), 0);
 });

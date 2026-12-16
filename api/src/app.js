@@ -111,6 +111,26 @@ app.use(
   })
 );
 
+// Student identity documents must NEVER be exposed through public static routes
+app.use('/uploads/college-ids', authMiddleware, (req, res) => {
+  res.status(403).json({
+    success: false,
+    message: 'Access denied: identity verification documents are private.',
+  });
+});
+
+// Sensitive upload directories require authentication
+const protectSensitiveUploads = (req, res, next) => {
+  res.setHeader('Cache-Control', 'private, no-store');
+  next();
+};
+
+app.use(
+  ['/uploads/chat-attachments', '/uploads/admin-photos'],
+  authMiddleware,
+  protectSensitiveUploads
+);
+
 // Static file serving for other uploads with restricted caching & noSniff
 app.use(
   '/uploads',
@@ -146,16 +166,29 @@ const swaggerUiOptions = {
   },
 };
 
+const requireDocsAdminInProd = (req, res, next) => {
+  if (process.env.NODE_ENV !== 'production') return next();
+  return authMiddleware(req, res, () => {
+    if (!req.user || req.user.role !== 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: API documentation requires admin access in production',
+      });
+    }
+    next();
+  });
+};
+
 // Swagger Documentation: /api/docs & Raw JSON endpoints: /api/docs.json, /api/docs/swagger.json
-apiRouter.get('/docs/swagger.json', (req, res) => {
+apiRouter.get('/docs/swagger.json', requireDocsAdminInProd, (req, res) => {
   res.setHeader('Content-Type', 'application/json');
   res.send(swaggerSpec);
 });
-apiRouter.get('/docs.json', (req, res) => {
+apiRouter.get('/docs.json', requireDocsAdminInProd, (req, res) => {
   res.setHeader('Content-Type', 'application/json');
   res.send(swaggerSpec);
 });
-apiRouter.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, swaggerUiOptions));
+apiRouter.use('/docs', requireDocsAdminInProd, swaggerUi.serve, swaggerUi.setup(swaggerSpec, swaggerUiOptions));
 
 // Authentication Routes: /api/auth/*
 apiRouter.use('/auth', authRoutes);

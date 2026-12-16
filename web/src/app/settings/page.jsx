@@ -33,6 +33,8 @@ import {
   INDIAN_COLLEGES,
   ACADEMIC_BRANCHES,
   GRADUATION_YEARS,
+  POPULAR_SKILLS,
+  POPULAR_INTERESTS,
 } from "@/config/academicOptions";
 import ProfileImageEditor from "@/components/ProfileImageEditor";
 import ResumeManager from "@/components/ResumeManager";
@@ -105,6 +107,8 @@ export default function SettingsPage() {
   const [revokingSessions, setRevokingSessions] = useState(false);
   const [studentPhoneError, setStudentPhoneError] = useState("");
   const [studentGradYearError, setStudentGradYearError] = useState("");
+  const [customInterestMode, setCustomInterestMode] = useState(false);
+  const [customInterestInput, setCustomInterestInput] = useState("");
 
   // Unified form state across roles (only role-relevant fields are rendered & sent)
   const [profile, setProfile] = useState({
@@ -1623,14 +1627,19 @@ export default function SettingsPage() {
                       <section className="pt-4 border-t border-gray-100 space-y-3">
                         <h3 className="text-sm font-bold text-gray-900">Skills</h3>
                         {(profile.skills || []).map((skill, index) => (
-                          <div key={`settings-skill-${index}`} className="flex flex-col sm:flex-row gap-2">
-                            <input
-                              aria-label={`Skill ${index + 1}`}
-                              value={skill.name}
-                              onChange={(e) => updateProfileRow("skills", index, "name", e.target.value)}
-                              placeholder="Skill name"
-                              className="flex-1 px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
-                            />
+                          <div key={`settings-skill-${index}`} className="flex flex-col sm:flex-row gap-2 items-start">
+                            <div className="w-full sm:flex-1">
+                              <SelectWithOther
+                                id={`settings-skill-${index}`}
+                                options={POPULAR_SKILLS}
+                                value={skill.name}
+                                onChange={(val) => updateProfileRow("skills", index, "name", val)}
+                                maxLength={80}
+                                placeholder="Select skill"
+                                otherPlaceholder="Enter custom skill name"
+                                className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                              />
+                            </div>
                             <div className="flex gap-2">
                               <select
                                 aria-label={`Skill ${index + 1} level`}
@@ -1665,24 +1674,107 @@ export default function SettingsPage() {
                       </section>
 
                       {/* Interests */}
-                      <section className="pt-4 border-t border-gray-100 space-y-2">
+                      <section className="pt-4 border-t border-gray-100 space-y-2.5">
                         <label
                           htmlFor="settings-student-interests"
                           className="block text-sm font-bold text-gray-900"
                         >
                           Interests
                         </label>
-                        <input
-                          id="settings-student-interests"
-                          type="text"
-                          value={profile.interests}
-                          onChange={(e) => setProfile((current) => ({ ...current, interests: e.target.value }))}
-                          placeholder="e.g., Machine Learning, Product Design, Distributed Systems"
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
-                        />
-                        <p className="text-xs text-gray-500">
-                          Enter multiple interests separated by commas.
-                        </p>
+                        {(() => {
+                          const interestList = String(profile.interests || "")
+                            .split(",")
+                            .map((s) => s.trim())
+                            .filter(Boolean);
+                          const addInterest = (item) => {
+                            const clean = String(item || "").trim();
+                            if (!clean) return;
+                            if (interestList.some((x) => x.toLowerCase() === clean.toLowerCase())) return;
+                            setProfile((current) => ({
+                              ...current,
+                              interests: [...interestList, clean].join(", "),
+                            }));
+                          };
+                          const removeInterest = (item) => {
+                            setProfile((current) => ({
+                              ...current,
+                              interests: interestList.filter((x) => x !== item).join(", "),
+                            }));
+                          };
+
+                          return (
+                            <>
+                              {interestList.length > 0 && (
+                                <div className="flex flex-wrap gap-2">
+                                  {interestList.map((item) => (
+                                    <span
+                                      key={item}
+                                      className="inline-flex items-center gap-1.5 rounded-full bg-[#E6F7F3] border border-[#4B9C93]/25 px-3 py-1 text-xs font-semibold text-[#0D9488]"
+                                    >
+                                      {item}
+                                      <button
+                                        type="button"
+                                        aria-label={`Remove ${item}`}
+                                        onClick={() => removeInterest(item)}
+                                        className="hover:text-red-600 cursor-pointer"
+                                      >
+                                        ×
+                                      </button>
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+
+                              <select
+                                id="settings-student-interests"
+                                value={customInterestMode ? "__other__" : ""}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  if (val === "__other__") {
+                                    setCustomInterestMode(true);
+                                  } else if (val) {
+                                    setCustomInterestMode(false);
+                                    addInterest(val);
+                                  }
+                                }}
+                                className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                              >
+                                <option value="">Select an interest to add</option>
+                                {POPULAR_INTERESTS.filter(
+                                  (opt) => !interestList.some((x) => x.toLowerCase() === opt.toLowerCase())
+                                ).map((opt) => (
+                                  <option key={opt} value={opt}>
+                                    {opt}
+                                  </option>
+                                ))}
+                                <option value="__other__">Other</option>
+                              </select>
+
+                              {customInterestMode && (
+                                <div className="flex gap-2">
+                                  <input
+                                    type="text"
+                                    value={customInterestInput}
+                                    onChange={(e) => setCustomInterestInput(e.target.value)}
+                                    placeholder="Enter custom interest"
+                                    className="flex-1 px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      addInterest(customInterestInput);
+                                      setCustomInterestInput("");
+                                      setCustomInterestMode(false);
+                                    }}
+                                    className="px-4 py-2 rounded-xl bg-[#4B9C93] text-white text-xs font-semibold hover:bg-[#3d867e] cursor-pointer"
+                                  >
+                                    Add
+                                  </button>
+                                </div>
+                              )}
+                            </>
+                          );
+                        })()}
                       </section>
 
                       {/* Projects */}

@@ -1,5 +1,5 @@
 import { sendEmail, getEmailConfig } from '../emails/email.service.js';
-import { EMAIL_SUBJECTS, EMAIL_TEMPLATES } from '../emails/email.constants.js';
+import { EMAIL_BRAND, EMAIL_SUBJECTS, EMAIL_TEMPLATES } from '../emails/email.constants.js';
 import { ROLE_METADATA } from '../emails/roleNormalization.js';
 
 function getAppUrl() {
@@ -267,6 +267,35 @@ export const emailService = {
         roleDescription: meta.description || '',
         roleBenefits: meta.benefits || '',
         dashboardUrl: dashboardUrl || `${appUrl}/student/internships`,
+      },
+    });
+  },
+
+  sendSupportInquiryEmail: async ({
+    ticketId,
+    name,
+    email,
+    category,
+    subject,
+    message,
+  }) => {
+    const appUrl = getAppUrl();
+    const supportRecipient = process.env.SUPPORT_EMAIL || EMAIL_BRAND.SUPPORT_EMAIL;
+    const cleanCategory = category || 'General Inquiry';
+    const cleanSubject = String(subject || '').trim() || 'Support Inquiry';
+    return sendEmail({
+      to: supportRecipient,
+      subject: `[Support] ${cleanCategory}: ${cleanSubject}`,
+      template: EMAIL_TEMPLATES.SUPPORT_INQUIRY,
+      idempotencyKey: ticketId ? `support-inquiry:${ticketId}` : null,
+      data: {
+        ticketId: ticketId ? String(ticketId) : 'N/A',
+        name: name || 'User',
+        email: email || '',
+        category: cleanCategory,
+        subject: cleanSubject,
+        message: message || '',
+        ticketsUrl: `${appUrl}/admin/tickets`,
       },
     });
   },

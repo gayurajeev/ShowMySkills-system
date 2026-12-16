@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
-import { adminService } from "@/services/apiClient";
+import { adminService, ambassadorService } from "@/services/apiClient";
 
 export default function AdminApplicationsPage() {
   const [applications, setApplications] = useState([]);
@@ -30,6 +30,8 @@ export default function AdminApplicationsPage() {
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [appToReject, setAppToReject] = useState(null);
   const [toastMessage, setToastMessage] = useState(null);
+  const [ambassadorRequests, setAmbassadorRequests] = useState([]);
+  const [ambassadorLoading, setAmbassadorLoading] = useState(true);
 
   const showToast = (message, type = "success") => {
     setToastMessage({ message, type });
@@ -55,9 +57,35 @@ export default function AdminApplicationsPage() {
     }
   }, [statusFilter]);
 
+  const loadAmbassadorRequests = useCallback(async () => {
+    setAmbassadorLoading(true);
+    try {
+      const statusParam = statusFilter === "all" ? "" : statusFilter;
+      const res = await ambassadorService.listRequests(statusParam);
+      setAmbassadorRequests(Array.isArray(res?.data) ? res.data : []);
+    } catch {
+      setAmbassadorRequests([]);
+    } finally {
+      setAmbassadorLoading(false);
+    }
+  }, [statusFilter]);
+
   useEffect(() => {
     loadApplications();
-  }, [loadApplications]);
+    loadAmbassadorRequests();
+  }, [loadApplications, loadAmbassadorRequests]);
+
+  const handleReviewAmbassador = async (requestId, decision) => {
+    try {
+      await ambassadorService.reviewRequest(requestId, { status: decision });
+      setAmbassadorRequests((prev) =>
+        prev.map((r) => (r._id === requestId ? { ...r, status: decision } : r))
+      );
+      showToast(`Campus Ambassador request ${decision}.`, "success");
+    } catch (err) {
+      showToast(err?.message || `Failed to ${decision} Campus Ambassador request`, "error");
+    }
+  };
 
   const handleApprove = async (appId) => {
     const target = applications.find((a) => (a._id || a.id) === appId);
@@ -352,6 +380,102 @@ export default function AdminApplicationsPage() {
                         </tr>
                       );
                     })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {/* Campus Ambassador Requests */}
+          <div className="bg-white rounded-3xl border border-gray-100 shadow-xs overflow-hidden mb-6">
+            <div className="p-4 sm:p-6 bg-[#F8FAFC] border-b border-gray-100 flex items-center justify-between gap-4">
+              <div>
+                <h2 className="text-base sm:text-lg font-bold text-gray-900">
+                  Campus Ambassador Requests
+                </h2>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Students with verified company email IDs requesting Campus Ambassador Launchpad access.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={loadAmbassadorRequests}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-gray-200 rounded-xl text-xs font-bold text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${ambassadorLoading ? "animate-spin text-[#4B9C93]" : ""}`} />
+                <span>Refresh</span>
+              </button>
+            </div>
+
+            {ambassadorLoading ? (
+              <div className="p-8 text-center text-sm text-gray-500">Loading ambassador requests...</div>
+            ) : ambassadorRequests.length === 0 ? (
+              <div className="p-8 text-center text-sm text-gray-500">
+                No {statusFilter === "all" ? "" : statusFilter} Campus Ambassador requests found.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-gray-50/70 text-[11px] font-bold uppercase tracking-wider text-gray-500 border-b border-gray-100">
+                      <th className="py-3 px-4">Student</th>
+                      <th className="py-3 px-4">Company &amp; Verified Email</th>
+                      <th className="py-3 px-4">Reason</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100 text-xs sm:text-sm">
+                    {ambassadorRequests.map((reqItem) => (
+                      <tr key={reqItem._id} className="hover:bg-gray-50/60">
+                        <td className="py-3.5 px-4">
+                          <div className="font-bold text-gray-900">{reqItem.user?.name || "Student"}</div>
+                          <div className="text-xs text-gray-500">{reqItem.user?.email}</div>
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <div className="font-semibold text-gray-800">{reqItem.companyName}</div>
+                          <div className="text-xs text-emerald-700 font-medium">
+                            {reqItem.companyEmail} {reqItem.companyEmailVerified ? "✓ Verified" : ""}
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-4 text-xs text-gray-600 max-w-xs truncate">
+                          {reqItem.reason || "—"}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <span
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-bold capitalize ${
+                              reqItem.status === "approved"
+                                ? "bg-emerald-50 text-emerald-700"
+                                : reqItem.status === "rejected"
+                                ? "bg-red-50 text-red-700"
+                                : "bg-amber-50 text-amber-700"
+                            }`}
+                          >
+                            {reqItem.status}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 text-right space-x-2 whitespace-nowrap">
+                          {reqItem.status === "pending" && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleReviewAmbassador(reqItem._id, "approved")}
+                                className="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#009689] text-white hover:bg-[#007e73] cursor-pointer"
+                              >
+                                Approve
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleReviewAmbassador(reqItem._id, "rejected")}
+                                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 text-gray-600 hover:bg-gray-200 cursor-pointer"
+                              >
+                                Reject
+                              </button>
+                            </>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>

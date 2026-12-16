@@ -693,8 +693,47 @@ export const launchpadService = {
     return apiFetchWithFallback(endpoint, "GET", null, []);
   },
 
+  create: async (payload) => {
+    return apiRequest("/launchpad", "POST", payload);
+  },
+
+  update: async (id, payload) => {
+    return apiRequest(`/launchpad/${id}`, "PUT", payload);
+  },
+
+  remove: async (id) => {
+    return apiRequest(`/launchpad/${id}`, "DELETE");
+  },
+
   recordClick: async (id) => {
     return apiRequest(`/launchpad/${id}/click`, "POST");
+  },
+};
+
+export const ambassadorService = {
+  sendCompanyOtp: async (companyEmail) => {
+    return apiRequest("/ambassadors/send-company-otp", "POST", { companyEmail });
+  },
+
+  verifyCompanyOtp: async (companyEmail, otp) => {
+    return apiRequest("/ambassadors/verify-company-otp", "POST", { companyEmail, otp });
+  },
+
+  requestAccess: async (payload) => {
+    return apiRequest("/ambassadors/request", "POST", payload);
+  },
+
+  getMyStatus: async () => {
+    return apiRequest("/ambassadors/me", "GET");
+  },
+
+  listRequests: async (status = "") => {
+    const query = status ? `?status=${encodeURIComponent(status)}` : "";
+    return apiRequest(`/ambassadors/requests${query}`, "GET");
+  },
+
+  reviewRequest: async (id, { status, reviewNote = "" }) => {
+    return apiRequest(`/ambassadors/requests/${id}/review`, "PATCH", { status, reviewNote });
   },
 };
 

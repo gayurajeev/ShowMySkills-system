@@ -138,7 +138,7 @@ export default function ForgotPasswordPage() {
                 <input
                   type="email"
                   required
-                  placeholder="you@university.edu or you@company.com"
+                  placeholder="name@xyphx.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full bg-transparent pl-2.5 text-xs sm:text-sm text-gray-900 focus:outline-none"

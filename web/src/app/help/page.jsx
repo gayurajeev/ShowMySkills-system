@@ -91,11 +91,7 @@ export default function HelpSupportPage() {
 
         <main className="flex-1 p-4 sm:p-8 max-w-5xl mx-auto w-full space-y-8">
           {/* Hero Banner with Search */}
-          <div className="bg-gradient-to-r from-[#4B9C93] to-[#367971] text-white rounded-3xl p-6 sm:p-10 shadow-sm text-center">
-            <div className="inline-flex items-center gap-1.5 bg-white/20 backdrop-blur-xs px-3 py-1 rounded-full text-xs font-semibold mb-3">
-              <LifeBuoy className="w-3.5 h-3.5" />
-              <span>Student Support Center</span>
-            </div>
+          <div className=" bg-[#4B9C93]  text-white rounded-3xl p-6 sm:p-10 shadow-sm text-center">
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight mb-2">
               How can we help you today?
             </h2>
@@ -143,7 +139,7 @@ export default function HelpSupportPage() {
               </div>
               <div>
                 <h4 className="font-bold text-gray-900 text-sm">Email Support</h4>
-                <p className="text-xs text-gray-500 mt-0.5">support@showmyskills.com — replies within 24 hours.</p>
+                <p className="text-xs text-gray-500 mt-0.5">support@xyphx.com — replies within 24 hours.</p>
               </div>
             </div>
           </div>

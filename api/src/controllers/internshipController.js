@@ -11,6 +11,7 @@ import { storageService } from '../services/storageService.js';
 import Application from '../models/Application.js';
 import Notification from '../models/Notification.js';
 import User from '../models/User.js';
+import { isVerifiedCampusAmbassador } from '../utils/ambassadorAuth.js';
 import { evaluateStudentEligibility } from '../utils/studentVerificationPolicy.js';
 import mongoose from 'mongoose';
 import {
@@ -81,10 +82,11 @@ export const internshipDetails = async (req, res, next) => {
 
 export const createNewInternship = async (req, res, next) => {
   try {
-    if (req.user && !['company', 'admin'].includes(req.user.role)) {
+    const isAmbassador = await isVerifiedCampusAmbassador(req.user);
+    if (req.user && !['company', 'admin'].includes(req.user.role) && !isAmbassador) {
       return res.status(403).json({
         success: false,
-        message: 'Forbidden: Only company accounts can create internship postings',
+        message: 'Forbidden: Only company, admin, or verified Campus Ambassador accounts can create internship postings',
       });
     }
 
@@ -152,10 +154,11 @@ export const updateExistingInternship = async (req, res, next) => {
     }
 
     const actorRole = String(req.user.role || '').trim().toLowerCase();
-    if (!['company', 'admin'].includes(actorRole)) {
+    const isAmbassador = await isVerifiedCampusAmbassador(req.user);
+    if (!['company', 'admin'].includes(actorRole) && !isAmbassador) {
       return res.status(403).json({
         success: false,
-        message: 'Forbidden: Only company or admin accounts can manage internship postings',
+        message: 'Forbidden: Only company, admin, or verified Campus Ambassador accounts can manage internship postings',
       });
     }
 
@@ -316,17 +319,18 @@ export const removeInternship = async (req, res, next) => {
     }
 
     const actorRole = String(req.user.role || '').trim().toLowerCase();
-    if (!['company', 'admin'].includes(actorRole)) {
+    const isAmbassador = await isVerifiedCampusAmbassador(req.user);
+    if (!['company', 'admin'].includes(actorRole) && !isAmbassador) {
       return res.status(403).json({
         success: false,
-        message: 'Forbidden: Only company or admin accounts can delete internship postings',
+        message: 'Forbidden: Only company, admin, or verified Campus Ambassador accounts can delete internship postings',
       });
     }
 
     const existing = await getInternshipById(req.params.id);
 
-    // Company-level authorization: companies can only delete their own postings
-    if (actorRole === 'company') {
+    // Company/Ambassador-level authorization: can only delete their own postings
+    if (actorRole === 'company' || isAmbassador) {
       const isOwner =
         existing.postedBy && existing.postedBy.toString() === req.user.id.toString();
 

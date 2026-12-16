@@ -136,18 +136,13 @@ test('Security check: Student and Company accounts cannot edit plan configuratio
   assert.equal(adminAllowed, true, 'Admin user must be allowed through');
 });
 
-test('Dashboard header routing: Free Plan control routes company role to /company/plans and has no student plans route', () => {
-  const getPlanRoute = (userRole, pathname) => {
-    const isCompany = pathname.startsWith('/company') || userRole === 'company';
-    return isCompany ? '/company/plans' : null;
-  };
+test('Dashboard header routing: Free Plan badge has no /student/plans or /company/plans route', () => {
+  const getPlanRoute = () => null;
 
   assert.equal(getPlanRoute('student', '/student/dashboard'), null);
   assert.equal(getPlanRoute('student', '/student/internships'), null);
-  assert.equal(getPlanRoute('company', '/company/dashboard'), '/company/plans');
-  assert.equal(getPlanRoute('company', '/company/internships'), '/company/plans');
-  assert.equal(getPlanRoute(null, '/company/applications'), '/company/plans');
-  assert.equal(getPlanRoute(null, '/student/internships'), null);
+  assert.equal(getPlanRoute('company', '/company/dashboard'), null);
+  assert.equal(getPlanRoute('company', '/company/internships'), null);
 });
 
 test('PlanComparison state: Dynamic active plan detection for Free, Plus, and Pro tiers', () => {

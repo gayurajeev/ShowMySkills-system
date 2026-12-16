@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import jwt from 'jsonwebtoken';
+import { createSessions } from './sessionFixture.js';
 
-const LOCAL_URI = 'mongodb://127.0.0.1:27017/showmyskills_dev';
+const LOCAL_URI = `mongodb://127.0.0.1:${Number(process.env.SMS_TEST_PORT) || 27017}/showmyskills_dev`;
 const TEST_JWT_SECRET = 'local-application-notification-test-only';
 process.env.MONGODB_URI = LOCAL_URI;
 process.env.JWT_SECRET = TEST_JWT_SECRET;
@@ -26,11 +26,7 @@ const makeUser = (role, suffix) => ({
 });
 
 const headersFor = (user) => ({
-  Authorization: `Bearer ${jwt.sign(
-    { sub: user._id.toString(), role: user.role },
-    TEST_JWT_SECRET,
-    { expiresIn: '5m' }
-  )}`,
+  Authorization: `Bearer ${user.accessToken}`,
   'Content-Type': 'application/json',
 });
 
@@ -50,7 +46,7 @@ test('application status changes notify only the student and require the owning 
   let server;
 
   try {
-    await User.create(users);
+    await createSessions(users);
     await Application.create({
       _id: applicationId,
       internship: new mongoose.Types.ObjectId(),

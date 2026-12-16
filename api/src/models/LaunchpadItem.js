@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 
 const launchpadItemSchema = new mongoose.Schema(
   {
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref:'User' },
     position: {
       type: String,
       required: true,

@@ -339,9 +339,9 @@ test("User notification list: support replies have distinct subtle visual treatm
 
 test("Dedicated management pages exist and are functional", () => {
   // Admin applications page
-  assert(applicationsPageSource.includes("Admin Access Applications"));
-  assert(applicationsPageSource.includes("handleApprove"));
-  assert(applicationsPageSource.includes("handleConfirmReject"));
+  assert(applicationsPageSource.includes("Admin Applications"));
+  assert(applicationsPageSource.includes("Approve Application"));
+  assert(applicationsPageSource.includes("Reject Application"));
 
   // Tickets page
   assert(ticketsPageSource.includes("Tickets Management"));

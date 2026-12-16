@@ -165,7 +165,7 @@ export const updateExistingInternship = async (req, res, next) => {
     const existing = await getInternshipById(req.params.id);
 
     // Company-level authorization: companies can only manage their own postings
-    if (actorRole === 'company') {
+    if (actorRole === 'company' || isAmbassador) {
       const isOwner =
         existing.postedBy && existing.postedBy.toString() === req.user.id.toString();
 
@@ -178,6 +178,7 @@ export const updateExistingInternship = async (req, res, next) => {
     }
 
     const updateBody = { ...req.body };
+    delete updateBody.postedBy;
     const posterChangedWithoutNewId =
       updateBody.posterImage !== undefined &&
       updateBody.posterImage !== existing.posterImage &&

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';
-import jwt from 'jsonwebtoken';
+import { stubSessions } from './sessionFixture.js';
 import app from '../src/app.js';
 import User from '../src/models/User.js';
 import Application from '../src/models/Application.js';
@@ -369,7 +369,7 @@ test('resume local fallback preserves the file referenced by the saved profile U
   }
 });
 
-test('resume download requires authentication and is limited to the owner or an applicant company', async () => {
+test('resume download requires authentication and is limited to the owner or an applicant company', async (t) => {
   const userAFilename = `user-a-${Date.now()}-12345.pdf`;
   const userBFilename = `user-b-${Date.now()}-67890.pdf`;
   const userAResume = formatFileUrl({}, { filename: userAFilename }, 'resumes');
@@ -391,9 +391,8 @@ test('resume download requires authentication and is limited to the owner or an 
     applicationQueries.push(query);
     return query.company === 'recruiter-company' && query['candidateSnapshot.resumeUrl'] === userAResume;
   };
-  const secret = process.env.JWT_SECRET || 'dev_secret_key_showmyskills_2026';
-  const tokenFor = (sub) => jwt.sign({ sub, role: sub === 'recruiter-company' ? 'company' : 'student' }, secret);
-
+  const issue = stubSessions(t);
+  const tokenFor = sub => issue(sub,sub === 'recruiter-company' ? 'company':'student');
   try {
     await new Promise((resolve) => server.once('listening', resolve));
     const url = `http://127.0.0.1:${server.address().port}/uploads/resumes/${userBFilename}`;
@@ -461,14 +460,14 @@ test('resume download requires authentication and is limited to the owner or an 
   }
 });
 
-test('centralized resume downloads authorize the owner and the associated application company', async () => {
+test('centralized resume downloads authorize the owner and the associated application company', async (t) => {
   const originals = {
     findById: User.findById,
     findOne: Application.findOne,
     downloadFile: storageService.downloadFile,
   };
   const server = app.listen(0, '127.0.0.1');
-  const tokenFor = (sub, role) => jwt.sign({ sub, role }, process.env.JWT_SECRET || 'dev_secret_key_showmyskills_2026');
+  const tokenFor = stubSessions(t);
   const storageReads = [];
   User.findById = (id) => ({
     select: () => ({ lean: async () => id === 'student-a'

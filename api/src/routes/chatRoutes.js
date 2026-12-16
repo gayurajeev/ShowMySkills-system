@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import { chatController, requireVerifiedStudentChatAccess } from '../controllers/chatController.js';
-import { authMiddleware } from '../middleware/authMiddleware.js';
+import { authMiddleware, requireActiveRole } from '../middleware/authMiddleware.js';
 
 const router = Router();
 
-router.use(authMiddleware, requireVerifiedStudentChatAccess);
+router.use(authMiddleware, requireActiveRole('student','company'), requireVerifiedStudentChatAccess);
 
 /**
  * @openapi

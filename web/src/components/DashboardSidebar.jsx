@@ -79,6 +79,7 @@ export default function DashboardSidebar() {
       { label: "Dashboard", href: "/college/dashboard", icon: LayoutDashboard },
       { label: "Students", href: "/college/students", icon: GraduationCap },
       { label: "Internships", href: "/internships", icon: Briefcase },
+      { label: "My Roles", href: "/student/roles", icon: ShieldCheck },
       { label: "Chats", href: "/student/chats", icon: MessageSquare },
     ];
     bottomNavItems = [
@@ -94,7 +95,7 @@ export default function DashboardSidebar() {
       { label: "Verifications", href: "/admin/verifications", icon: CheckCircle },
       { label: "Plans", href: "/admin/plans", icon: Award },
       { label: "Tickets", href: "/admin/tickets", icon: LifeBuoy },
-      { label: "Admin Access", href: "/admin/applications", icon: ShieldCheck },
+      { label: "Role Applications", href: "/admin/applications", icon: ShieldCheck },
       { label: "Analytics", href: "/admin/analytics", icon: BarChart3 },
     ];
     bottomNavItems = [
@@ -103,8 +104,7 @@ export default function DashboardSidebar() {
   } else if (role === "ambassador") {
     topNavItems = [
       { label: "Launchpad Manager", href: "/ambassador/launchpad", icon: Rocket },
-      { label: "Student Internships", href: "/student/internships", icon: Briefcase },
-      { label: "Student Launchpad", href: "/student/launchpad", icon: Award },
+      { label: "Student Portal", href: "/login?role=student", icon: Briefcase },
     ];
     bottomNavItems = [
       { label: "Profile", href: "/profile", icon: User },
@@ -117,6 +117,7 @@ export default function DashboardSidebar() {
       { label: "Internships", href: "/student/internships", icon: Briefcase },
       { label: "Applications", href: "/student/applications", icon: FileText },
       { label: "People", href: "/student/people", icon: Users },
+      { label: "My Roles", href: "/student/roles", icon: ShieldCheck },
       { label: "Chats", href: "/student/chats", icon: MessageSquare },
       { label: "Launchpad", href: "/student/launchpad", icon: Rocket },
     ];

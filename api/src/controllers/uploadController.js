@@ -530,8 +530,8 @@ export const uploadController = {
       successMessage: 'Company background image deleted successfully',
     }),
 
-  // Upload certification proof document to centralized storage
-  handleCertificateUpload: async (req, res, next) => {
+  // Download only the authenticated owner’s or associated applicant’s resume.
+  downloadResume: async (req, res, next) => {
     try {
       let reference;
       let filename = 'resume';
@@ -558,6 +558,16 @@ export const uploadController = {
         return res.sendStatus(403);
       }
 
+      if (!reference.resumeFileId) return res.sendStatus(404);
+      const file = await storageService.downloadFile(reference.resumeFileId);
+      res.setHeader('Cache-Control','private, no-store');
+      res.attachment(filename.replace(/[^a-zA-Z0-9_-]/g, '_') + '.pdf');
+      return res.type('application/pdf').send(file.buffer);
+    } catch(error) { next(error); }
+  },
+
+  handleCertificateUpload: async (req,res,next) => {
+    try {
       const validation = validateUploadedFile(req.file, 'certificate');
       if (!validation.valid) {
         return res.status(validation.statusCode).json({

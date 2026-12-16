@@ -8,7 +8,7 @@ import { User } from "../api/src/models/User.js";
 import { Internship } from "../api/src/models/Internship.js";
 import { Application } from "../api/src/models/Application.js";
 import { VerificationRequest } from "../api/src/models/VerificationRequest.js";
-import { AdminApplication } from "../api/src/models/AdminApplication.js";
+import { RoleApplication } from "../api/src/models/RoleApplication.js";
 import { SupportTicket } from "../api/src/models/SupportTicket.js";
 import { adminController } from "../api/src/controllers/adminController.js";
 
@@ -42,7 +42,7 @@ test("Active Students: counts only students whose recorded graduationYear indica
   const origInternshipCount = Internship.countDocuments;
   const origAppCount = Application.countDocuments;
   const origVerifCount = VerificationRequest.countDocuments;
-  const origAdminAppCount = AdminApplication.countDocuments;
+  const origAdminAppCount = RoleApplication.countDocuments;
   const origTicketCount = SupportTicket.countDocuments;
 
   const currentYear = new Date().getFullYear();
@@ -75,7 +75,7 @@ test("Active Students: counts only students whose recorded graduationYear indica
   Internship.countDocuments = async () => 10;
   Application.countDocuments = async () => 25;
   VerificationRequest.countDocuments = async () => 2;
-  AdminApplication.countDocuments = async () => 1;
+  RoleApplication.countDocuments = async () => 1;
   SupportTicket.countDocuments = async () => 3;
 
   t.after(() => {
@@ -84,7 +84,7 @@ test("Active Students: counts only students whose recorded graduationYear indica
     Internship.countDocuments = origInternshipCount;
     Application.countDocuments = origAppCount;
     VerificationRequest.countDocuments = origVerifCount;
-    AdminApplication.countDocuments = origAdminAppCount;
+    RoleApplication.countDocuments = origAdminAppCount;
     SupportTicket.countDocuments = origTicketCount;
   });
 
@@ -145,7 +145,7 @@ test("Overview metrics: counts companies, open internships, and applications wit
   const origInternshipCount = Internship.countDocuments;
   const origAppCount = Application.countDocuments;
   const origVerifCount = VerificationRequest.countDocuments;
-  const origAdminAppCount = AdminApplication.countDocuments;
+  const origAdminAppCount = RoleApplication.countDocuments;
   const origTicketCount = SupportTicket.countDocuments;
   const origUserFind = User.find;
 
@@ -159,7 +159,7 @@ test("Overview metrics: counts companies, open internships, and applications wit
   };
   Application.countDocuments = async () => 95;
   VerificationRequest.countDocuments = async () => 3;
-  AdminApplication.countDocuments = async () => 2;
+  RoleApplication.countDocuments = async () => 2;
   SupportTicket.countDocuments = async () => 5;
   User.find = () => ({
     select: () => ({
@@ -174,7 +174,7 @@ test("Overview metrics: counts companies, open internships, and applications wit
     Internship.countDocuments = origInternshipCount;
     Application.countDocuments = origAppCount;
     VerificationRequest.countDocuments = origVerifCount;
-    AdminApplication.countDocuments = origAdminAppCount;
+    RoleApplication.countDocuments = origAdminAppCount;
     SupportTicket.countDocuments = origTicketCount;
     User.find = origUserFind;
   });
@@ -202,8 +202,8 @@ test("Overview metrics: counts companies, open internships, and applications wit
 
 test("Queue 1: Admin access applications approval and rejection", async () => {
   // Model checks
-  const statusPath = AdminApplication.schema.path("status");
-  assert.deepEqual([...statusPath.enumValues], ["pending", "approved", "rejected"]);
+  const statusPath = RoleApplication.schema.path("status");
+  assert.deepEqual([...statusPath.enumValues], ["pending", "approved", "rejected", "revoked"]);
 
   // Dashboard component contains approve and reject actions
   assert(dashboardSource.includes("Admin Access Applications"));

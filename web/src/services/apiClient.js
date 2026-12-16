@@ -496,8 +496,8 @@ export const authService = {
     return apiRequest("/auth/forgot-password", "POST", { email });
   },
 
-  resetPassword: async (email, otp, newPassword) => {
-    return apiRequest("/auth/reset-password", "POST", { email, otp, newPassword });
+  resetPassword: async (email, otp, newPassword, token) => {
+    return apiRequest("/auth/reset-password", "POST", { email, otp, newPassword, token });
   },
 };
 
@@ -710,32 +710,16 @@ export const launchpadService = {
   },
 };
 
-export const ambassadorService = {
-  sendCompanyOtp: async (companyEmail) => {
-    return apiRequest("/ambassadors/send-company-otp", "POST", { companyEmail });
-  },
-
-  verifyCompanyOtp: async (companyEmail, otp) => {
-    return apiRequest("/ambassadors/verify-company-otp", "POST", { companyEmail, otp });
-  },
-
-  requestAccess: async (payload) => {
-    return apiRequest("/ambassadors/request", "POST", payload);
-  },
-
-  getMyStatus: async () => {
-    return apiRequest("/ambassadors/me", "GET");
-  },
-
-  listRequests: async (status = "") => {
-    const query = status ? `?status=${encodeURIComponent(status)}` : "";
-    return apiRequest(`/ambassadors/requests${query}`, "GET");
-  },
-
-  reviewRequest: async (id, { status, reviewNote = "" }) => {
-    return apiRequest(`/ambassadors/requests/${id}/review`, "PATCH", { status, reviewNote });
-  },
-};
+export async function switchPortal(role) {
+  if (role === "admin") {
+    window.location.assign("/login?role=admin");
+    return;
+  }
+  const payload = await apiFetch("/auth/switch-role", "POST", { role });
+  tokenStorage.setTokens(payload);
+  storeUserProfile(payload);
+  window.location.assign(payload.activeRole === "student" ? "/student/internships" : "/ambassador/launchpad");
+}
 
 export const adminService = {
   getOverview: async () => {
@@ -815,19 +799,11 @@ export const adminService = {
   },
 
   getAdminApplications: async (status = "pending") => {
-    const endpoint = status && status !== "all"
-      ? `/admin-applications?status=${encodeURIComponent(status)}`
-      : "/admin-applications";
-    return apiFetchWithFallback(endpoint, "GET", null, []);
+    const rows = await apiFetch("/admin/role-applications?role=admin&status=" + status);
+    return rows.map(row => ({ ...row, name:row.userId?.name, email:row.userId?.email, photoUrl:row.userId?.profileIcon }));
   },
-
-  approveAdminApplication: async (appId) => {
-    return apiRequest(`/admin-applications/${appId}/approve`, "POST");
-  },
-
-  rejectAdminApplication: async (appId, reason = "Declined by core admin review") => {
-    return apiRequest(`/admin-applications/${appId}/reject`, "POST", { reason });
-  },
+  approveAdminApplication: id => apiFetch("/admin/role-applications/" + id + "/approve", "POST", { confirmed:true }),
+  rejectAdminApplication: (id, reason) => apiFetch("/admin/role-applications/" + id + "/reject", "POST", { confirmed:true, reason }),
 
   getTickets: async (params = {}) => {
     const queryString = new URLSearchParams(params).toString();

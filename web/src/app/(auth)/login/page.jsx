@@ -24,24 +24,17 @@ const roleConfigs = {
     emailPlaceholder: "company@xyphx.com",
     dashboardRoute: "/company/dashboard",
   },
-  college: {
-    title: "College Log In",
-    tagline: "Improve placement outcomes and manage\nstudent talent with showmyskills.",
-    emailLabel: "College Email Address",
-    emailPlaceholder: "info@xyphx.com",
-    dashboardRoute: "/college/dashboard",
-  },
   ambassador: {
-    title: "Ambassador Log In",
-    tagline: "Manage Launchpad opportunities and\ncampus internships with ShowMySkills",
-    emailLabel: "Student Email Address",
+    title: "Campus Ambassador Log In",
+    tagline: "Use your existing Student account credentials to access the Campus Ambassador portal.",
+    emailLabel: "Email Address",
     emailPlaceholder: "name@xyphx.com",
     dashboardRoute: "/ambassador/launchpad",
   },
   admin: {
     title: "Admin Log In",
-    tagline: "Manage and monitor platform\noutcomes with showmyskills",
-    emailLabel: "Admin Email Address",
+    tagline: "Use your existing Student account credentials to access the Admin portal.",
+    emailLabel: "Email Address",
     emailPlaceholder: "admin@xyphx.com",
     dashboardRoute: "/admin/dashboard",
   },
@@ -66,7 +59,7 @@ function LoginFormContent() {
   const initialRole = searchParams.get("role") || "student";
   
   const [activeRole, setActiveRole] = useState(
-    roleConfigs[initialRole] ? initialRole : "student"
+    Object.hasOwn(roleConfigs, initialRole) ? initialRole : "student"
   );
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -124,7 +117,8 @@ function LoginFormContent() {
       }
       maybeQueueStudentVerificationReminder(res?.data);
       const targetRoute = getUserDashboardPath(res?.data) || config.dashboardRoute;
-      router.push(targetRoute);
+      const apply = searchParams.get("apply");
+      router.push(activeRole === "student" && ["admin","ambassador"].includes(apply) ? "/signup?role=" + apply : targetRoute);
     } catch (err) {
       // Keep browser/network details out of the user-facing form. They are
       // still useful to developers while diagnosing a failed request.
@@ -361,9 +355,9 @@ function LoginFormContent() {
 
         {/* Google SSO Button — Reserves constant height across all tabs */}
         <div
-          aria-hidden={!["student", "company", "ambassador"].includes(activeRole)}
+          aria-hidden={!["student", "company"].includes(activeRole)}
           className={`min-h-[96px] flex flex-col justify-center transition-opacity duration-200 ${
-            ["student", "company", "ambassador"].includes(activeRole)
+            ["student", "company"].includes(activeRole)
               ? "opacity-100"
               : "opacity-0 invisible pointer-events-none"
           }`}
@@ -381,7 +375,7 @@ function LoginFormContent() {
           </div>
 
           {/* Google SSO Button */}
-          {["student", "company", "ambassador"].includes(activeRole) && (
+          {["student", "company"].includes(activeRole) && (
             <GoogleContinue role={activeRole} disabled={loading} onAuthenticated={(user) => router.push(getUserDashboardPath(user))} />
           )}
         </div>
@@ -392,8 +386,8 @@ function LoginFormContent() {
             href={`/signup?role=${activeRole}`}
             className="text-sm text-[#009689] hover:underline"
           >
-            <span className="font-medium text-[#009689]">Don’t have an account? </span>
-            <span className="font-bold text-[#009689]">Sign Up</span>
+            {activeRole === "admin" ? "Apply for Admin Access" : activeRole === "ambassador"
+              ? "Apply for Campus Ambassador Access" : "Don’t have an account? Sign Up"}
           </Link>
         </div>
       </div>

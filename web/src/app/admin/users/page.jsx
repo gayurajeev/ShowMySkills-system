@@ -21,13 +21,15 @@ import {
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
 import StudentRoleTag, { resolveStudentRoleTag } from "@/components/StudentRoleTag";
-import { adminService } from "@/services/apiClient";
+import { adminService, apiFetch } from "@/services/apiClient";
 
-// Account role tabs: strictly All Users, Students, Companies, Admins (No Colleges tab)
+
 const ROLE_TABS = [
   { key: "all", label: "All Users", icon: Users },
   { key: "student", label: "Students", icon: GraduationCap },
   { key: "company", label: "Companies", icon: Building2 },
+  { key: "ambassador", label: "Ambassadors", icon: GraduationCap },
+  { key: "multiple", label: "Multiple roles", icon: Users },
   { key: "admin", label: "Admins", icon: Shield },
 ];
 
@@ -63,7 +65,7 @@ const GRADUATION_YEAR_OPTIONS = [
 function AdminUsersContent() {
   const searchParams = useSearchParams();
   const roleParam = searchParams.get("role")?.toLowerCase();
-  const initialRole = ["student", "company", "admin"].includes(roleParam) ? roleParam : "all";
+  const initialRole = ["student", "company", "admin", "ambassador", "multiple"].includes(roleParam) ? roleParam : "all";
 
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -72,7 +74,7 @@ function AdminUsersContent() {
   // Sync active tab if query parameters change (e.g. from dashboard links or back/forward)
   useEffect(() => {
     const currentParam = searchParams.get("role")?.toLowerCase();
-    if (currentParam && ["student", "company", "admin"].includes(currentParam)) {
+    if (currentParam && ["student", "company", "admin", "ambassador", "multiple"].includes(currentParam)) {
       setActiveRole(currentParam);
       setPage(1);
     } else if (!currentParam || currentParam === "all") {
@@ -144,7 +146,7 @@ function AdminUsersContent() {
             name: u.name || "Unnamed User",
             email: u.email || "",
             phone: u.phone || "",
-            role,
+            role, roles:u.roles, applications:u.applications, accountStatus:u.accountStatus,
             isStudent,
             isCompany,
             isCollege,
@@ -249,6 +251,17 @@ function AdminUsersContent() {
     setSearchQuery("");
     setPage(1);
   };
+
+  async function manage(user, action, value) {
+    const reason = action === 'grant' ? undefined : window.prompt('Reason (10 to 1000 characters)');
+    if (reason === null || !window.confirm(action + ' ' + value + ' for ' + user.email + '?')) return;
+    const status = action === 'set status';
+    try {
+      await apiFetch('/admin/users/' + user.id + (status ? '/status' : '/roles/' + action),
+        'POST',{ confirmed:true, reason, [status ? 'status' : 'role']:value });
+      await fetchUsers();
+    } catch (e) { window.alert(e.message); }
+  }
 
   const isStudentTab = activeRole === "student";
 
@@ -533,8 +546,23 @@ function AdminUsersContent() {
                             {st.role === "student" && <GraduationCap className="w-3.5 h-3.5" />}
                             {st.role === "company" && <Building2 className="w-3.5 h-3.5" />}
                             {st.role === "admin" && <Shield className="w-3.5 h-3.5" />}
-                            <span>{st.role}</span>
+                            <span>{st.roles?.join(', ') || st.role}</span>
                           </span>
+                          {st.roles && <details className="mt-2 text-xs space-y-2">
+                            <summary className="cursor-pointer text-teal-700 font-semibold">Manage access</summary>
+                            {st.isStudent && ['admin','ambassador'].map(role => {
+                              const assigned = st.roles.includes(role);
+                              const status = st.applications?.find(a => a.requestedRole === role)?.status;
+                              const action = assigned ? 'revoke' : 'grant';
+                              return <div key={role} className="capitalize">{role} · {status || (assigned ? 'approved' : 'not applied')}
+                                {!['rejected','revoked'].includes(status) && <button className="ml-2 text-teal-700 font-bold capitalize"
+                                  onClick={() => manage(st,action,role)}>{action}</button>}
+                              </div>;
+                            })}
+                            <p>Account · {st.accountStatus}</p>
+                            {['active','disabled','suspended'].filter(s => s !== st.accountStatus).map(s =>
+                              <button key={s} className="mr-2 text-teal-700" onClick={() => manage(st,'set status',s)}>Set {s}</button>)}
+                          </details>}
                         </td>
 
                         {/* Role-Specific Details (Missing fields omitted cleanly) */}

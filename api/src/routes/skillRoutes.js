@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { skillController } from '../controllers/skillController.js';
-import { authMiddleware } from '../middleware/authMiddleware.js';
+import { authMiddleware, requireActiveRole } from '../middleware/authMiddleware.js';
 import { submissionRateLimiter } from '../middleware/security.js';
 
 const router = Router();
@@ -61,7 +61,7 @@ router.get('/', skillController.list);
  *       401:
  *         description: Unauthorized - Bearer token required
  */
-router.get('/my-submissions', authMiddleware, skillController.mySubmissions);
+router.get('/my-submissions', authMiddleware, requireActiveRole('student'), skillController.mySubmissions);
 
 /**
  * @openapi
@@ -94,7 +94,7 @@ router.get('/my-submissions', authMiddleware, skillController.mySubmissions);
  *       404:
  *         description: Assessment not found
  */
-router.get('/:id', authMiddleware, skillController.getForTaking);
+router.get('/:id', authMiddleware, requireActiveRole('student'), skillController.getForTaking);
 
 /**
  * @openapi
@@ -144,6 +144,6 @@ router.get('/:id', authMiddleware, skillController.getForTaking);
  *                     passed: { type: boolean, example: true }
  *                     badgeAwarded: { type: string, example: 'Certified React Specialist' }
  */
-router.post('/:id/submit', authMiddleware, submissionRateLimiter, skillController.submit);
+router.post('/:id/submit', authMiddleware, requireActiveRole('student'), submissionRateLimiter, skillController.submit);
 
 export default router;

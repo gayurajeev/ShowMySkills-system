@@ -3,18 +3,17 @@
 import { useEffect, useState } from "react";
 import { authService, tokenStorage } from "@/services/apiClient";
 
-const roles = ["student", "company", "college", "admin"];
+const roles = ["student", "company", "admin", "ambassador"];
 
 export function getUserRole(user) {
-  const role = String(user?.role || user?.user?.role || "").toLowerCase();
+  const role = String(user?.activeRole || user?.role || user?.user?.role || "").toLowerCase();
   return roles.includes(role) ? role : null;
 }
 
 export function getUserDashboardPath(user) {
-  if (String(user?.loginAs || user?.user?.loginAs || "").toLowerCase() === "ambassador") {
-    return "/ambassador/launchpad";
-  }
   switch (getUserRole(user)) {
+    case "ambassador":
+      return "/ambassador/launchpad";
     case "student":
       return "/student/internships";
     case "company":
@@ -61,7 +60,7 @@ export function useAuth() {
     const loadCachedUser = () => {
       try {
         const stored = localStorage.getItem("user");
-        if (stored) setUser(JSON.parse(stored));
+        setUser(stored ? JSON.parse(stored) : null);
       } catch (err) {
         console.error("Failed to read the cached user:", err);
       }
@@ -74,7 +73,7 @@ export function useAuth() {
     }
 
     authService.getCurrentUser().then((currentUser) => {
-      if (isMounted && currentUser) {
+      if (isMounted) {
         setUser(currentUser);
       }
     }).catch((err) => {

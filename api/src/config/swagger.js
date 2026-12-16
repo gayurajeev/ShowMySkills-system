@@ -32,7 +32,7 @@ const options = {
 ### ShowMySkills — Student Skills Verification & Internship Marketplace API
 
 An open-source, production-grade Express REST API powering the ShowMySkills platform.
-Features role-based access control (Student, Company, College, Admin), ATS job applications, skill benchmark challenge assessments, real-time messaging, and multi-tier security.
+Features role-based access control (Student, Company, Campus Ambassador, Admin), ATS job applications, skill benchmark challenge assessments, real-time messaging, and multi-tier security.
 
 ---
 
@@ -101,7 +101,7 @@ Features role-based access control (Student, Company, College, Admin), ATS job a
       },
       {
         name: 'Admin Application',
-        description: 'Multi-step email OTP verification and credential application workflow for authorized admin access.',
+        description: 'Student applications and administrative role decisions.',
       },
       {
         name: 'File Uploads',
@@ -168,9 +168,12 @@ Features role-based access control (Student, Company, College, Admin), ATS job a
             phone: { type: 'string', example: '+1-555-0199' },
             role: {
               type: 'string',
-              enum: ['student', 'company', 'college', 'admin'],
+              enum: ['student', 'company', 'ambassador', 'admin'],
               example: 'student',
             },
+            accountType: {type:'string',enum:['individual','company']},
+            roles: {type:'array',items:{type:'string'}},
+            activeRole: {type:'string',enum:['student','company','ambassador','admin']},
             roleTag: {
               type: 'string',
               enum: ['Student', 'Contributor', 'Promoter', 'Ambassador', 'Maintainer', 'Admin'],

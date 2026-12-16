@@ -19,8 +19,8 @@ import Application from './models/Application.js';
 import userRoutes from './routes/userRoutes.js';
 import internshipRoutes from './routes/internshipRoutes.js';
 import internshipActionRoutes from './routes/internshipActionRoutes.js';
-import adminApplicationRoutes from './routes/adminApplicationRoutes.js';
-import ambassadorRoutes from './routes/ambassadorRoutes.js';
+import { applications } from './routes/roleRoutes.js';
+
 import applicationRoutes from './routes/applicationRoutes.js';
 import launchpadRoutes from './routes/launchpadRoutes.js';
 import chatRoutes from './routes/chatRoutes.js';
@@ -214,10 +214,7 @@ apiRouter.use('/chats', chatRoutes);
 // Admin Governance & Moderation: /api/admin/*
 apiRouter.use('/admin', adminRoutes);
 
-// Admin Application Legacy Route (preserving compatibility)
-apiRouter.use('/admin-applications', adminApplicationRoutes);
-apiRouter.use('/admin/applications', adminApplicationRoutes);
-apiRouter.use('/ambassadors', ambassadorRoutes);
+apiRouter.use('/role-applications', applications);
 
 // Verification Requests: /api/verifications/*
 apiRouter.use('/verifications', verificationRoutes);
@@ -266,14 +263,14 @@ app.use((err, req, res, next) => {
   monitoringService.recordError({
     id: req.id,
     method: req.method,
-    path: req.originalUrl || req.url,
+    path: req.path,
     status: statusCode,
-    message: err.message,
-    stack: err.stack,
+    message: req.path.startsWith('/api/auth/') ? 'Authentication request failed' : err.message,
+    stack: req.path.startsWith('/api/auth/') ? undefined : err.stack,
   });
 
   if (!isProduction) {
-    console.error(`[Error] ${req.method} ${req.url}:`, err.stack || err.message);
+    console.error(`[Error] ${req.method} ${req.path}:`, err.stack || err.message);
   }
 
   // Detect technical database/socket driver errors to prevent leaking internal infrastructure details

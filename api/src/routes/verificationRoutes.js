@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { verificationController } from '../controllers/verificationController.js';
-import { authMiddleware } from '../middleware/authMiddleware.js';
+import { authMiddleware, requireActiveRole } from '../middleware/authMiddleware.js';
 import { submissionRateLimiter } from '../middleware/security.js';
 import {
   handleStudentIdMultiUpload,
@@ -67,9 +67,9 @@ const optionalStudentIdUpload = (req, res, next) => {
  *       401:
  *         description: Unauthorized - Bearer token required
  */
-router.post('/submit', submissionRateLimiter, optionalStudentIdUpload, verificationController.submit);
-router.get('/my-status', verificationController.getMyStatus);
+router.post('/submit', requireActiveRole('student','company'), submissionRateLimiter, optionalStudentIdUpload, verificationController.submit);
+router.get('/my-status', requireActiveRole('student','company'), verificationController.getMyStatus);
 router.get('/:id/document', verificationController.getDocument);
-router.delete('/:id', verificationController.permanentDelete);
+router.delete('/:id', requireActiveRole('admin'), verificationController.permanentDelete);
 
 export default router;

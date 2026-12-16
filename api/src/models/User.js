@@ -1,5 +1,13 @@
 import mongoose from 'mongoose';
 
+export function validRoles(type, roles) {
+  if (!Array.isArray(roles) || new Set(roles).size !== roles.length) return false;
+  if (type === 'company') return roles.length === 1 && roles[0] === 'company';
+  return type === 'individual' && roles.includes('student') &&
+    roles.every(role => ['student', 'admin', 'ambassador'].includes(role));
+}
+
+
 const projectSchema = new mongoose.Schema(
   {
     id: { type: String },
@@ -105,6 +113,16 @@ const userSchema = new mongoose.Schema(
       unique: true,
       sparse: true,
     },
+    accountType: { type: String, enum: ['individual', 'company'], required: true, immutable: true },
+    roles: { type: [String], default: undefined, required: true, validate: {
+      validator(values) { return validRoles(this.accountType, values); },
+      message: 'Invalid account role combination',
+    } },
+    accountStatus: { type: String, enum: ['active','suspended','disabled'], default: 'active', required: true },
+    authVersion: { type: Number, default: 0 },
+    verificationAttempts: { type: Number, default: 0, select: false },
+    resetAttempts: { type: Number, default: 0, select: false },
+    // Compatibility projection for profile and directory readers. Never grants access.
     role: {
       type: String,
       enum: ['student', 'company', 'college', 'admin'],
@@ -119,7 +137,7 @@ const userSchema = new mongoose.Schema(
     },
     ambassadorStatus: {
       type: String,
-      enum: ['none', 'pending', 'approved', 'rejected'],
+      enum: ['none', 'pending', 'approved', 'rejected', 'revoked'],
       default: 'none',
     },
     ambassadorCompanyName: {
@@ -434,6 +452,9 @@ const userSchema = new mongoose.Schema(
     refreshTokens: [
       {
         token: { type: String, required: true },
+        activeRole: String,
+        authenticatedAt: Date,
+        mfa: Boolean,
         expiresAt: { type: Date, required: true },
         createdAt: { type: Date, default: Date.now },
       },
@@ -444,6 +465,8 @@ const userSchema = new mongoose.Schema(
   }
 );
 
+userSchema.index({ 'refreshTokens.token':1 },{ sparse:true });
+userSchema.index({ roles:1, accountStatus:1 });
 userSchema.index({
   name: 'text',
   college: 'text',
@@ -453,6 +476,7 @@ userSchema.index({
 
 // Normalize legacy/case-variant community tags on document saves.
 userSchema.pre('validate', function normalizeLegacyRoleTag() {
+  if (this.accountType) this.role = this.accountType === 'company' ? 'company' : 'student';
   const canonicalTags = {
     student: 'Student',
     contributor: 'Contributor',

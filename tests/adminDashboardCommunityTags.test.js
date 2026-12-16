@@ -63,7 +63,7 @@ test("Every student defaults to Student and unsupported tags normalize safely", 
     "Users & Handles must normalize missing and legacy tags before displaying them"
   );
 
-  const legacyStudent = new User({
+  const legacyStudent = new User({ accountType:"individual",roles:["student"],
     name: "Legacy Student",
     email: "legacy-dashboard@example.edu",
     phone: "1000000003",

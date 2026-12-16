@@ -7,7 +7,7 @@ Thank you for contributing to **ShowMySkills**, an open-source skill verificatio
 - `api/` — Express.js + Mongoose REST API
 - `web/` — Next.js 16 (App Router) + Tailwind CSS frontend
 - `tests/` — Monorepo integration and unit tests
-- `nginx/` — Production reverse-proxy configuration
+- `deploy/` — Production deployment guide and host reverse-proxy example
 - `docs/` — Architecture, API, setup, and email documentation
 
 ## Local Development (Without Docker)

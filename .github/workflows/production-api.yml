@@ -33,5 +33,5 @@ jobs:
         run: |
           test -r "$COMPOSE_ENV"
           docker compose --project-name showmyskills-production --env-file "$COMPOSE_ENV" -f compose.production.yml config --quiet
-          docker compose --project-name showmyskills-production --env-file "$COMPOSE_ENV" -f compose.production.yml up -d --build --wait --wait-timeout 180
+          docker compose --project-name showmyskills-production --env-file "$COMPOSE_ENV" -f compose.production.yml up -d --build --wait --wait-timeout 180 --remove-orphans
           curl --fail --silent --show-error --retry 6 --retry-all-errors --max-time 10 https://api.showmyskills.xyphx.com/api/health > /dev/null

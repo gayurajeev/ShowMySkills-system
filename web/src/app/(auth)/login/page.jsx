@@ -15,7 +15,7 @@ const roleConfigs = {
     tagline: "Show your skills. Discover your\nopportunities.",
     emailLabel: "Email Address",
     emailPlaceholder: "you@university.edu",
-    illustration: "/SignIn/StudentLogin.png",
+    illustration: "",
     dashboardRoute: "/student/internships",
   },
   company: {
@@ -183,11 +183,11 @@ function LoginFormContent() {
           </Link>
 
           {/* Dynamic Headings */}
-          <div className="mb-4">
-            <h1 className="text-white font-bold text-2xl sm:text-3xl lg:text-[28px] leading-tight mb-2">
+          <div className="mb-4 min-h-[92px]">
+            <h1 className="text-white font-bold text-2xl sm:text-3xl lg:text-[28px] leading-tight mb-2 transition-opacity duration-200">
               {config.title}
             </h1>
-            <p className="text-white/95 font-medium text-sm sm:text-base lg:text-[17px] leading-relaxed whitespace-pre-line">
+            <p className="text-white/95 font-medium text-sm sm:text-base lg:text-[17px] leading-relaxed whitespace-pre-line transition-opacity duration-200">
               {config.tagline}
             </p>
           </div>
@@ -195,18 +195,32 @@ function LoginFormContent() {
 
         {/* Illustration with Subtle Shadow Ellipse */}
         <div className="relative w-full max-w-[420px] mx-auto mt-auto pt-2 flex flex-col items-center">
-          <img
-            src={config.illustration}
-            alt={`${activeRole} illustration`}
-            className="w-full max-h-[300px] object-contain drop-shadow-md relative z-10"
-          />
+          <div className="relative w-full h-[220px] sm:h-[260px] lg:h-[300px]">
+            {["student", "company", "admin"].map((roleKey) => {
+              const roleItem = roleConfigs[roleKey];
+              const isCurrent =
+                activeRole === roleKey ||
+                (activeRole === "college" && roleKey === "company");
+              return (
+                <img
+                  key={roleKey}
+                  src={roleItem.illustration}
+                  alt={`${roleKey} illustration`}
+                  aria-hidden={!isCurrent}
+                  className={`absolute inset-0 w-full h-full object-contain drop-shadow-md z-10 transition-opacity duration-300 ${
+                    isCurrent ? "opacity-100" : "opacity-0 pointer-events-none"
+                  }`}
+                />
+              );
+            })}
+          </div>
           {/* Bottom Ellipse Shadow */}
           <div className="w-[85%] h-3 bg-black/15 rounded-full blur-[6px] mt-[-8px] z-0" />
         </div>
       </div>
 
       {/* ──── Right Side: Floating White Form Card ──── */}
-      <div className="w-full lg:w-[620px] rounded-[28px] sm:rounded-[36px] bg-white shadow-[16px_20px_50px_rgba(0,0,0,0.18)] p-6 sm:p-8 lg:p-10 relative flex flex-col justify-between z-20">
+      <div className="w-full lg:w-[620px] lg:min-h-[580px] rounded-[28px] sm:rounded-[36px] bg-white shadow-[16px_20px_50px_rgba(0,0,0,0.18)] p-6 sm:p-8 lg:p-10 relative flex flex-col justify-between z-20 transition-all duration-300">
         {/* Top Header Row with Back Button & Role Switcher */}
         <div className="flex items-center justify-between gap-4 mb-3">
 
@@ -356,25 +370,32 @@ function LoginFormContent() {
           </div>
         </form>
 
-        {/* Google SSO Button — Enabled for Student and Company, removed for Admin */}
-        {["student", "company"].includes(activeRole) && (
-          <>
-            {/* Divider */}
-            <div className="relative my-4">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-[#D1D5DC]" />
-              </div>
-              <div className="relative flex justify-center text-xs">
-                <span className="bg-white px-3 text-[#6A7282] font-normal">
-                  Or continue with
-                </span>
-              </div>
+        {/* Google SSO Button — Enabled for Student and Company, smoothly collapsed for Admin */}
+        <div
+          aria-hidden={!["student", "company"].includes(activeRole)}
+          className={`transition-all duration-300 overflow-hidden ${
+            ["student", "company"].includes(activeRole)
+              ? "max-h-[120px] opacity-100"
+              : "max-h-0 opacity-0 pointer-events-none"
+          }`}
+        >
+          {/* Divider */}
+          <div className="relative my-4">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-[#D1D5DC]" />
             </div>
+            <div className="relative flex justify-center text-xs">
+              <span className="bg-white px-3 text-[#6A7282] font-normal">
+                Or continue with
+              </span>
+            </div>
+          </div>
 
-            {/* Google SSO Button */}
-              <GoogleContinue role={activeRole} disabled={loading} onAuthenticated={(user) => router.push(getUserDashboardPath(user))} />
-          </>
-        )}
+          {/* Google SSO Button */}
+          {["student", "company"].includes(activeRole) && (
+            <GoogleContinue role={activeRole} disabled={loading} onAuthenticated={(user) => router.push(getUserDashboardPath(user))} />
+          )}
+        </div>
 
         {/* Bottom Toggle Link to Signup */}
         <div className="text-center pt-4">

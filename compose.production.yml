@@ -10,7 +10,6 @@ services:
     volumes:
       - mongo-data:/data/db
       - ./deploy/mongo-init.js:/docker-entrypoint-initdb.d/app.js:ro
-    networks: [database]
     healthcheck:
       test: ["CMD-SHELL", "mongosh --quiet -u \"$$MONGO_INITDB_ROOT_USERNAME\" -p \"$$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --eval 'quit(db.adminCommand({ping: 1}).ok === 1 ? 0 : 1)'"]
       interval: 10s
@@ -21,27 +20,30 @@ services:
     build: ./api
     restart: unless-stopped
     init: true
+    ports:
+      - "127.0.0.1:5000:5000"
     environment:
       NODE_ENV: production
       PORT: 5000
       MONGODB_URI: mongodb://${MONGO_APP_USER:?required}:${MONGO_APP_PASSWORD:?required}@mongodb:27017/showmyskills?authSource=showmyskills
       JWT_SECRET: ${JWT_SECRET:?required}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?required}
-      API_BASE_URL: https://api.showmyskills.xyphx.com/api
-      CLIENT_URL: https://showmyskills.xyphx.com
-      ALLOWED_ORIGINS: https://showmyskills.xyphx.com
+      API_BASE_URL: ${API_BASE_URL:?required}
+      APP_URL: ${APP_URL:?required}
+      CLIENT_URL: ${APP_URL:?required}
+      ALLOWED_ORIGINS: ${APP_URL:?required}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?required}
       OFFICIAL_ADMIN_EMAIL: admin@showmyskills.xyphx.com
       SINGLE_ADMIN_MODE: "true"
-      STORAGE_BASE_URL: https://storage.xyphx.com
+      STORAGE_BASE_URL: ${STORAGE_BASE_URL:?required}
       STORAGE_PRODUCT_ID: ${STORAGE_PRODUCT_ID:?required}
       STORAGE_PRODUCT_KEY: ${STORAGE_PRODUCT_KEY:?required}
       STORAGE_PRODUCT_SECRET: ${STORAGE_PRODUCT_SECRET:?required}
-      BREVO_API_KEY: ${BREVO_API_KEY:?required}
-      BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:?required}
+      RESEND_API_KEY: ${RESEND_API_KEY:?required}
+      EMAIL_FROM: ${EMAIL_FROM:?required}
     depends_on:
       mongodb:
         condition: service_healthy
-    networks: [database, edge]
     volumes:
       - uploads:/app/uploads
     healthcheck:
@@ -51,24 +53,12 @@ services:
       retries: 5
       start_period: 30s
     stop_grace_period: 30s
-  gateway:
-    image: caddy:2-alpine
-    restart: unless-stopped
-    ports: ["80:80", "443:443"]
-    networks: [edge]
-    volumes:
-      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data
-      - caddy-config:/config
-    depends_on:
-      api:
-        condition: service_healthy
 networks:
-  database:
-    internal: true
-  edge: {}
+  default:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.252.0.0/24
 volumes:
   mongo-data:
   uploads:
-  caddy-data:
-  caddy-config:

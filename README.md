@@ -105,7 +105,7 @@ ShowMySkills-system/
 │       └── ci.yml             # Automated CI (API tests, Web build, npm audit)
 ├── api/                       # Express.js REST API, Mongoose models, Resend + HBS emails
 ├── web/                       # Next.js 16 App Router frontend
-├── nginx/                     # Production Nginx reverse-proxy config
+├── deploy/                    # Production deployment guide and host proxy example
 ├── tests/                     # Monorepo integration & security regression tests
 ├── docs/                      # Architecture, setup, and email notification docs
 ├── audit/                     # Production readiness & security audit reports
@@ -143,13 +143,7 @@ Replace `<YOUR_GITHUB_REPOSITORY_URL>` with the actual repository URL.
 
 ### 2. Configure Environment Variables
 
-Create the required environment files using the provided examples, if available.
-
-```bash
-cp .env.example .env
-```
-
-Configure the required variables for the frontend, backend, and database.
+For local development, use the API defaults and set `NEXT_PUBLIC_API_URL=http://localhost:5000/api` in the frontend environment if needed. For deployment, use the root `.env.example` and the [production deployment guide](deploy/README.md).
 
 Do not commit `.env` files containing credentials, API keys, or other secrets.
 
@@ -167,10 +161,12 @@ npm run web:dev
 - **Backend API:** `http://localhost:5000/api`
 - **Health Check:** `http://localhost:5000/api/health`
 
-#### Option B: Docker Compose
+#### Option B: Docker Compose for the API and MongoDB
 
 ```bash
 docker compose up -d --build
+npm ci
+npm run web:dev
 ```
 
 Check the running containers:
@@ -191,7 +187,7 @@ Stop the application:
 docker compose down
 ```
 
-The application will be available at the local addresses configured in Docker Compose.
+Open the frontend at `http://localhost:3000` and the API at `http://localhost:5000/api`.
 
 ---
 
@@ -220,7 +216,7 @@ For production, configure secrets through GitHub Actions secrets or the appropri
 
 ## 🐳 Running with Docker
 
-Docker Compose provides a convenient way to run the application and its supporting services in a consistent environment.
+Docker Compose runs the API and MongoDB. Run the frontend locally with `npm run web:dev` or deploy the static build to Cloudflare Pages. See the [production guide](deploy/README.md) for the college server.
 
 ```bash
 docker compose up -d --build
@@ -270,7 +266,7 @@ If your Docker configuration uses the ports shown below, the local endpoints are
 | Backend API | `http://localhost:5000/api` |
 | Swagger UI | `http://localhost:5000/api/docs` |
 
-These ports must match the actual mappings in `docker-compose.yml`. When using Nginx, the public-facing local URL may instead be a single proxy address.
+Compose publishes the API to localhost on port 5000. The frontend uses its own development server on port 3000.
 
 ---
 

@@ -11,7 +11,6 @@ import {
   User,
   Settings,
   HelpCircle,
-  Info,
   FileText,
   CheckCircle,
   BarChart3,
@@ -60,7 +59,6 @@ export default function DashboardSidebar() {
       { label: "Launchpad", href: "/launchpad", icon: Rocket },
     ];
     bottomNavItems = [
-      { label: "About Us", href: "/about", icon: Info },
       { label: "Help & Support", href: "/help", icon: HelpCircle },
     ];
   } else if (role === "company") {
@@ -73,7 +71,6 @@ export default function DashboardSidebar() {
     ];
     bottomNavItems = [
       { label: "Company Profile", href: "/company/profile", icon: Building2 },
-      { label: "About Us", href: "/about", icon: Info },
       { label: "Settings", href: "/settings", icon: Settings },
       { label: "Help & Support", href: "/help", icon: HelpCircle },
     ];
@@ -86,7 +83,6 @@ export default function DashboardSidebar() {
     ];
     bottomNavItems = [
       { label: "College Profile", href: "/college/profile", icon: Building2 },
-      { label: "About Us", href: "/about", icon: Info },
       { label: "Settings", href: "/settings", icon: Settings },
       { label: "Help & Support", href: "/help", icon: HelpCircle },
     ];
@@ -102,7 +98,6 @@ export default function DashboardSidebar() {
       { label: "Analytics", href: "/admin/analytics", icon: BarChart3 },
     ];
     bottomNavItems = [
-      { label: "About Us", href: "/about", icon: Info },
       { label: "Settings", href: "/settings", icon: Settings },
     ];
   } else if (role === "student") {
@@ -116,7 +111,6 @@ export default function DashboardSidebar() {
     ];
     bottomNavItems = [
       { label: "Profile", href: "/profile", icon: User },
-      { label: "About Us", href: "/about", icon: Info },
       { label: "Settings", href: "/settings", icon: Settings },
       { label: "Help & Support", href: "/help", icon: HelpCircle },
     ];

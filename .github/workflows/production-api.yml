@@ -1,9 +1,7 @@
 name: Deploy production API
 
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
+  push:
     branches: [production]
   workflow_dispatch:
 
@@ -15,26 +13,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  verify:
+    if: github.ref == 'refs/heads/production'
+    uses: ./.github/workflows/ci.yml
+
   deploy:
-    if: >-
-      (github.event_name == 'workflow_run' &&
-       github.event.workflow_run.event == 'push' &&
-       github.event.workflow_run.head_branch == 'production' &&
-       github.event.workflow_run.conclusion == 'success') ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/production')
+    if: github.ref == 'refs/heads/production'
+    needs: verify
     environment: production
     runs-on: [self-hosted, linux, showmyskills-production]
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: refs/heads/production
           persist-credentials: false
-      - name: Require the tested production revision
-        if: github.event_name == 'workflow_run'
-        env:
-          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: test "$(git rev-parse HEAD)" = "$TESTED_SHA"
       - name: Deploy and wait for health checks
         env:
           COMPOSE_ENV: /etc/showmyskills/production.env

@@ -15,20 +15,18 @@ const signupRoleConfigs = {
     nameLabel: "Full Name",
     namePlaceholder: "e.g. Tara Joshi",
     emailLabel: "Email Address",
-    emailPlaceholder: "you@university.edu",
+    emailPlaceholder: "name@xyphx.com",
     hasWebsite: false,
-    illustration: "/Signup/Student.png",
     dashboardRoute: "/student/internships",
   },
   company: {
     title: "Company Sign up",
     tagline: "Select the candidates as per your\nrequirements with showmyskills",
     nameLabel: "Company Name",
-    namePlaceholder: "e.g. XYZ Company",
+    namePlaceholder: "e.g. XyphX",
     emailLabel: "Office Email Address",
-    emailPlaceholder: "hello@xyzcompany.com",
+    emailPlaceholder: "company@xyphx.com",
     hasWebsite: false,
-    illustration: "/Signup/Company.png",
     dashboardRoute: "/company/dashboard",
   },
   college: {
@@ -37,10 +35,9 @@ const signupRoleConfigs = {
     nameLabel: "College Name",
     namePlaceholder: "e.g. National Institute of Technology",
     emailLabel: "College Email Address",
-    emailPlaceholder: "admin@college.edu",
+    emailPlaceholder: "admin@xyphx.com",
     hasWebsite: true,
-    websitePlaceholder: "e.g. https://university.edu",
-    illustration: "/Signup/Company.png",
+    websitePlaceholder: "e.g. https://xyphx.com",
     dashboardRoute: "/college/dashboard",
   },
   admin: {
@@ -49,9 +46,8 @@ const signupRoleConfigs = {
     nameLabel: "Applicant Full Name",
     namePlaceholder: "e.g. Jordan Hayes",
     emailLabel: "Applicant Email Address",
-    emailPlaceholder: "admin.applicant@domain.com",
+    emailPlaceholder: "admin@xyphx.com",
     hasWebsite: false,
-    illustration: "/Signup/Admin.png",
     dashboardRoute: "/admin/dashboard",
   },
 };
@@ -1009,8 +1005,8 @@ function SignupFormContent() {
 
   return (
     <div className="w-full max-w-[1240px] bg-[#4B9C93] relative flex flex-col lg:flex-row items-center justify-between gap-8 lg:gap-12">
-      {/* ──── Left Side: Branding & Illustration ──── */}
-      <div className="w-full lg:w-[440px] flex flex-col justify-between self-stretch z-10 py-2">
+      {/* ──── Left Side: Branding ──── */}
+      <div className="w-full lg:w-[440px] flex flex-col justify-center z-10 py-2">
         <div>
           <Link href="/" className="inline-flex items-center gap-3.5 group mb-6">
             <img
@@ -1031,24 +1027,6 @@ function SignupFormContent() {
               {config.tagline}
             </p>
           </div>
-        </div>
-
-        {/* Illustration */}
-        <div
-          className={`relative w-full max-w-[420px] 2xl:max-w-[840px] mx-auto lg:ml-0 lg:mr-auto mt-4 lg:mt-2 mb-auto pt-2 flex flex-col items-center ${
-            activeRole === "admin"
-              ? "lg:-translate-x-[102px]"
-              : activeRole === "company"
-              ? "lg:-translate-x-[178px] lg:translate-y-[210px]"
-              : "lg:-translate-x-[178px] lg:translate-y-[186px]"
-          }`}
-        >
-          <img
-            src={config.illustration}
-            alt={`${activeRole} illustration`}
-            className="w-full max-h-[380px] object-contain drop-shadow-md relative z-10 scale-[1.5] origin-top"
-          />
-          <div className="w-[85%] h-3 bg-black/15 rounded-full blur-[6px] mt-[-8px] z-0" />
         </div>
       </div>
 
@@ -1275,7 +1253,7 @@ function SignupFormContent() {
                           setIsEmailVerified(false);
                           setVerificationToken("");
                         }}
-                        placeholder="you@domain.com"
+                        placeholder="admin@xyphx.com"
                         className="flex-1 h-[40px] px-3.5 rounded-lg border border-[#DADADA] bg-[#F9FAFB] text-xs sm:text-sm text-[#1F2937] placeholder:text-[#4A5565]/70 focus:outline-none focus:border-[#4B9C93] focus:bg-white disabled:bg-gray-100 disabled:text-gray-500"
                       />
                       <button
@@ -1648,7 +1626,7 @@ function SignupFormContent() {
                         id="student-email-input"
                         value={email}
                         onChange={(e) => handleStudentEmailChange(e.target.value)}
-                        placeholder="you@university.edu"
+                        placeholder="name@xyphx.com"
                         className="flex-1 bg-transparent text-xs sm:text-sm text-[#1F2937] placeholder:text-[#4A5565]/80 focus:outline-none min-w-0"
                       />
                       {!studentEmailVerified && (

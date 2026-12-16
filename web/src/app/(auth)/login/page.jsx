@@ -14,32 +14,28 @@ const roleConfigs = {
     title: "Student  Log In",
     tagline: "Show your skills. Discover your\nopportunities.",
     emailLabel: "Email Address",
-    emailPlaceholder: "you@university.edu",
-    illustration: "",
+    emailPlaceholder: "name@xyphx.com",
     dashboardRoute: "/student/internships",
   },
   company: {
     title: "Company Log In",
     tagline: "Find the talent that brings your\nnext big idea to life.",
     emailLabel: "Office Email Address",
-    emailPlaceholder: "hello@xyzcompany.com",
-    illustration: "/SignIn/CompanyLogin.png",
+    emailPlaceholder: "company@xyphx.com",
     dashboardRoute: "/company/dashboard",
   },
   college: {
     title: "College Log In",
     tagline: "Improve placement outcomes and manage\nstudent talent with showmyskills.",
     emailLabel: "College Email Address",
-    emailPlaceholder: "admin@college.edu",
-    illustration: "/SignIn/CompanyLogin.png",
+    emailPlaceholder: "info@xyphx.com",
     dashboardRoute: "/college/dashboard",
   },
   admin: {
     title: "Admin Log In",
     tagline: "Manage and monitor platform\noutcomes with showmyskills",
     emailLabel: "Admin Email Address",
-    emailPlaceholder: "admin@showmyskills.com",
-    illustration: "/SignIn/AdminLogin.png",
+    emailPlaceholder: "admin@xyphx.com",
     dashboardRoute: "/admin/dashboard",
   },
 };
@@ -167,8 +163,8 @@ function LoginFormContent() {
 
   return (
     <div className="w-full max-w-[1240px] bg-[#4B9C93] relative flex flex-col lg:flex-row items-center justify-between gap-8 lg:gap-12">
-      {/* ──── Left Side: Branding & Role Illustration ──── */}
-      <div className="w-full lg:w-[440px] flex flex-col justify-between self-stretch z-10 py-2">
+      {/* ──── Left Side: Branding ──── */}
+      <div className="w-full lg:w-[440px] flex flex-col justify-center z-10 py-2">
         <div>
           {/* Logo & Platform Name */}
           <Link href="/" className="inline-flex items-center gap-3.5 group mb-6">
@@ -191,31 +187,6 @@ function LoginFormContent() {
               {config.tagline}
             </p>
           </div>
-        </div>
-
-        {/* Illustration with Subtle Shadow Ellipse */}
-        <div className="relative w-full max-w-[420px] mx-auto mt-auto pt-2 flex flex-col items-center">
-          <div className="relative w-full h-[220px] sm:h-[260px] lg:h-[300px]">
-            {["student", "company", "admin"].map((roleKey) => {
-              const roleItem = roleConfigs[roleKey];
-              const isCurrent =
-                activeRole === roleKey ||
-                (activeRole === "college" && roleKey === "company");
-              return (
-                <img
-                  key={roleKey}
-                  src={roleItem.illustration}
-                  alt={`${roleKey} illustration`}
-                  aria-hidden={!isCurrent}
-                  className={`absolute inset-0 w-full h-full object-contain drop-shadow-md z-10 transition-opacity duration-300 ${
-                    isCurrent ? "opacity-100" : "opacity-0 pointer-events-none"
-                  }`}
-                />
-              );
-            })}
-          </div>
-          {/* Bottom Ellipse Shadow */}
-          <div className="w-[85%] h-3 bg-black/15 rounded-full blur-[6px] mt-[-8px] z-0" />
         </div>
       </div>
 

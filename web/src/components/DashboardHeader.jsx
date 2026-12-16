@@ -73,7 +73,9 @@ export default function DashboardHeader({
 
   const handlePlanClick = () => {
     const isCompany = pathname.startsWith("/company") || user?.role === "company";
-    router.push(isCompany ? "/company/plans" : "/student/plans");
+    if (isCompany) {
+      router.push("/company/plans");
+    }
   };
 
   const notifRef = useRef(null);
@@ -478,16 +480,14 @@ export default function DashboardHeader({
         ) : (
           /* Default: Student Role */
           <>
-            {/* Free Plan Badge - displays toast on click */}
-            <button
-              type="button"
-              onClick={handlePlanClick}
+            {/* Free Plan Badge */}
+            <span
               id="header-plan-badge"
-              className="inline-flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-semibold text-[#4B9C93] bg-[#E6F7F3] hover:bg-[#d8f3ec] border border-[#4B9C93]/20 rounded-full px-2.5 sm:px-3.5 py-1 sm:py-1.5 transition-colors cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-semibold text-[#4B9C93] bg-[#E6F7F3] border border-[#4B9C93]/20 rounded-full px-2.5 sm:px-3.5 py-1 sm:py-1.5 shrink-0"
             >
               <Rocket className="w-3 h-3 text-[#4B9C93]" />
               <span>Free Plan</span>
-            </button>
+            </span>
 
             {/* Wishlist Button */}
             <Link
@@ -602,17 +602,12 @@ export default function DashboardHeader({
                     <div className="text-[11px] text-gray-500 truncate">
                       {user?.email || "Account Active"}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowProfileMenu(false);
-                        handlePlanClick();
-                      }}
-                      className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-bold text-[#4B9C93] bg-[#E6F7F3] hover:bg-[#d8f3ec] px-2 py-0.5 rounded-full cursor-pointer transition-colors"
+                    <span
+                      className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-bold text-[#4B9C93] bg-[#E6F7F3] px-2 py-0.5 rounded-full"
                     >
                       <Rocket className="w-2.5 h-2.5" />
                       Free Plan Active
-                    </button>
+                    </span>
                   </div>
 
                   {/* Menu Links */}

@@ -1665,7 +1665,7 @@ export const userService = {
   },
 
   searchUsers: async ({ search = '', role = 'student', roleTag, college, skill, page = 1, limit = 20 }) => {
-    const filter = { role };
+    const filter = { role, completionPercentage: { $gte: 100 } };
 
     if (roleTag && roleTag !== 'All') {
       filter.roleTag = roleTag;

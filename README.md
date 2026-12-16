@@ -143,13 +143,7 @@ Replace `<YOUR_GITHUB_REPOSITORY_URL>` with the actual repository URL.
 
 ### 2. Configure Environment Variables
 
-Create the required environment files using the provided examples, if available.
-
-```bash
-cp .env.example .env
-```
-
-Configure the required variables for the frontend, backend, and database.
+For local development, use the API defaults and set `NEXT_PUBLIC_API_URL=http://localhost:5000/api` in the frontend environment if needed. For deployment, use the root `.env.example` and the [production deployment guide](deploy/README.md).
 
 Do not commit `.env` files containing credentials, API keys, or other secrets.
 

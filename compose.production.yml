@@ -28,17 +28,19 @@ services:
       MONGODB_URI: mongodb://${MONGO_APP_USER:?required}:${MONGO_APP_PASSWORD:?required}@mongodb:27017/showmyskills?authSource=showmyskills
       JWT_SECRET: ${JWT_SECRET:?required}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?required}
-      API_BASE_URL: https://api.showmyskills.xyphx.com/api
-      CLIENT_URL: https://showmyskills.xyphx.com
-      ALLOWED_ORIGINS: https://showmyskills.xyphx.com
+      API_BASE_URL: ${API_BASE_URL:?required}
+      APP_URL: ${APP_URL:?required}
+      CLIENT_URL: ${APP_URL:?required}
+      ALLOWED_ORIGINS: ${APP_URL:?required}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?required}
       OFFICIAL_ADMIN_EMAIL: admin@showmyskills.xyphx.com
       SINGLE_ADMIN_MODE: "true"
-      STORAGE_BASE_URL: https://storage.xyphx.com
+      STORAGE_BASE_URL: ${STORAGE_BASE_URL:?required}
       STORAGE_PRODUCT_ID: ${STORAGE_PRODUCT_ID:?required}
       STORAGE_PRODUCT_KEY: ${STORAGE_PRODUCT_KEY:?required}
       STORAGE_PRODUCT_SECRET: ${STORAGE_PRODUCT_SECRET:?required}
-      BREVO_API_KEY: ${BREVO_API_KEY:?required}
-      BREVO_SENDER_EMAIL: ${BREVO_SENDER_EMAIL:?required}
+      RESEND_API_KEY: ${RESEND_API_KEY:?required}
+      EMAIL_FROM: ${EMAIL_FROM:?required}
     depends_on:
       mongodb:
         condition: service_healthy

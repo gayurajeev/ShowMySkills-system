@@ -5,7 +5,7 @@ The Cloudflare Pages project serves `showmyskills.xyphx.com`. The college server
 ## College server
 
 1. Install Docker Engine and Compose v2 on Linux. Compose runs the API and MongoDB on the `10.252.0.0/24` bridge. Check that this subnet is free on the host and use one Compose stack per host. The API listens on host `127.0.0.1:5000`. Configure the host HTTPS proxy to forward the API hostname to that address. If using Caddy on the host, use [the host Caddyfile](Caddyfile) and allow inbound TCP 80 and 443 for certificate issuance. Point the API DNS record at the college server.
-2. Copy `.env.production.example` to `/etc/showmyskills/production.env` and restrict file access to the deployment account. Use URI-safe alphanumeric Mongo credentials and distinct random JWT secrets. Use the rotated storage credentials as `STORAGE_PRODUCT_KEY` and `STORAGE_PRODUCT_SECRET` along with the provisioned `STORAGE_PRODUCT_ID`. Add a Brevo API key and verified sender. Store these values on the college server.
+2. Copy `.env.example` to `/etc/showmyskills/production.env` and restrict file access to the deployment account. Fill in the blank settings. Use randomly generated alphanumeric Mongo passwords and distinct JWT secrets. Compose builds the Mongo URI for its own database. Supply the provisioned storage product ID, rotated storage credentials, a Resend API key, and an email sender on a verified domain.
 3. From the checkout, bring up the stack and bootstrap the production account interactively.
 
 ```bash
@@ -25,6 +25,6 @@ The bootstrap account is `admin@showmyskills.xyphx.com` and requires a unique pa
 
 ## Cloudflare Pages
 
-Connect the existing GitHub repository and set its production branch to `production`. Set the root directory to the repository root, the build command to `npm run web:build`, and the output directory to `web/out`. Set `NODE_VERSION=22` and `NEXT_PUBLIC_API_URL=https://api.showmyskills.xyphx.com/api` in production build settings. Attach the frontend custom domain and disable previews connected to the production API. Cloudflare's Git integration deploys pushes to the production branch.
+Connect the existing GitHub repository and set its production branch to `production`. Set the root directory to the repository root, the build command to `npm run web:build`, and the output directory to `web/out`. Set `NODE_VERSION=22` and copy the two `NEXT_PUBLIC_*` settings from `.env.example` into Cloudflare. Attach the frontend custom domain and disable previews connected to the production API. Cloudflare's Git integration deploys pushes to the production branch.
 
 Google sign-in uses the configured web client and Google Identity Services popup. The frontend origin must be authorized in Google Cloud. This flow does not require a client secret or callback redirect URI. After deployment, test Student and Company sign-in, including the verification step on an account with two-factor authentication enabled.

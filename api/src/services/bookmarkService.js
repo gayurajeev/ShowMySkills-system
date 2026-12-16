@@ -24,6 +24,12 @@ export const bookmarkService = {
 
   // Toggle saving a star candidate (for recruiters)
   toggleCandidate: async (userId, candidateId) => {
+    if (String(userId) === String(candidateId)) {
+      const error = new Error('You cannot star your own profile.');
+      error.statusCode = 400;
+      throw error;
+    }
+
     const existing = await Bookmark.findOne({
       user: userId,
       itemType: 'candidate',

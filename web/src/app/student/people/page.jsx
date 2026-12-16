@@ -30,6 +30,7 @@ import StudentRoleTag, {
   STUDENT_ROLE_TAGS,
   resolveStudentRoleTag,
 } from "@/components/StudentRoleTag";
+import { useAuth } from "@/hooks/useAuth";
 import { bookmarkService, peopleService, tokenStorage } from "@/services/apiClient";
 
 const portfolioHref = (id) => `/people/profile?id=${encodeURIComponent(id)}`;
@@ -39,11 +40,12 @@ export default function StudentPeoplePage({
   title = "Community & Innovators",
   subtitle = "Discover verified student engineers, contributors, and campus peers",
 }) {
+  const { user: currentUser } = useAuth();
+  const currentUserId = currentUser?._id || currentUser?.id ? String(currentUser._id || currentUser.id) : null;
   const [candidates, setCandidates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedRole, setSelectedRole] = useState("all");
-  const [minScore, setMinScore] = useState(0);
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [starredIds, setStarredIds] = useState(new Set());
   const [selectedCandidate, setSelectedCandidate] = useState(null);
@@ -94,7 +96,6 @@ export default function StudentPeoplePage({
             college: u.college || "",
             department: u.branch || u.course || "",
             location: u.location || "",
-            score: u.reputationScore ?? u.score ?? 0,
             avatar: u.profileIcon || `https://ui-avatars.com/api/?name=${encodeURIComponent(u.name || "Student")}&background=4B9C93&color=fff&size=180`,
             skills: rawSkills.slice(0, 2),
             allSkills: rawSkills,
@@ -151,6 +152,10 @@ export default function StudentPeoplePage({
   const toggleStar = async (id, name, event = null) => {
     if (guardGuestProfileAction("star", { id, name }, event)) return;
     const candidateId = String(id);
+    if (currentUserId && candidateId === currentUserId) {
+      showToast("You cannot star your own profile.");
+      return;
+    }
     const wasStarred = starredIds.has(candidateId) || starredIds.has(id);
     setStarredIds((prev) => {
       const next = new Set(prev);
@@ -197,10 +202,6 @@ export default function StudentPeoplePage({
       if (selectedRole !== "all" && c.role.toLowerCase() !== selectedRole.toLowerCase()) {
         return false;
       }
-      // Score filter
-      if (c.score < minScore) {
-        return false;
-      }
       // Search query
       if (!searchQuery.trim()) return true;
       const q = searchQuery.toLowerCase();
@@ -211,11 +212,10 @@ export default function StudentPeoplePage({
         c.department.toLowerCase().includes(q) ||
         c.location.toLowerCase().includes(q) ||
         c.tag?.toLowerCase().includes(q) ||
-        c.allSkills.some((s) => s.toLowerCase().includes(q)) ||
-        c.score.toString().includes(q)
+        c.allSkills.some((s) => s.toLowerCase().includes(q))
       );
     });
-  }, [candidates, searchQuery, selectedRole, minScore]);
+  }, [candidates, searchQuery, selectedRole]);
 
   const pageCount = Math.max(1, Math.ceil(filteredCandidates.length / 6));
   const currentPage = Math.min(visiblePage, pageCount);
@@ -241,7 +241,7 @@ export default function StudentPeoplePage({
     return () => observer.disconnect();
   }, [navigationMode, loading, pageError, visibleCount]);
 
-  useEffect(() => setVisiblePage(1), [searchQuery, selectedRole, minScore]);
+  useEffect(() => setVisiblePage(1), [searchQuery, selectedRole]);
 
   // Unique roles for filter dropdown
   const uniqueRoles = useMemo(() => {
@@ -281,7 +281,7 @@ export default function StudentPeoplePage({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search candidates by skill, college, score..."
+                placeholder="Search candidates by skill, college, role..."
                 className="w-full bg-transparent pl-2.5 sm:pl-4 pr-2 text-xs sm:text-[15px] font-medium text-[#101828] placeholder:text-[#67727A]/80 focus:outline-none"
               />
               {searchQuery && (
@@ -302,7 +302,7 @@ export default function StudentPeoplePage({
                 onClick={() => setShowFilterModal(!showFilterModal)}
                 aria-label="Filter candidates"
                 className={`w-11 h-11 sm:w-16 sm:h-16 rounded-full border-2 border-[#E5E6E5] bg-white flex items-center justify-center shrink-0 cursor-pointer shadow-xs hover:border-[#4B9C93] hover:bg-[#F8FAFC] transition-all ${
-                  showFilterModal || selectedRole !== "all" || minScore > 0 ? "border-[#4B9C93] ring-2 ring-[#4B9C93]/20" : ""
+                  showFilterModal || selectedRole !== "all" ? "border-[#4B9C93] ring-2 ring-[#4B9C93]/20" : ""
                 }`}
               >
                 <SlidersHorizontal className="w-4 h-4 sm:w-6 sm:h-6 text-[#292D32]" strokeWidth={2} />
@@ -347,23 +347,6 @@ export default function StudentPeoplePage({
                           ))}
                         </select>
                       </div>
-
-                      {/* Minimum Score */}
-                      <div>
-                        <div className="flex items-center justify-between text-xs font-semibold text-gray-700 mb-1.5">
-                          <span>Min Verification Score</span>
-                          <span className="text-[#4B9C93] font-bold">{minScore} pts</span>
-                        </div>
-                        <input
-                          type="range"
-                          min="0"
-                          max="85"
-                          step="5"
-                          value={minScore}
-                          onChange={(e) => setMinScore(Number(e.target.value))}
-                          className="w-full accent-[#4B9C93] cursor-pointer"
-                        />
-                      </div>
                     </div>
 
                     <div className="pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
@@ -371,7 +354,6 @@ export default function StudentPeoplePage({
                         type="button"
                         onClick={() => {
                           setSelectedRole("all");
-                          setMinScore(0);
                         }}
                         className="text-xs font-semibold text-gray-500 hover:text-gray-800 px-3 py-1.5 cursor-pointer"
                       >
@@ -392,7 +374,7 @@ export default function StudentPeoplePage({
           </div>
 
           {/* Active filter pills */}
-          {(selectedRole !== "all" || minScore > 0 || searchQuery) && (
+          {(selectedRole !== "all" || searchQuery) && (
             <div className="flex flex-wrap items-center gap-2 mt-3">
               <span className="text-xs text-gray-500 font-medium">Active filters:</span>
               {searchQuery && (
@@ -411,20 +393,11 @@ export default function StudentPeoplePage({
                   </button>
                 </span>
               )}
-              {minScore > 0 && (
-                <span className="inline-flex items-center gap-1 text-xs bg-[#CCFBF1] text-[#0D9488] font-medium px-2.5 py-1 rounded-full">
-                  Score ≥ {minScore}
-                  <button onClick={() => setMinScore(0)} className="hover:text-red-500">
-                    <X className="w-3 h-3" />
-                  </button>
-                </span>
-              )}
               <button
                 type="button"
                 onClick={() => {
                   setSearchQuery("");
                   setSelectedRole("all");
-                  setMinScore(0);
                 }}
                 className="text-xs text-[#4B9C93] hover:underline font-semibold ml-2 cursor-pointer"
               >
@@ -488,7 +461,6 @@ export default function StudentPeoplePage({
                 onClick={() => {
                   setSearchQuery("");
                   setSelectedRole("all");
-                  setMinScore(0);
                 }}
                 className="px-5 py-2.5 bg-[#4B9C93] text-white text-xs font-semibold rounded-xl hover:bg-[#3d837b] transition-colors"
               >
@@ -498,7 +470,8 @@ export default function StudentPeoplePage({
           ) : (
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 lg:gap-6">
               {shownCandidates.map((candidate) => {
-                const isStarred = starredIds.has(candidate.id);
+                const isStarred = starredIds.has(String(candidate.id));
+                const isOwnProfile = Boolean(currentUserId && String(candidate.id) === currentUserId);
 
                 return (
                   <div
@@ -522,12 +495,6 @@ export default function StudentPeoplePage({
                           }}
                           className="w-14 h-14 sm:w-[90px] sm:h-[90px] rounded-xl object-cover bg-slate-100 border border-slate-100"
                         />
-                        <div className="h-5 px-2 py-0.5 rounded-md bg-[#CCFBF1] flex items-center justify-center gap-1">
-                          <Star className="w-3.5 h-3.5 fill-[#5CA59D] text-[#5CA59D]" />
-                          <span className="text-[10px] font-bold text-[#0D9488] leading-none">
-                            {candidate.score + (isStarred ? 1 : 0)}
-                          </span>
-                        </div>
                       </div>
 
                       {/* Info Block */}
@@ -542,23 +509,25 @@ export default function StudentPeoplePage({
                               <StudentRoleTag tag={candidate.tag} size="xs" />
                             )}
                           </div>
-                          <button
-                            type="button"
-                            onClick={(event) => toggleStar(candidate.id, candidate.name, event)}
-                            aria-label={isStarred ? "Remove star" : "Give star to candidate"}
-                            title={isStarred ? "Starred" : "Give star"}
-                            className={`w-7 h-7 rounded-full border flex items-center justify-center transition-all cursor-pointer shrink-0 ${
-                              isStarred
-                                ? "border-amber-400 bg-amber-400 text-white shadow-xs"
-                                : "border-[#00BBA7] bg-[#F8FAFC] text-[#64748B] hover:text-amber-500 hover:border-amber-400 hover:bg-amber-50/50"
-                            }`}
-                          >
-                            <Star
-                              className={`w-3.5 h-3.5 ${
-                                isStarred ? "fill-white text-white" : "stroke-[2]"
+                          {!isOwnProfile && (
+                            <button
+                              type="button"
+                              onClick={(event) => toggleStar(candidate.id, candidate.name, event)}
+                              aria-label={isStarred ? "Remove star" : "Give star to candidate"}
+                              title={isStarred ? "Starred" : "Give star"}
+                              className={`w-7 h-7 rounded-full border flex items-center justify-center transition-all cursor-pointer shrink-0 ${
+                                isStarred
+                                  ? "border-amber-400 bg-amber-400 text-white shadow-xs"
+                                  : "border-[#00BBA7] bg-[#F8FAFC] text-[#64748B] hover:text-amber-500 hover:border-amber-400 hover:bg-amber-50/50"
                               }`}
-                            />
-                          </button>
+                            >
+                              <Star
+                                className={`w-3.5 h-3.5 ${
+                                  isStarred ? "fill-white text-white" : "stroke-[2]"
+                                }`}
+                              />
+                            </button>
+                          )}
                         </div>
 
                         {/* Role / Title */}
@@ -614,14 +583,16 @@ export default function StudentPeoplePage({
 
                       {/* Chat & View Portfolio Buttons */}
                       <div className="flex items-center gap-2 self-end sm:self-auto shrink-0 w-full sm:w-auto">
-                        <Link
-                          href={`${chatPath}?user=${candidate.id}&name=${encodeURIComponent(candidate.name)}`}
-                          onClick={(event) => guardGuestProfileAction("chat", candidate, event)}
-                          className="flex-1 sm:flex-none justify-center px-3 sm:px-3.5 py-1.5 rounded-lg bg-[#4B9C93] hover:bg-[#3d867e] text-white text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs whitespace-nowrap"
-                        >
-                          <MessageSquare className="w-3.5 h-3.5" />
-                          <span>Chat</span>
-                        </Link>
+                        {!isOwnProfile && (
+                          <Link
+                            href={`${chatPath}?user=${candidate.id}&name=${encodeURIComponent(candidate.name)}`}
+                            onClick={(event) => guardGuestProfileAction("chat", candidate, event)}
+                            className="flex-1 sm:flex-none justify-center px-3 sm:px-3.5 py-1.5 rounded-lg bg-[#4B9C93] hover:bg-[#3d867e] text-white text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs whitespace-nowrap"
+                          >
+                            <MessageSquare className="w-3.5 h-3.5" />
+                            <span>Chat</span>
+                          </Link>
+                        )}
                         <Link
                           href={portfolioHref(candidate.id)}
                           onClick={(event) => guardGuestProfileAction("portfolio", candidate, event)}
@@ -688,12 +659,6 @@ export default function StudentPeoplePage({
                     {selectedCandidate.tag && (
                       <StudentRoleTag tag={selectedCandidate.tag} size="sm" />
                     )}
-                    <div className="h-5 px-2 rounded-md bg-[#CCFBF1] flex items-center gap-1">
-                      <Star className="w-3 h-3 fill-[#5CA59D] text-[#5CA59D]" />
-                      <span className="text-[10px] font-bold text-[#0D9488]">
-                        {selectedCandidate.score + (starredIds.has(selectedCandidate.id) ? 1 : 0)}
-                      </span>
-                    </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 mt-0.5">
                     <p className="text-xs font-semibold text-[#4B9C93]">
@@ -808,28 +773,32 @@ export default function StudentPeoplePage({
 
             {/* Modal Footer */}
             <div className="pt-4 border-t border-gray-100 flex items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={(event) => {
-                  toggleStar(selectedCandidate.id, selectedCandidate.name, event);
-                }}
-                className={`px-4 py-2 border rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-                  starredIds.has(selectedCandidate.id)
-                    ? "border-amber-400 bg-amber-50 text-amber-700"
-                    : "border-gray-200 text-gray-700 hover:bg-gray-50"
-                }`}
-              >
-                <Star
-                  className={`w-3.5 h-3.5 ${
-                    starredIds.has(selectedCandidate.id)
-                      ? "fill-amber-500 text-amber-500"
-                      : ""
+              {!(currentUserId && String(selectedCandidate.id) === currentUserId) ? (
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    toggleStar(selectedCandidate.id, selectedCandidate.name, event);
+                  }}
+                  className={`px-4 py-2 border rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    starredIds.has(String(selectedCandidate.id))
+                      ? "border-amber-400 bg-amber-50 text-amber-700"
+                      : "border-gray-200 text-gray-700 hover:bg-gray-50"
                   }`}
-                />
-                <span>
-                  {starredIds.has(selectedCandidate.id) ? "Starred" : "Give Star"}
-                </span>
-              </button>
+                >
+                  <Star
+                    className={`w-3.5 h-3.5 ${
+                      starredIds.has(String(selectedCandidate.id))
+                        ? "fill-amber-500 text-amber-500"
+                        : ""
+                    }`}
+                  />
+                  <span>
+                    {starredIds.has(String(selectedCandidate.id)) ? "Starred" : "Give Star"}
+                  </span>
+                </button>
+              ) : (
+                <div />
+              )}
 
               <div className="flex items-center gap-2">
                 <button
@@ -848,14 +817,16 @@ export default function StudentPeoplePage({
                   <Share2 className="w-3.5 h-3.5" />
                   <span>Share</span>
                 </button>
-                <Link
-                  href={`${chatPath}?user=${selectedCandidate.id}&name=${encodeURIComponent(selectedCandidate.name)}`}
-                  onClick={(event) => guardGuestProfileAction("chat", selectedCandidate, event)}
-                  className="px-5 py-2 bg-[#4B9C93] hover:bg-[#3d837b] text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 cursor-pointer"
-                >
-                  <MessageSquare className="w-4 h-4" />
-                  <span>Chat</span>
-                </Link>
+                {!(currentUserId && String(selectedCandidate.id) === currentUserId) && (
+                  <Link
+                    href={`${chatPath}?user=${selectedCandidate.id}&name=${encodeURIComponent(selectedCandidate.name)}`}
+                    onClick={(event) => guardGuestProfileAction("chat", selectedCandidate, event)}
+                    className="px-5 py-2 bg-[#4B9C93] hover:bg-[#3d837b] text-white rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <MessageSquare className="w-4 h-4" />
+                    <span>Chat</span>
+                  </Link>
+                )}
               </div>
             </div>
           </div>

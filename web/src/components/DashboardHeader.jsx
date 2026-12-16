@@ -319,13 +319,21 @@ export default function DashboardHeader({
                 }}
                 id="header-avatar-btn"
                 aria-label="Open company profile"
-                className="w-9 h-9 rounded-full bg-[#1F2937] text-white flex items-center justify-center text-xs font-bold cursor-pointer hover:ring-2 hover:ring-gray-700/30 transition-all shadow-xs"
+                className="w-9 h-9 rounded-full bg-[#1F2937] text-white flex items-center justify-center text-xs font-bold cursor-pointer hover:ring-2 hover:ring-gray-700/30 transition-all shadow-xs overflow-hidden"
               >
-                {user?.companyProfile?.companyName
-                  ? user.companyProfile.companyName.charAt(0).toUpperCase()
-                  : user?.name
-                  ? user.name.charAt(0).toUpperCase()
-                  : "CO"}
+                {user?.companyProfile?.logo || user?.profileIcon ? (
+                  <img
+                    src={user.companyProfile?.logo || user.profileIcon}
+                    alt={user?.companyProfile?.companyName || user?.name || "Company Logo"}
+                    className="w-full h-full object-cover"
+                  />
+                ) : user?.companyProfile?.companyName ? (
+                  user.companyProfile.companyName.charAt(0).toUpperCase()
+                ) : user?.name ? (
+                  user.name.charAt(0).toUpperCase()
+                ) : (
+                  "CO"
+                )}
               </button>
               <button
                 type="button"

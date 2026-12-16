@@ -498,6 +498,11 @@ export const userService = {
       }
       await verifyTwoFactorChallenge(user, 'login', challengeId, code);
     }
+    const googlePicture =
+      typeof identity.picture === 'string' && identity.picture.trim().startsWith('https://')
+        ? identity.picture.trim().slice(0, 1024)
+        : '';
+
     if (user) {
       if (!user.googleSubject) {
         const linked = await User.updateOne(
@@ -506,6 +511,15 @@ export const userService = {
         if (!linked.matchedCount && !await User.exists({ _id: user._id, googleSubject: subject })) {
           throw error('This account is already linked to a different Google account.', 409);
         }
+        user.googleSubject = subject;
+      }
+      if (!user.profileIcon && googlePicture) {
+        user.profileIcon = googlePicture;
+        user.completionPercentage = calculateProfileCompletion(user.toObject());
+        await User.updateOne(
+          { _id: user._id },
+          { $set: { profileIcon: user.profileIcon, completionPercentage: user.completionPercentage } }
+        );
       }
     } else {
       const name = String(identity.name || '').trim().slice(0, 200) || email.split('@')[0];
@@ -513,6 +527,7 @@ export const userService = {
         name, email, role, googleSubject: subject, emailVerified: true,
         password: await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10),
         roleTag: role === 'student' ? 'Student' : null,
+        ...(googlePicture ? { profileIcon: googlePicture } : {}),
         ...(role === 'company' ? { companyProfile: { companyName: name } } : {}),
       };
       try {

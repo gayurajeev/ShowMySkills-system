@@ -322,6 +322,44 @@ async function applyPasswordChangeIfRequested(userId, data, existingUser = null)
   if (!result.modifiedCount) fail('SESSION_REVOKED','Please log in again.',401);
 }
 
+async function ensureLegacyMultiRoleFields(user) {
+  if (!user) return user;
+  const hasRoles = Array.isArray(user.roles) && user.roles.length > 0;
+  if (hasRoles && user.accountType && user.accountStatus && Number.isFinite(user.authVersion)) {
+    return user;
+  }
+
+  const legacyRole = String(user.role || '').trim().toLowerCase();
+  if (!['student', 'company', 'admin'].includes(legacyRole)) {
+    return user;
+  }
+
+  const accountType = user.accountType || (legacyRole === 'company' ? 'company' : 'individual');
+  let roles = hasRoles ? user.roles : [];
+  if (!roles.length) {
+    if (legacyRole === 'company') {
+      roles = ['company'];
+    } else if (legacyRole === 'admin') {
+      roles = ['student', 'admin'];
+    } else {
+      roles = user.ambassadorStatus === 'approved' ? ['student', 'ambassador'] : ['student'];
+    }
+  }
+  const accountStatus = user.accountStatus || 'active';
+  const authVersion = Number.isFinite(user.authVersion) ? user.authVersion : 1;
+
+  await User.updateOne(
+    { _id: user._id },
+    { $set: { accountType, roles, accountStatus, authVersion } }
+  );
+
+  user.accountType = accountType;
+  user.roles = roles;
+  user.accountStatus = accountStatus;
+  user.authVersion = authVersion;
+  return user;
+}
+
 export const userService = {
   authenticate: async (email, password, role = null, factor = {}) => {
     if (!email || !password) {
@@ -375,6 +413,7 @@ export const userService = {
       throw error;
     }
 
+    await ensureLegacyMultiRoleFields(user);
     const activeRole = role ?? user.role;
     authorize(user, activeRole);
     const admin = activeRole === 'admin';
@@ -404,6 +443,7 @@ export const userService = {
     if (!user) {
       const existing = await User.findOne({ email }).select('+googleSubject +twoFactorConfirmedAt');
       if (existing) {
+        await ensureLegacyMultiRoleFields(existing);
         if (!existing.roles?.includes(targetAccountRole)) {
           throw error('Choose the account type you registered with.', 403);
         }
@@ -414,7 +454,10 @@ export const userService = {
         user = existing;
       }
     }
-    if (user) authorize(user, targetAccountRole);
+    if (user) {
+      await ensureLegacyMultiRoleFields(user);
+      authorize(user, targetAccountRole);
+    }
     if (user?.twoFactorEnabled && user.twoFactorConfirmedAt) {
       if (!challengeId) {
         return { requiresTwoFactor: true, ...await issueTwoFactorChallenge(user, 'login') };

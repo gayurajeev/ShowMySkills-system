@@ -1,0 +1,41 @@
+name: Deploy production Web
+
+on:
+  push:
+    branches: [production]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  deployments: write
+
+concurrency:
+  group: production-web
+  cancel-in-progress: false
+
+jobs:
+  deploy-web:
+    name: Build & Deploy Cloudflare Pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build static web export
+        run: npm run web:build
+        env:
+          NEXT_PUBLIC_API_URL: https://api.showmyskills.xyphx.com/api
+          NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${{ secrets.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '151749810186-rh96r1afb7q99c4be02uje6hbl7ck79m.apps.googleusercontent.com' }}
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy web/out --project-name=showmyskills-system --branch=production

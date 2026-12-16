@@ -3,7 +3,7 @@ FROM node:22-alpine
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev && npm cache clean --force && mkdir -p uploads && chown node:node uploads
+RUN npm ci --omit=dev --legacy-peer-deps && npm cache clean --force && mkdir -p uploads && chown node:node uploads
 
 COPY --chown=node:node src ./src
 

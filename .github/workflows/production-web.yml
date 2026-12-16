@@ -16,6 +16,7 @@ concurrency:
 jobs:
   deploy-web:
     name: Build & Deploy Cloudflare Pages
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

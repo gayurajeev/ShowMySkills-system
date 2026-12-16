@@ -164,12 +164,12 @@ function LoginFormContent() {
 
   return (
     <div className="w-full max-w-[1240px] bg-[#4B9C93] relative flex flex-col lg:flex-row items-center justify-between gap-8 lg:gap-12">
-      {/* ──── Left Side: Illustration Only ──── */}
-      <div className="w-full lg:w-[460px] flex items-center justify-center z-10 py-2">
+      {/* ──── Left Side: Illustration Only (hidden on mobile, larger on laptop/desktop) ──── */}
+      <div className="hidden lg:flex lg:w-[500px] xl:w-[560px] items-center justify-center z-10 py-2">
         <img
           src="/auth-illustration.png"
           alt="ShowMySkills portfolio and career growth illustration"
-          className="w-full max-w-[440px] h-auto max-h-[520px] object-contain"
+          className="w-full max-w-[520px] xl:max-w-[560px] h-auto max-h-[620px] object-contain"
         />
       </div>
 

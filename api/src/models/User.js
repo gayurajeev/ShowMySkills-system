@@ -117,6 +117,26 @@ const userSchema = new mongoose.Schema(
       enum: ['Student', 'Contributor', 'Promoter', 'Ambassador', 'Maintainer', 'Admin'],
       default: 'Student',
     },
+    ambassadorStatus: {
+      type: String,
+      enum: ['none', 'pending', 'approved', 'rejected'],
+      default: 'none',
+    },
+    ambassadorCompanyName: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    ambassadorCompanyEmail: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      default: '',
+    },
+    ambassadorCompanyEmailVerified: {
+      type: Boolean,
+      default: false,
+    },
     displayOrder: {
       type: Number,
       default: 0,

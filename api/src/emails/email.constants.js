@@ -3,6 +3,7 @@ export const EMAIL_BRAND = Object.freeze({
   SENDER_NAME: 'ShowMySkills',
   SENDER_EMAIL: 'noreply@xyphx.com',
   DEFAULT_FROM: 'ShowMySkills <noreply@xyphx.com>',
+  SUPPORT_EMAIL: 'support@xyphx.com',
   WEBSITE_URL: 'https://showmyskills.xyphx.com',
   LOGO_URL: 'https://showmyskills.xyphx.com/logo.png',
 });
@@ -19,6 +20,7 @@ export const EMAIL_TEMPLATES = Object.freeze({
   ROLE_CHANGED: 'role-changed',
   OTP_GENERIC: 'otp-generic',
   ADMIN_APPLICATION_APPROVED: 'admin-application-approved',
+  SUPPORT_INQUIRY: 'support-inquiry',
 });
 
 export const EMAIL_SUBJECTS = Object.freeze({
@@ -34,4 +36,5 @@ export const EMAIL_SUBJECTS = Object.freeze({
   OTP_GENERIC: 'ShowMySkills Verification Code',
   ADMIN_OFFICIAL_OTP: 'ShowMySkills Admin Access Request - Official Authorization Code',
   ADMIN_APPLICATION_APPROVED: 'Your ShowMySkills Admin Access Application has been Approved',
+  SUPPORT_INQUIRY: 'New Support Inquiry',
 });

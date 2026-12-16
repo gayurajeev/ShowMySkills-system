@@ -11,6 +11,9 @@ export function getUserRole(user) {
 }
 
 export function getUserDashboardPath(user) {
+  if (String(user?.loginAs || user?.user?.loginAs || "").toLowerCase() === "ambassador") {
+    return "/ambassador/launchpad";
+  }
   switch (getUserRole(user)) {
     case "student":
       return "/student/internships";

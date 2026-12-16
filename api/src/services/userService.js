@@ -36,6 +36,7 @@ const AUTHENTICATED_PROFILE_FIELDS = [
   'name email phone role roleTag displayOrder headline bio dob location profileIcon',
   'college course branch graduationYear graduationYearVerified graduationYearVerifiedAt experienceLevel',
   'studentVerificationStatus pendingVerificationActionCount',
+  'ambassadorStatus ambassadorCompanyName ambassadorCompanyEmail ambassadorCompanyEmailVerified',
   'skills primarySkills interests projects certifications achievements metrics reputationScore topPercentile',
   'completionPercentage resumeUrl resumeFileId portfolioUrl githubUrl linkedinUrl openToWorkMessage',
   'companyProfile collegeProfile notificationPreferences privacyPreferences createdAt updatedAt',
@@ -429,10 +430,33 @@ export const userService = {
       throw error;
     }
 
+    let loginAs = null;
     if (role) {
       const expectedRole = String(role).trim().toLowerCase();
       const actualRole = String(user.role || '').trim().toLowerCase();
-      if (actualRole !== expectedRole) {
+      if (expectedRole === 'ambassador') {
+        if (actualRole !== 'student') {
+          const error = new Error(
+            'Only verified student accounts can log in as Campus Ambassador.'
+          );
+          error.statusCode = 403;
+          error.code = 'ROLE_MISMATCH';
+          throw error;
+        }
+        const isApprovedAmbassador =
+          user.ambassadorStatus === 'approved' || user.roleTag === 'Ambassador';
+        if (!isApprovedAmbassador) {
+          const message =
+            user.ambassadorStatus === 'pending'
+              ? 'Your Campus Ambassador request is pending admin verification.'
+              : 'Your account is not verified as a Campus Ambassador yet. Request Campus Ambassador access first.';
+          const error = new Error(message);
+          error.statusCode = 403;
+          error.code = 'AMBASSADOR_NOT_VERIFIED';
+          throw error;
+        }
+        loginAs = 'ambassador';
+      } else if (actualRole !== expectedRole) {
         const article = expectedRole === 'admin' ? 'an' : 'a';
         const roleLabel = expectedRole.charAt(0).toUpperCase() + expectedRole.slice(1);
         const error = new Error(
@@ -459,15 +483,17 @@ export const userService = {
     return {
       id: user._id.toString(),
       ...userObj,
+      ...(loginAs ? { loginAs } : {}),
       ...tokens,
     };
   },
 
   authenticateWithGoogle: async ({ idToken, role, challengeId, code } = {}) => {
     const error = (message, statusCode) => Object.assign(new Error(message), { statusCode });
-    if (!['student', 'company'].includes(role)) {
-      throw error('Choose Student or Company for Google sign-in.', 403);
+    if (!['student', 'company', 'ambassador'].includes(role)) {
+      throw error('Choose Student, Company, or Ambassador for Google sign-in.', 403);
     }
+    const targetAccountRole = role === 'ambassador' ? 'student' : role;
     const identity = await verifyGoogleIdentity(idToken);
     const email = identity?.email?.trim().toLowerCase();
     const subject = identity?.sub;
@@ -479,7 +505,7 @@ export const userService = {
     if (!user) {
       const existing = await User.findOne({ email }).select('+googleSubject +twoFactorConfirmedAt');
       if (existing) {
-        if (!['student', 'company'].includes(existing.role) || existing.role !== role) {
+        if (!['student', 'company'].includes(existing.role) || existing.role !== targetAccountRole) {
           throw error('Choose the account type you registered with.', 403);
         }
         if (existing.googleSubject || !existing.emailVerified ||
@@ -489,8 +515,23 @@ export const userService = {
         user = existing;
       }
     }
-    if (user && user.role !== role) {
+    if (user && user.role !== targetAccountRole) {
       throw error('Choose the account type you registered with.', 403);
+    }
+    if (role === 'ambassador') {
+      if (!user) {
+        throw error('You must have a verified student account and admin approval before logging in as Campus Ambassador.', 403);
+      }
+      const isApprovedAmbassador =
+        user.ambassadorStatus === 'approved' || user.roleTag === 'Ambassador';
+      if (!isApprovedAmbassador) {
+        throw error(
+          user.ambassadorStatus === 'pending'
+            ? 'Your Campus Ambassador request is pending admin verification.'
+            : 'Your account is not verified as a Campus Ambassador yet. Request Campus Ambassador access first.',
+          403
+        );
+      }
     }
     if (user?.twoFactorEnabled && user.twoFactorConfirmedAt) {
       if (!challengeId) {
@@ -498,6 +539,11 @@ export const userService = {
       }
       await verifyTwoFactorChallenge(user, 'login', challengeId, code);
     }
+    const googlePicture =
+      typeof identity.picture === 'string' && identity.picture.trim().startsWith('https://')
+        ? identity.picture.trim().slice(0, 1024)
+        : '';
+
     if (user) {
       if (!user.googleSubject) {
         const linked = await User.updateOne(
@@ -506,6 +552,15 @@ export const userService = {
         if (!linked.matchedCount && !await User.exists({ _id: user._id, googleSubject: subject })) {
           throw error('This account is already linked to a different Google account.', 409);
         }
+        user.googleSubject = subject;
+      }
+      if (!user.profileIcon && googlePicture) {
+        user.profileIcon = googlePicture;
+        user.completionPercentage = calculateProfileCompletion(user.toObject());
+        await User.updateOne(
+          { _id: user._id },
+          { $set: { profileIcon: user.profileIcon, completionPercentage: user.completionPercentage } }
+        );
       }
     } else {
       const name = String(identity.name || '').trim().slice(0, 200) || email.split('@')[0];
@@ -513,6 +568,7 @@ export const userService = {
         name, email, role, googleSubject: subject, emailVerified: true,
         password: await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10),
         roleTag: role === 'student' ? 'Student' : null,
+        ...(googlePicture ? { profileIcon: googlePicture } : {}),
         ...(role === 'company' ? { companyProfile: { companyName: name } } : {}),
       };
       try {
@@ -527,7 +583,12 @@ export const userService = {
     const safeUser = sanitizeUserForClient(user);
     delete safeUser.googleSubject;
     delete safeUser.twoFactorConfirmedAt;
-    return { ...safeUser, id: String(user._id), ...tokens };
+    return {
+      ...safeUser,
+      id: String(user._id),
+      ...(role === 'ambassador' ? { loginAs: 'ambassador' } : {}),
+      ...tokens,
+    };
   },
 
   refreshAccessToken: async (refreshToken) => {
@@ -1650,7 +1711,7 @@ export const userService = {
   },
 
   searchUsers: async ({ search = '', role = 'student', roleTag, college, skill, page = 1, limit = 20 }) => {
-    const filter = { role };
+    const filter = { role, completionPercentage: { $gte: 100 } };
 
     if (roleTag && roleTag !== 'All') {
       filter.roleTag = roleTag;

@@ -36,3 +36,40 @@ test('Google sign-in verifies the audience, preserves roles and requires enabled
     await mongoose.disconnect();
   }
 });
+
+test('Google sign-in saves Google profile picture on signup and backfills missing profileIcon', async (t) => {
+  const email = 'google-picture-test@gmail.com';
+  const googleAvatar = 'https://lh3.googleusercontent.com/a/test-avatar=s96-c';
+  let currentPicture = googleAvatar;
+
+  t.mock.method(OAuth2Client.prototype, 'verifyIdToken', async () => ({
+    getPayload: () => ({
+      email,
+      sub: 'local-google-picture-subject',
+      email_verified: true,
+      name: 'Google Picture Test',
+      ...(currentPicture ? { picture: currentPicture } : {}),
+    }),
+  }));
+
+  await mongoose.connect('mongodb://127.0.0.1:27017/showmyskills_google_test', { serverSelectionTimeoutMS: 5000 });
+  try {
+    // 1. Signup without picture, then backfill on next Google login
+    currentPicture = '';
+    const createdWithoutPic = await userService.authenticateWithGoogle({ idToken: 'valid', role: 'student' });
+    assert.equal(createdWithoutPic.profileIcon, null);
+
+    currentPicture = googleAvatar;
+    const backfilled = await userService.authenticateWithGoogle({ idToken: 'valid', role: 'student' });
+    assert.equal(backfilled.profileIcon, googleAvatar);
+
+    // 2. Existing custom profileIcon is preserved on subsequent Google login
+    const customAvatar = 'https://storage.xyphx.com/custom-avatar.png';
+    await User.updateOne({ _id: backfilled.id }, { profileIcon: customAvatar });
+    const preserved = await userService.authenticateWithGoogle({ idToken: 'valid', role: 'student' });
+    assert.equal(preserved.profileIcon, customAvatar);
+  } finally {
+    await User.deleteOne({ email });
+    await mongoose.disconnect();
+  }
+});

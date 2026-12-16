@@ -1,5 +1,6 @@
 import SupportTicket from '../models/SupportTicket.js';
 import User from '../models/User.js';
+import { emailService } from '../services/emailService.js';
 
 const defaultFaqs = [
   {
@@ -69,6 +70,19 @@ export const supportController = {
           },
         ],
       });
+
+      await emailService
+        .sendSupportInquiryEmail({
+          ticketId: ticket._id,
+          name: ticket.name,
+          email: ticket.email,
+          category: ticket.category,
+          subject: ticket.subject,
+          message: ticket.message,
+        })
+        .catch((err) => {
+          console.warn('[SupportController] Failed to send support inquiry email:', err?.message || err);
+        });
 
       res.status(201).json({
         success: true,

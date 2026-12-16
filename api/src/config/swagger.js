@@ -46,7 +46,7 @@ Features role-based access control (Student, Company, College, Admin), ATS job a
       contact: {
         name: 'ShowMySkills Engineering Team',
         url: 'https://showmyskills.xyphx.com',
-        email: 'support@showmyskills.xyphx.com',
+        email: 'support@xyphx.com',
       },
       license: {
         name: 'MIT License',

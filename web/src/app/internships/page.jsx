@@ -233,7 +233,7 @@ export default function InternshipsPage() {
       console.warn("Backend API unreachable:", error);
       setAllInternships([]);
       setCards([]);
-      setApiError("Unable to load internships from database server.");
+      setApiError("No internships are currently available.");
       setEmptyDeckReason("error");
     } finally {
       setLoading(false);
@@ -1035,7 +1035,7 @@ export default function InternshipsPage() {
                   </div>
                 ) : apiError ? (
                   <div className="w-full h-full bg-white rounded-2xl p-6 text-center shadow-lg flex flex-col items-center justify-center">
-                    <p className="text-sm text-red-600 mb-4">{apiError}</p>
+                    <p className="text-sm text-gray-600 mb-4">{apiError}</p>
 
                     <button
                       type="button"
@@ -1077,13 +1077,17 @@ export default function InternshipsPage() {
                     <h3 className="text-lg sm:text-xl font-bold text-gray-900 mb-1">
                       {emptyDeckReason === "no_filter_matches" || searchQuery
                         ? "No matches found"
-                        : "All caught up! 🎉"}
+                        : emptyDeckReason === "no_internships"
+                          ? "No internships available"
+                          : "All caught up!"}
                     </h3>
 
                     <p className="text-xs sm:text-sm text-gray-500 max-w-[320px] mb-4 leading-relaxed">
                       {emptyDeckReason === "no_filter_matches" || searchQuery
                         ? "No internships match your current search or filters. Try adjusting your filters or reload to check for opportunities."
-                        : "No more new internships in the discovery deck. You can reload the list to review the opportunities again."}
+                        : emptyDeckReason === "no_internships"
+                          ? "No internships are currently available. Please check back later or reload to check for new opportunities."
+                          : "No more new internships in the discovery deck. You can reload the list to review the opportunities again."}
                     </p>
 
                     <button

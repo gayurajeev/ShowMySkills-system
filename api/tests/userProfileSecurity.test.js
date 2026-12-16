@@ -329,19 +329,29 @@ test('user directory query selects only allowlisted fields and sanitizes stored 
     certifications: [{ name: 'Certification', certificateFile: '/private/cert.pdf', secret: 'x' }, null],
     achievements: [{ achievement: 'Award', proofFile: '/private/proof.pdf', secret: 'x' }, 'malformed'],
   };
-  User.find = () => ({
-    select(fields) {
-      selectedFields = fields;
-      return this;
-    },
-    sort() { return this; },
-    skip() { return this; },
-    limit: async () => [directoryRecord],
-  });
-  User.countDocuments = async () => 1;
+  let capturedFilter = null;
+  let capturedCountFilter = null;
+  User.find = (filter) => {
+    capturedFilter = filter;
+    return {
+      select(fields) {
+        selectedFields = fields;
+        return this;
+      },
+      sort() { return this; },
+      skip() { return this; },
+      limit: async () => [directoryRecord],
+    };
+  };
+  User.countDocuments = async (filter) => {
+    capturedCountFilter = filter;
+    return 1;
+  };
 
   try {
     const result = await userService.searchUsers({});
+    assert.deepEqual(capturedFilter.completionPercentage, { $gte: 100 });
+    assert.deepEqual(capturedCountFilter.completionPercentage, { $gte: 100 });
     assert.equal(result.users.length, 1);
     for (const key of sensitiveKeys) {
       assert.equal(key in result.users[0], false, `${key} must be omitted`);

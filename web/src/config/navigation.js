@@ -7,7 +7,6 @@ import {
   User,
   Settings,
   HelpCircle,
-  Info,
   FileText,
   CheckCircle,
   BarChart3,
@@ -27,7 +26,6 @@ export const navigationConfig = {
       { label: "Launchpad", href: "/launchpad", icon: Rocket },
     ],
     bottom: [
-      { label: "About Us", href: "/about", icon: Info },
       { label: "Help & Support", href: "/help", icon: HelpCircle },
     ],
   },
@@ -41,7 +39,6 @@ export const navigationConfig = {
     ],
     bottom: [
       { label: "Profile", href: "/profile", icon: User },
-      { label: "About Us", href: "/about", icon: Info },
       { label: "Settings", href: "/settings", icon: Settings },
       { label: "Help & Support", href: "/help", icon: HelpCircle },
     ],
@@ -56,7 +53,6 @@ export const navigationConfig = {
     ],
     bottom: [
       { label: "Company Profile", href: "/company/profile", icon: Building2 },
-      { label: "About Us", href: "/about", icon: Info },
       { label: "Settings", href: "/settings", icon: Settings },
       { label: "Help & Support", href: "/help", icon: HelpCircle },
     ],
@@ -70,7 +66,6 @@ export const navigationConfig = {
     ],
     bottom: [
       { label: "College Profile", href: "/college/profile", icon: Building2 },
-      { label: "About Us", href: "/about", icon: Info },
       { label: "Settings", href: "/settings", icon: Settings },
       { label: "Help & Support", href: "/help", icon: HelpCircle },
     ],
@@ -84,7 +79,6 @@ export const navigationConfig = {
       { label: "Analytics", href: "/admin/analytics", icon: BarChart3 },
     ],
     bottom: [
-      { label: "About Us", href: "/about", icon: Info },
       { label: "Settings", href: "/settings", icon: Settings },
     ],
   },

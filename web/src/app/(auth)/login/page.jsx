@@ -14,32 +14,35 @@ const roleConfigs = {
     title: "Student  Log In",
     tagline: "Show your skills. Discover your\nopportunities.",
     emailLabel: "Email Address",
-    emailPlaceholder: "you@university.edu",
-    illustration: "/SignIn/StudentLogin.png",
+    emailPlaceholder: "name@xyphx.com",
     dashboardRoute: "/student/internships",
   },
   company: {
     title: "Company Log In",
     tagline: "Find the talent that brings your\nnext big idea to life.",
     emailLabel: "Office Email Address",
-    emailPlaceholder: "hello@xyzcompany.com",
-    illustration: "/SignIn/CompanyLogin.png",
+    emailPlaceholder: "company@xyphx.com",
     dashboardRoute: "/company/dashboard",
   },
   college: {
     title: "College Log In",
     tagline: "Improve placement outcomes and manage\nstudent talent with showmyskills.",
     emailLabel: "College Email Address",
-    emailPlaceholder: "admin@college.edu",
-    illustration: "/SignIn/CompanyLogin.png",
+    emailPlaceholder: "info@xyphx.com",
     dashboardRoute: "/college/dashboard",
+  },
+  ambassador: {
+    title: "Ambassador Log In",
+    tagline: "Manage Launchpad opportunities and\ncampus internships with ShowMySkills",
+    emailLabel: "Student Email Address",
+    emailPlaceholder: "name@xyphx.com",
+    dashboardRoute: "/ambassador/launchpad",
   },
   admin: {
     title: "Admin Log In",
     tagline: "Manage and monitor platform\noutcomes with showmyskills",
     emailLabel: "Admin Email Address",
-    emailPlaceholder: "admin@showmyskills.com",
-    illustration: "/SignIn/AdminLogin.png",
+    emailPlaceholder: "admin@xyphx.com",
     dashboardRoute: "/admin/dashboard",
   },
 };
@@ -167,8 +170,8 @@ function LoginFormContent() {
 
   return (
     <div className="w-full max-w-[1240px] bg-[#4B9C93] relative flex flex-col lg:flex-row items-center justify-between gap-8 lg:gap-12">
-      {/* ──── Left Side: Branding & Role Illustration ──── */}
-      <div className="w-full lg:w-[440px] flex flex-col justify-between self-stretch z-10 py-2">
+      {/* ──── Left Side: Branding ──── */}
+      <div className="w-full lg:w-[440px] flex flex-col justify-center z-10 py-2">
         <div>
           {/* Logo & Platform Name */}
           <Link href="/" className="inline-flex items-center gap-3.5 group mb-6">
@@ -183,36 +186,25 @@ function LoginFormContent() {
           </Link>
 
           {/* Dynamic Headings */}
-          <div className="mb-4">
-            <h1 className="text-white font-bold text-2xl sm:text-3xl lg:text-[28px] leading-tight mb-2">
+          <div className="mb-4 min-h-[92px]">
+            <h1 className="text-white font-bold text-2xl sm:text-3xl lg:text-[28px] leading-tight mb-2 transition-opacity duration-200">
               {config.title}
             </h1>
-            <p className="text-white/95 font-medium text-sm sm:text-base lg:text-[17px] leading-relaxed whitespace-pre-line">
+            <p className="text-white/95 font-medium text-sm sm:text-base lg:text-[17px] leading-relaxed whitespace-pre-line transition-opacity duration-200">
               {config.tagline}
             </p>
           </div>
         </div>
-
-        {/* Illustration with Subtle Shadow Ellipse */}
-        <div className="relative w-full max-w-[420px] mx-auto mt-auto pt-2 flex flex-col items-center">
-          <img
-            src={config.illustration}
-            alt={`${activeRole} illustration`}
-            className="w-full max-h-[300px] object-contain drop-shadow-md relative z-10"
-          />
-          {/* Bottom Ellipse Shadow */}
-          <div className="w-[85%] h-3 bg-black/15 rounded-full blur-[6px] mt-[-8px] z-0" />
-        </div>
       </div>
 
       {/* ──── Right Side: Floating White Form Card ──── */}
-      <div className="w-full lg:w-[620px] rounded-[28px] sm:rounded-[36px] bg-white shadow-[16px_20px_50px_rgba(0,0,0,0.18)] p-6 sm:p-8 lg:p-10 relative flex flex-col justify-between z-20">
+      <div className="w-full lg:w-[620px] min-h-[590px] sm:min-h-[620px] rounded-[28px] sm:rounded-[36px] bg-white shadow-[16px_20px_50px_rgba(0,0,0,0.18)] p-6 sm:p-8 lg:p-10 relative flex flex-col z-20">
         {/* Top Header Row with Back Button & Role Switcher */}
         <div className="flex items-center justify-between gap-4 mb-3">
 
 
           {/* Role Switcher Pill Tabs */}
-          <div className="flex items-center bg-gray-100/80 p-1 rounded-full text-xs font-semibold">
+          <div className="flex flex-wrap items-center gap-1 bg-gray-100/80 p-1 rounded-2xl sm:rounded-full text-xs font-semibold">
             <button
               type="button"
               onClick={() => handleRoleChange("student")}
@@ -234,6 +226,17 @@ function LoginFormContent() {
               }`}
             >
               Company
+            </button>
+            <button
+              type="button"
+              onClick={() => handleRoleChange("ambassador")}
+              className={`px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${
+                activeRole === "ambassador"
+                  ? "bg-[#4B9C93] text-white shadow-xs font-bold"
+                  : "text-gray-600 hover:text-gray-900"
+              }`}
+            >
+              Ambassador
             </button>
             <button
               type="button"
@@ -356,28 +359,35 @@ function LoginFormContent() {
           </div>
         </form>
 
-        {/* Google SSO Button — Enabled for Student and Company, removed for Admin */}
-        {["student", "company"].includes(activeRole) && (
-          <>
-            {/* Divider */}
-            <div className="relative my-4">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-[#D1D5DC]" />
-              </div>
-              <div className="relative flex justify-center text-xs">
-                <span className="bg-white px-3 text-[#6A7282] font-normal">
-                  Or continue with
-                </span>
-              </div>
+        {/* Google SSO Button — Reserves constant height across all tabs */}
+        <div
+          aria-hidden={!["student", "company", "ambassador"].includes(activeRole)}
+          className={`min-h-[96px] flex flex-col justify-center transition-opacity duration-200 ${
+            ["student", "company", "ambassador"].includes(activeRole)
+              ? "opacity-100"
+              : "opacity-0 invisible pointer-events-none"
+          }`}
+        >
+          {/* Divider */}
+          <div className="relative my-4">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-[#D1D5DC]" />
             </div>
+            <div className="relative flex justify-center text-xs">
+              <span className="bg-white px-3 text-[#6A7282] font-normal">
+                Or continue with
+              </span>
+            </div>
+          </div>
 
-            {/* Google SSO Button */}
-              <GoogleContinue role={activeRole} disabled={loading} onAuthenticated={(user) => router.push(getUserDashboardPath(user))} />
-          </>
-        )}
+          {/* Google SSO Button */}
+          {["student", "company", "ambassador"].includes(activeRole) && (
+            <GoogleContinue role={activeRole} disabled={loading} onAuthenticated={(user) => router.push(getUserDashboardPath(user))} />
+          )}
+        </div>
 
         {/* Bottom Toggle Link to Signup */}
-        <div className="text-center pt-4">
+        <div className="text-center mt-auto pt-4">
           <Link
             href={`/signup?role=${activeRole}`}
             className="text-sm text-[#009689] hover:underline"

@@ -198,6 +198,7 @@ export default function SettingsPage() {
     publicProfile: true,
     showScoresToRecruiters: true,
     allowDirectMessages: true,
+    showPhoneNumber: true,
   });
 
   const showBanner = (text, type = "success") => {
@@ -1392,6 +1393,20 @@ export default function SettingsPage() {
                               {studentPhoneError}
                             </p>
                           )}
+                          <label className="mt-2 inline-flex items-center gap-2 text-xs text-gray-600 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={privacy.showPhoneNumber === false}
+                              onChange={(e) => {
+                                const hidePhone = e.target.checked;
+                                const nextPrivacy = { ...privacy, showPhoneNumber: !hidePhone };
+                                setPrivacy(nextPrivacy);
+                                authService.updateProfile({ privacyPreferences: nextPrivacy }).catch(() => {});
+                              }}
+                              className="rounded border-gray-300 text-[#4B9C93] focus:ring-[#4B9C93]"
+                            />
+                            <span>Hide phone number from recruiters</span>
+                          </label>
                         </div>
                         <div>
                           <label htmlFor="settings-student-location" className="block text-xs font-semibold text-gray-700 mb-1">
@@ -2349,6 +2364,11 @@ export default function SettingsPage() {
                       key: "allowDirectMessages",
                       title: "Allow Recruiter Inquiries",
                       desc: "Permit approved tech companies to send interview requests directly.",
+                    },
+                    {
+                      key: "showPhoneNumber",
+                      title: "Show Phone Number to Recruiters",
+                      desc: "Turn off to hide your phone number on internship applications.",
                     },
                   ].map(({ key, title, desc }) => (
                     <div

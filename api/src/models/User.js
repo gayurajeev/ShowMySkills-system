@@ -440,6 +440,7 @@ const userSchema = new mongoose.Schema(
       publicProfile: { type: Boolean, default: true },
       showScoresToRecruiters: { type: Boolean, default: true },
       allowDirectMessages: { type: Boolean, default: true },
+      showPhoneNumber: { type: Boolean, default: true },
     },
     twoFactorEnabled: {
       type: Boolean,

@@ -220,6 +220,32 @@ router.get('/two-factor', authMiddleware, authController.getTwoFactor);
  */
 router.post('/send-otp', otpRateLimiter, authController.sendOtp);
 router.post('/verify-otp', otpRateLimiter, authController.verifyOtp);
+/**
+ * @openapi
+ * /api/auth/google:
+ *   post:
+ *     summary: Sign in with a Google Identity Services ID token
+ *     tags: [Authentication]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [idToken, role]
+ *             properties:
+ *               idToken: { type: string }
+ *               role: { type: string, enum: [student, company] }
+ *               challengeId: { type: string }
+ *               code: { type: string }
+ *     responses:
+ *       200:
+ *         description: Application session or a two-factor challenge
+ *       401:
+ *         description: Google credential could not be verified
+ *       403:
+ *         description: Account or role is ineligible for Google sign-in
+ */
 router.post('/google', authRateLimiter, authController.googleAuth);
 
 router.post(

@@ -50,6 +50,13 @@ const requireCoreAdmin = (req, res, next) => {
 
 const router = Router();
 
+router.use((_req, res, next) => {
+  if (process.env.SINGLE_ADMIN_MODE === 'true') {
+    return res.status(403).json({ success: false, message: 'Admin applications are disabled.' });
+  }
+  return next();
+});
+
 /**
  * @openapi
  * /api/admin-applications/send-applicant-otp:

@@ -428,8 +428,8 @@ export const userService = {
 
   authenticateWithGoogle: async ({ idToken, role, challengeId, code } = {}) => {
     const error = (message, statusCode) => Object.assign(new Error(message), { statusCode });
-    if (!['student', 'company'].includes(role)) {
-      throw error('Choose Student or Company for Google sign-in.', 403);
+    if (!['student', 'company', 'ambassador', 'admin'].includes(role)) {
+      throw error('Choose a valid portal for Google sign-in.', 403);
     }
     const targetAccountRole = role;
     const identity = await verifyGoogleIdentity(idToken);
@@ -458,11 +458,17 @@ export const userService = {
       await ensureLegacyMultiRoleFields(user);
       authorize(user, targetAccountRole);
     }
-    if (user?.twoFactorEnabled && user.twoFactorConfirmedAt) {
+    const admin = role === 'admin';
+    const mfa = admin || Boolean(user?.twoFactorEnabled && user?.twoFactorConfirmedAt);
+    if (!user && ['ambassador', 'admin'].includes(role)) {
+      throw error('Please create a Student account and get approved before logging in here.', 403);
+    }
+    if (mfa && user) {
+      const purpose = admin ? 'admin-login' : 'login';
       if (!challengeId) {
-        return { requiresTwoFactor: true, ...await issueTwoFactorChallenge(user, 'login') };
+        return { requiresTwoFactor: true, ...await issueTwoFactorChallenge(user, purpose) };
       }
-      await verifyTwoFactorChallenge(user, 'login', challengeId, code);
+      await verifyTwoFactorChallenge(user, purpose, challengeId, code);
     }
     const googlePicture =
       typeof identity.picture === 'string' && identity.picture.trim().startsWith('https://')
@@ -505,7 +511,7 @@ export const userService = {
       }
     }
 
-    return { ...scoped(user, role), ...await generateTokenPair(user, role) };
+    return { ...scoped(user, role), ...await generateTokenPair(user, role, mfa) };
   },
 
   refreshAccessToken,

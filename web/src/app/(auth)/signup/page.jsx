@@ -407,6 +407,14 @@ function SignupFormContent() {
             </p>
           </div>
         </div>
+
+        <div className="mt-4 w-full max-w-[360px] mx-auto lg:mx-0">
+          <img
+            src="/auth-illustration.jpg"
+            alt="ShowMySkills portfolio and career growth illustration"
+            className="w-full h-auto max-h-[320px] object-contain rounded-3xl shadow-lg"
+          />
+        </div>
       </div>
 
       {/* ──── Right Side: Floating White Card ──── */}

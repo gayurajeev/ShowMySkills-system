@@ -77,6 +77,7 @@ export const sanitizeProfileUpdate = (data) => {
 
   // Resume references are assigned only by the authenticated upload flow.
   delete sanitized.resumeUrl;
+  delete sanitized.resumeFileId;
 
   for (const [field, allowedFields] of Object.entries(arrayFieldAllowLists)) {
     if (data[field] === undefined) continue;

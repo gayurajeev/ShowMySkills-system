@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { test } from 'node:test';
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
-import jwt from 'jsonwebtoken';
+import { generateTokenPair } from '../src/services/sessions.js';
 import app from '../src/app.js';
 import User from '../src/models/User.js';
 import { emailService } from '../src/services/emailService.js';
@@ -11,7 +11,7 @@ import { emailService } from '../src/services/emailService.js';
 test('email 2FA requires a confirmed setup code and consumes each sign-in code once', async () => {
   process.env.JWT_SECRET = 'two-factor-local-test-only';
   process.env.BREVO_API_KEY = 'local-email-mock';
-  await mongoose.connect('mongodb://127.0.0.1:27017/showmyskills_two_factor_test', {
+  await mongoose.connect(`mongodb://127.0.0.1:${Number(process.env.SMS_TEST_PORT) || 27017}/showmyskills_two_factor_test`, {
     serverSelectionTimeoutMS: 3000,
   });
 
@@ -27,11 +27,11 @@ test('email 2FA requires a confirmed setup code and consumes each sign-in code o
 
   let server;
   try {
-    await User.create({
+    const user = await User.create({ accountType:"individual", roles:["student"],
       _id: userId, name: 'Two Factor Test', email, phone: '+10000000000',
       role: 'student', password: await bcrypt.hash(password, 4), emailVerified: true,
     });
-    const token = jwt.sign({ sub: String(userId), role: 'student' }, process.env.JWT_SECRET);
+    const token = (await generateTokenPair(user)).accessToken;
     server = app.listen(0, '127.0.0.1');
     await once(server, 'listening');
     const base = `http://127.0.0.1:${server.address().port}/api/auth`;

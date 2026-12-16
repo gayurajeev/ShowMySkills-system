@@ -61,8 +61,8 @@ test('auth/me and users/profile return the same structure from the canonical pro
     const authRes = mockResponse();
     const usersRes = mockResponse();
 
-    await authController.updateMe({ user: { id: 'student-1' }, body }, authRes, assert.fail);
-    await userController.updateProfile({ user: { id: 'student-1' }, body }, usersRes, assert.fail);
+    await authController.updateMe({ user: { id: 'student-1', role:'student' }, body }, authRes, assert.fail);
+    await userController.updateProfile({ user: { id: 'student-1', role:'student' }, body }, usersRes, assert.fail);
 
     assert.deepEqual(calls, [
       { userId: 'student-1', body },
@@ -71,7 +71,7 @@ test('auth/me and users/profile return the same structure from the canonical pro
     assert.deepEqual(authRes.body, {
       success: true,
       message: 'Profile updated successfully',
-      data: safeProfile,
+      data: { ...safeProfile,role:'student',activeRole:'student' },
     });
     assert.deepEqual(usersRes.body, authRes.body);
   } finally {

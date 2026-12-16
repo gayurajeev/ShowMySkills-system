@@ -70,8 +70,8 @@ export const launchpadController = {
   // Record application link click telemetry
   recordClick: async (req, res, next) => {
     try {
-      const item = await LaunchpadItem.findByIdAndUpdate(
-        req.params.id,
+      const item = await LaunchpadItem.findOneAndUpdate(
+        { _id:req.params.id, ...(req.user.role === 'ambassador' && {createdBy:req.user.id}) },
         { $inc: { clickCount: 1 } },
         { new: true }
       );
@@ -114,6 +114,7 @@ export const launchpadController = {
       } = req.body || {};
 
       const item = await LaunchpadItem.create({
+        createdBy:req.user.id,
         position,
         company,
         location,
@@ -172,8 +173,8 @@ export const launchpadController = {
         }
       }
 
-      const item = await LaunchpadItem.findByIdAndUpdate(
-        req.params.id,
+      const item = await LaunchpadItem.findOneAndUpdate(
+        { _id:req.params.id, ...(req.user.role === 'ambassador' && {createdBy:req.user.id}) },
         { $set: updates },
         { new: true, runValidators: true }
       );
@@ -197,7 +198,7 @@ export const launchpadController = {
         });
       }
 
-      const item = await LaunchpadItem.findByIdAndDelete(req.params.id);
+      const item = await LaunchpadItem.findOneAndDelete({ _id:req.params.id, ...(req.user.role === 'ambassador' && {createdBy:req.user.id}) });
       if (!item) {
         return res.status(404).json({ success: false, message: 'Launchpad opportunity not found' });
       }

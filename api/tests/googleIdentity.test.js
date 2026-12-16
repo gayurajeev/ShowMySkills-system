@@ -16,7 +16,7 @@ test('Google sign-in verifies the audience, preserves roles and requires enabled
     return { getPayload: () => ({ email, sub: 'local-google-subject', email_verified: true, name: 'Google Test' }) };
   });
   t.mock.method(emailService, 'sendVerificationOtp', async (_email, sentCode) => { code = sentCode; });
-  await mongoose.connect('mongodb://127.0.0.1:27017/showmyskills_google_test', { serverSelectionTimeoutMS: 5000 });
+  await mongoose.connect(`mongodb://127.0.0.1:${Number(process.env.SMS_TEST_PORT) || 27017}/showmyskills_google_test`, { serverSelectionTimeoutMS: 5000 });
   try {
     const login = (fields = {}) => userService.authenticateWithGoogle({ idToken: 'valid', role: 'student', ...fields });
     await assert.rejects(login({ idToken: 'invalid' }), { statusCode: 401 });
@@ -52,7 +52,7 @@ test('Google sign-in saves Google profile picture on signup and backfills missin
     }),
   }));
 
-  await mongoose.connect('mongodb://127.0.0.1:27017/showmyskills_google_test', { serverSelectionTimeoutMS: 5000 });
+  await mongoose.connect(`mongodb://127.0.0.1:${Number(process.env.SMS_TEST_PORT) || 27017}/showmyskills_google_test`, { serverSelectionTimeoutMS: 5000 });
   try {
     // 1. Signup without picture, then backfill on next Google login
     currentPicture = '';

@@ -13,6 +13,7 @@ export const SUPPORTED_ACCOUNT_ROLES = ['student', 'company', 'college', 'admin'
 export const IMMUTABLE_GOVERNANCE_FIELDS = new Set([
   '_id',
   'id',
+  'roles', 'accountType', 'authVersion', 'accountStatus', 'activeRole', 'ambassadorStatus',
   'roleTag',
   'emailVerified',
   'collegeIdVerified',
@@ -426,6 +427,9 @@ export function sanitizeUserForClient(userDoc, { includeSessionCount = false } =
     obj.studentEligibility = evaluateStudentEligibility(obj);
   }
 
+  delete obj.googleSubject;
+  delete obj.authVersion;
+  delete obj.twoFactorConfirmedAt;
   delete obj.password;
   delete obj.refreshTokens;
   delete obj.emailVerificationOtp;

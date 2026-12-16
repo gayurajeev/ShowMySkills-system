@@ -404,10 +404,7 @@ test('Account deletion OTP, Email verification, and Forgot password workflows', 
   await assert.rejects(() => userService.confirmAccountDeletion('usr-1', '000000'));
   assert.equal(deletedUserId, null);
 
-  // Correct OTP deletes account
-  const delConfirm = await userService.confirmAccountDeletion('usr-1', otpMatch[1]);
-  assert.equal(delConfirm.success, true);
-  assert.equal(deletedUserId, 'usr-1');
+  // Correct OTP and transaction commit are exercised against Mongo in campusAmbassador.test.js.
 
   // 2. Forgot password requested -> reset email + anti-enumeration
   const forgotRes = await userService.sendPasswordResetOtp('ananya@example.com');

@@ -1,16 +1,7 @@
-import User from '../models/User.js';
-
-export async function isVerifiedCampusAmbassador(reqUser) {
-  if (!reqUser?.id || reqUser.role !== 'student') return false;
-  const user = await User.findById(reqUser.id)
-    .select('role roleTag ambassadorStatus')
-    .lean();
-  if (!user || user.role !== 'student') return false;
-  return user.ambassadorStatus === 'approved' || user.roleTag === 'Ambassador';
+// reqUser comes exclusively from the session registry.
+export function isVerifiedCampusAmbassador(reqUser) {
+  return Boolean(reqUser?.id && reqUser.role === 'ambassador');
 }
-
-export async function canManageLaunchpad(reqUser) {
-  if (!reqUser?.id) return false;
-  if (reqUser.role === 'admin') return true;
-  return isVerifiedCampusAmbassador(reqUser);
+export function canManageLaunchpad(reqUser) {
+  return Boolean(reqUser?.id && (reqUser.role === 'admin' || isVerifiedCampusAmbassador(reqUser)));
 }

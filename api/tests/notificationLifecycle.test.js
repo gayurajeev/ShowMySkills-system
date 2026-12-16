@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import jwt from 'jsonwebtoken';
+import { createSessions } from './sessionFixture.js';
 
-const LOCAL_URI = 'mongodb://127.0.0.1:27017/showmyskills_dev';
+const LOCAL_URI = `mongodb://127.0.0.1:${Number(process.env.SMS_TEST_PORT) || 27017}/showmyskills_dev`;
 const TEST_JWT_SECRET = 'local-notification-test-only';
 process.env.MONGODB_URI = LOCAL_URI;
 process.env.JWT_SECRET = TEST_JWT_SECRET;
@@ -25,11 +25,7 @@ const makeUser = (suffix) => ({
 });
 
 const authHeaders = (user) => ({
-  Authorization: `Bearer ${jwt.sign(
-    { sub: user._id.toString(), role: user.role },
-    TEST_JWT_SECRET,
-    { expiresIn: '5m' }
-  )}`,
+  Authorization: `Bearer ${user.accessToken}`,
   'Content-Type': 'application/json',
 });
 
@@ -48,7 +44,7 @@ test('notification list, recipient scoping, counts, and read states persist for 
   let server;
 
   try {
-    await User.create(users);
+    await createSessions(users);
     const studentNotifications = await Notification.create(
       Array.from({ length: 32 }, (_, index) => ({
         user: student._id,

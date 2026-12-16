@@ -944,7 +944,7 @@ test('Student verification reminder modal: centered blurred dialog, navigation, 
   // Modal renders via full-screen light dimmed + blurred portal backdrop and unmounts cleanly when closed
   assert(modalSource.includes('createPortal'));
   assert(modalSource.includes('fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-950/35 backdrop-blur-[2px]'));
-  assert(modalSource.includes('if (!isOpen || !mounted || typeof document === "undefined") {\n    return null;'));
+  assert(modalSource.replaceAll('\r','').includes('if (!isOpen || !mounted || typeof document === "undefined") {\n    return null;'));
   assert(modalSource.includes('role="dialog"'));
   assert(modalSource.includes('aria-modal="true"'));
   assert(modalSource.includes('aria-labelledby="verification-reminder-title"'));
@@ -1991,7 +1991,7 @@ test('Post-login Skip/Accept prompt and unverified student browsing, saved-list,
     fs.readFile(new URL('../web/src/app/student/chats/page.jsx', import.meta.url), 'utf-8'),
   ]);
 
-  assert(chatRoutesSource.includes('router.use(authMiddleware, requireVerifiedStudentChatAccess)'));
+  assert(chatRoutesSource.includes("router.use(authMiddleware, requireActiveRole('student','company'), requireVerifiedStudentChatAccess)"));
 
   assert(!modalSource.includes('verification-reminder-skip-btn'));
   assert(!modalSource.includes('secondaryLabel'));

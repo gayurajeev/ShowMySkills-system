@@ -18,7 +18,7 @@ import {
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
 import { useAuth } from "@/hooks/useAuth";
-import { launchpadService, internshipService } from "@/services/apiClient";
+import { switchPortal, launchpadService, internshipService } from "@/services/apiClient";
 
 const EMPTY_LAUNCHPAD_FORM = {
   position: "",
@@ -71,10 +71,7 @@ export default function AmbassadorLaunchpadPage() {
   const [internshipForm, setInternshipForm] = useState(EMPTY_INTERNSHIP_FORM);
   const [savingInternship, setSavingInternship] = useState(false);
 
-  const isAllowed =
-    user?.role === "admin" ||
-    (user?.role === "student" &&
-      (user?.ambassadorStatus === "approved" || user?.roleTag === "Ambassador"));
+  const isAllowed = authResolved && user?.role === "ambassador";
 
   const showMessage = (type, text) => {
     setToast({ type, text });
@@ -88,7 +85,7 @@ export default function AmbassadorLaunchpadPage() {
         launchpadService.list({ limit: 100 }),
         internshipService.list({ limit: 50 }),
       ]);
-      setLaunchpadItems(Array.isArray(lpData) ? lpData : lpData?.data || []);
+      setLaunchpadItems((Array.isArray(lpData) ? lpData : lpData?.data || []).filter(item => item.createdBy === user?._id));
       const ints = Array.isArray(intData) ? intData : intData?.data || [];
       setSiteInternships(ints);
     } catch (err) {
@@ -96,7 +93,7 @@ export default function AmbassadorLaunchpadPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user?._id]);
 
   useEffect(() => {
     if (authResolved && isAllowed) {
@@ -182,12 +179,15 @@ export default function AmbassadorLaunchpadPage() {
         .map((s) => s.trim())
         .filter(Boolean);
       await internshipService.create({
-        title: internshipForm.title.trim(),
+        role: internshipForm.title.trim(),
         company: internshipForm.company.trim() || user?.ambassadorCompanyName || "Partner Company",
         location: internshipForm.location.trim() || "Remote",
         mode: internshipForm.mode,
         duration: internshipForm.duration.trim(),
-        stipend: Number(internshipForm.stipend) || 0,
+        compensationType: Number(internshipForm.stipend) > 0 ? "paid" : "unpaid",
+        stipendMode: "fixed",
+        stipendMin: Number(internshipForm.stipend) || 0,
+        stipendMax: Number(internshipForm.stipend) || 0,
         skills: skillsArray,
         description: internshipForm.description.trim(),
         ...(internshipForm.applicationDeadline
@@ -219,13 +219,14 @@ export default function AmbassadorLaunchpadPage() {
     const q = searchQuery.toLowerCase();
     return (
       !q ||
-      item.title?.toLowerCase().includes(q) ||
+      item.role?.toLowerCase().includes(q) ||
       item.company?.toLowerCase().includes(q) ||
       item.location?.toLowerCase().includes(q)
     );
   });
 
-  if (authResolved && !isAllowed) {
+  if (!authResolved) return null;
+  if (!isAllowed) {
     return (
       <div className="min-h-screen bg-[#F4F7F6] flex items-center justify-center p-6">
         <div className="max-w-md w-full bg-white rounded-3xl p-8 border border-gray-100 shadow-sm text-center space-y-4">
@@ -270,7 +271,7 @@ export default function AmbassadorLaunchpadPage() {
           title="Campus Ambassador Launchpad"
           subtitle="Add, update, and manage external Launchpad programs and site internships"
           onMenuClick={() => setSidebarOpen(true)}
-          role="student"
+          role="ambassador"
           user={user}
         />
 
@@ -322,13 +323,12 @@ export default function AmbassadorLaunchpadPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">
-              <Link
-                href="/student/internships"
+              <button onClick={() => switchPortal("student").catch(e => showMessage("error",e.message))}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-gray-200 text-xs font-semibold text-gray-700 hover:bg-gray-50"
               >
                 <ArrowLeftRight className="w-3.5 h-3.5" />
                 Switch to Student View
-              </Link>
+              </button>
 
               {activeTab === "external" ? (
                 <button
@@ -446,7 +446,7 @@ export default function AmbassadorLaunchpadPage() {
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <span className="text-xs font-bold text-[#4B9C93]">{item.company}</span>
-                      <h3 className="text-base font-bold text-gray-900">{item.title}</h3>
+                      <h3 className="text-base font-bold text-gray-900">{item.role}</h3>
                     </div>
                     <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 capitalize">
                       {item.status || "active"}

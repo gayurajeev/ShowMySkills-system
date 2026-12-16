@@ -40,7 +40,7 @@ const getStatusColor = (status) => {
 };
 
 export const requestLogger = (req, res, next) => {
-  const reqId = req.headers['x-request-id'] || crypto.randomUUID().slice(0, 8);
+  const reqId = crypto.randomUUID();
   req.id = reqId;
   res.setHeader('X-Request-Id', reqId);
 
@@ -58,7 +58,7 @@ export const requestLogger = (req, res, next) => {
     monitoringService.recordRequestEnd({
       id: reqId,
       method: req.method,
-      path: req.originalUrl || req.url,
+      path: req.path,
       status: res.statusCode,
       durationMs,
       ip,
@@ -78,7 +78,7 @@ export const requestLogger = (req, res, next) => {
         ? `${c.yellow}${c.bold}${durationMs.toFixed(1)}ms [SLOW]${c.reset}`
         : `${c.dim}${durationMs.toFixed(1)}ms${c.reset}`;
 
-    const pathDisplay = `${c.bold}${req.originalUrl || req.url}${c.reset}`;
+    const pathDisplay = `${c.bold}${req.path}${c.reset}`;
     const ipDisplay = `${c.dim}[${ip}]${c.reset}`;
     const idDisplay = `${c.gray}#${reqId}${c.reset}`;
 

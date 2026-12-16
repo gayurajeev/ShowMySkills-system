@@ -5,7 +5,25 @@ import { authRateLimiter, otpRateLimiter } from '../middleware/security.js';
 import { validateLogin, validateProfileUpdate, validateRegister } from '../validators/authValidator.js';
 import { handleSingleUpload, uploadStudentIdDocument } from '../services/uploadService.js';
 
+import User from '../models/User.js';
+import { Audit } from '../models/RoleApplication.js';
+import { authorize, generateTokenPair, scoped, fail } from '../services/sessions.js';
+
 const router = Router();
+router.post('/switch-role', authMiddleware, authRateLimiter, async (req,res,next) => {
+  const role = req.body?.role;
+  try {
+    const user = await User.findById(req.user.id);
+    authorize(user, role);
+    if (role === 'admin') fail('MFA_REQUIRED','Sign in again with administrator verification.');
+    const tokens = await generateTokenPair(user, role, false, req.user);
+    res.json({ success:true, data:{ ...scoped(user,role), ...tokens } });
+  } catch(error) {
+    if (error.statusCode === 403) await Audit.create({ action:'switch.denied', actorId:req.user.id,
+      requestId:req.id }).catch(() => console.error('Unable to record denied switch'));
+    next(error);
+  }
+});
 
 /**
  * @openapi
@@ -35,7 +53,7 @@ const router = Router();
  *                 example: 'SecurePass123!'
  *               role:
  *                 type: string
- *                 enum: [student, company, college, admin]
+ *                 enum: [student, company]
  *                 example: 'student'
  *     responses:
  *       200:
@@ -108,8 +126,8 @@ router.get('/two-factor', authMiddleware, authController.getTwoFactor);
  * @openapi
  * /api/auth/register:
  *   post:
- *     summary: Register a new account (Student, Company, College, Admin)
- *     description: Register a new platform account. For students, college, graduation year, and college ID are required, and an optional ID card document may be uploaded.
+ *     summary: Register a new account (Student or Company)
+ *     description: Register a new platform account. Complete the student profile after verification.
  *     tags:
  *       - Authentication
  *     requestBody:
@@ -141,7 +159,7 @@ router.get('/two-factor', authMiddleware, authController.getTwoFactor);
  *                 example: 'SecurePass123!'
  *               role:
  *                 type: string
- *                 enum: [student, company, college, admin]
+ *                 enum: [student, company]
  *                 default: 'student'
  *                 example: 'student'
  *               college:
@@ -186,7 +204,7 @@ router.get('/two-factor', authMiddleware, authController.getTwoFactor);
  *                 example: 'SecurePass123!'
  *               role:
  *                 type: string
- *                 enum: [student, company, college, admin]
+ *                 enum: [student, company]
  *                 default: 'student'
  *                 example: 'student'
  *               college:

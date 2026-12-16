@@ -3,6 +3,7 @@ services:
     image: mongo:7.0
     container_name: showmyskills-mongodb
     restart: unless-stopped
+    entrypoint: ["/bin/bash", "/opt/start-mongo.sh"]
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:?required}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?required}
@@ -10,9 +11,11 @@ services:
       MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?required}
     volumes:
       - mongo-data:/data/db
+      - ./deploy/start-mongo.sh:/opt/start-mongo.sh:ro
+      - ./deploy/replica-health.js:/opt/replica-health.js:ro
       - ./deploy/mongo-init.js:/docker-entrypoint-initdb.d/app.js:ro
     healthcheck:
-      test: ["CMD-SHELL", "mongosh --quiet -u \"$$MONGO_INITDB_ROOT_USERNAME\" -p \"$$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --eval 'quit(db.adminCommand({ping: 1}).ok === 1 ? 0 : 1)'"]
+      test: ["CMD", "mongosh", "--quiet", "/opt/replica-health.js"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -27,7 +30,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: 5000
-      MONGODB_URI: mongodb://${MONGO_APP_USER:?required}:${MONGO_APP_PASSWORD:?required}@mongodb:27017/showmyskills?authSource=showmyskills
+      MONGODB_URI: mongodb://${MONGO_APP_USER:?required}:${MONGO_APP_PASSWORD:?required}@mongodb:27017/showmyskills?authSource=showmyskills&replicaSet=sms
       JWT_SECRET: ${JWT_SECRET:?required}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?required}
       API_BASE_URL: ${API_BASE_URL:?required}
@@ -35,8 +38,6 @@ services:
       CLIENT_URL: ${APP_URL:?required}
       ALLOWED_ORIGINS: ${APP_URL:?required}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?required}
-      OFFICIAL_ADMIN_EMAIL: admin@showmyskills.xyphx.com
-      SINGLE_ADMIN_MODE: "true"
       STORAGE_BASE_URL: ${STORAGE_BASE_URL:?required}
       STORAGE_PRODUCT_ID: ${STORAGE_PRODUCT_ID:?required}
       STORAGE_PRODUCT_KEY: ${STORAGE_PRODUCT_KEY:?required}

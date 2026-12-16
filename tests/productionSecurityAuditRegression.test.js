@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import jwt from 'jsonwebtoken';
+import { stubSessions } from '../api/tests/sessionFixture.js';
 
 import app from '../api/src/app.js';
 import { resolveJwtSecret } from '../api/src/middleware/authMiddleware.js';
@@ -17,15 +17,6 @@ function startTestServer() {
       });
     });
   });
-}
-
-function makeToken(role = 'student') {
-  const secret = resolveJwtSecret();
-  return jwt.sign(
-    { sub: '507f1f77bcf86cd799439011', email: `${role}@example.com`, role },
-    secret,
-    { expiresIn: '10m', algorithm: 'HS256' }
-  );
 }
 
 test('SEC-01: resolveJwtSecret rejects missing/weak/placeholder secrets in production', (t) => {
@@ -64,6 +55,8 @@ test('SEC-02, SEC-03, SEC-04, SEC-05, SEC-06: Security boundaries enforced on HT
     else process.env.JWT_SECRET = prevSecret;
   });
 
+  const issue = stubSessions(t);
+  const makeToken = role => issue('507f1f77bcf86cd799439011',role);
   const studentToken = makeToken('student');
   const adminToken = makeToken('admin');
 

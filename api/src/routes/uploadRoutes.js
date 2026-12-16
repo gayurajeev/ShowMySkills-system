@@ -157,6 +157,7 @@ router.post(
   handleResumeUploadMiddleware,
   uploadController.handleResumeUpload
 );
+router.get('/resume/download', requireRoles('student','company'), uploadController.downloadResume);
 router.delete('/resume', requireRoles('student', 'admin'), uploadController.handleDeleteResume);
 
 /**

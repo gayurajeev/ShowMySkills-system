@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import { bookmarkController } from '../controllers/bookmarkController.js';
-import { authMiddleware } from '../middleware/authMiddleware.js';
+import { authMiddleware, requireActiveRole } from '../middleware/authMiddleware.js';
 
 const router = Router();
 
-router.use(authMiddleware);
+router.use(authMiddleware, requireActiveRole('student'));
 
 /**
  * @openapi

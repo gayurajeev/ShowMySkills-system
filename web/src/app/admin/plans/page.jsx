@@ -327,7 +327,7 @@ export default function AdminPlansPage() {
           </div>
           <h2 className="text-xl font-bold text-gray-900 mb-2">Access Denied</h2>
           <p className="text-xs sm:text-sm text-gray-500 mb-6">
-            Core administrator privileges are required to configure subscription and membership tiers.
+            Administrator privileges are required to configure subscription and membership tiers.
           </p>
           <Link
             href="/"

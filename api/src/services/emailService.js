@@ -285,6 +285,7 @@ export const emailService = {
     const cleanSubject = String(subject || '').trim() || 'Support Inquiry';
     return sendEmail({
       to: supportRecipient,
+      replyTo: email || null,
       subject: `[Support] ${cleanCategory}: ${cleanSubject}`,
       template: EMAIL_TEMPLATES.SUPPORT_INQUIRY,
       idempotencyKey: ticketId ? `support-inquiry:${ticketId}` : null,

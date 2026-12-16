@@ -384,37 +384,13 @@ function SignupFormContent() {
 
   return (
     <div className="w-full max-w-[1240px] bg-[#4B9C93] relative flex flex-col lg:flex-row items-center justify-between gap-8 lg:gap-12">
-      {/* ──── Left Side: Branding ──── */}
-      <div className="w-full lg:w-[440px] flex flex-col justify-center z-10 py-2">
-        <div>
-          <Link href="/" className="inline-flex items-center gap-3.5 group mb-6">
-            <img
-              src="/logo.png"
-              alt="ShowMySkills Logo"
-              className="w-12 sm:w-[60px] h-auto object-contain"
-            />
-            <span className="text-white font-bold text-2xl sm:text-3xl tracking-tight">
-              ShowMySkills
-            </span>
-          </Link>
-
-          <div className="mb-4">
-            <h1 className="text-white font-bold text-2xl sm:text-3xl lg:text-[28px] leading-tight mb-2">
-              {config.title}
-            </h1>
-            <p className="text-white/95 font-medium text-sm sm:text-base lg:text-[17px] leading-relaxed whitespace-pre-line">
-              {config.tagline}
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-4 w-full max-w-[360px] mx-auto lg:mx-0">
-          <img
-            src="/auth-illustration.jpg"
-            alt="ShowMySkills portfolio and career growth illustration"
-            className="w-full h-auto max-h-[320px] object-contain rounded-3xl shadow-lg"
-          />
-        </div>
+      {/* ──── Left Side: Illustration Only (hidden on mobile, larger on laptop/desktop) ──── */}
+      <div className="hidden lg:flex lg:w-[500px] xl:w-[560px] items-center justify-center z-10 py-2">
+        <img
+          src="/auth-illustration.png"
+          alt="ShowMySkills portfolio and career growth illustration"
+          className="w-full max-w-[520px] xl:max-w-[560px] h-auto max-h-[620px] object-contain"
+        />
       </div>
 
       {/* ──── Right Side: Floating White Card ──── */}
@@ -848,10 +824,13 @@ function SignupFormContent() {
         )}
 
         {/* Bottom Toggle Link to Login */}
-        <div className="text-center pt-3">
+        <div className="text-center pt-3 space-y-1">
+          <p className="text-xs text-[#6A7282]">
+            Want Campus Ambassador or Admin access? Sign up as a Student first and apply inside your Profile.
+          </p>
           <Link
             href={`/login?role=${activeRole}`}
-            className="text-sm text-[#009689] hover:underline"
+            className="inline-block text-sm text-[#009689] hover:underline"
           >
             <span className="font-medium text-[#009689]">
               Already have an account?{" "}

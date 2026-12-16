@@ -8,7 +8,6 @@ import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
 import ProfileHeader from "@/features/profile/ProfileHeader";
 import CompletionBanner from "@/features/profile/CompletionBanner";
-import ReputationCard from "@/features/profile/ReputationCard";
 import AboutCard from "@/features/profile/AboutCard";
 import ProfileDetailsCards from "@/features/profile/ProfileDetailsCards";
 import SkillsCard from "@/features/profile/SkillsCard";
@@ -140,9 +139,6 @@ export default function StudentProfilePage() {
                     <MyRoles />
                   </section>
                 )}
-
-                {/* Skill Reputation Score */}
-                <ReputationCard data={data} />
 
                 {/* About */}
                 <AboutCard text={data.aboutText} />

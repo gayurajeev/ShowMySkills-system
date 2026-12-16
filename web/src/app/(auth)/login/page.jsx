@@ -335,35 +335,64 @@ function LoginFormContent() {
           </div>
         </form>
 
-        {/* Google SSO Button — Reserves constant height across all tabs */}
-        <div
-          aria-hidden={!["student", "company"].includes(activeRole)}
-          className={`min-h-[96px] flex flex-col justify-center transition-opacity duration-200 ${
-            ["student", "company"].includes(activeRole)
-              ? "opacity-100"
-              : "opacity-0 invisible pointer-events-none"
-          }`}
-        >
-          {/* Divider */}
-          <div className="relative my-4">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-[#D1D5DC]" />
-            </div>
-            <div className="relative flex justify-center text-xs">
-              <span className="bg-white px-3 text-[#6A7282] font-normal">
-                Or continue with
-              </span>
-            </div>
-          </div>
+        {/* Google SSO for Student/Company, Helpful Access Info for Ambassador/Admin */}
+        <div className="min-h-[96px] flex flex-col justify-center">
+          {["student", "company"].includes(activeRole) ? (
+            <>
+              {/* Divider */}
+              <div className="relative my-4">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-[#D1D5DC]" />
+                </div>
+                <div className="relative flex justify-center text-xs">
+                  <span className="bg-white px-3 text-[#6A7282] font-normal">
+                    Or continue with
+                  </span>
+                </div>
+              </div>
 
-          {/* Google SSO Button */}
-          {["student", "company"].includes(activeRole) && (
-            <GoogleContinue role={activeRole} disabled={loading} onAuthenticated={(user) => router.push(getUserDashboardPath(user))} />
+              {/* Google SSO Button */}
+              <GoogleContinue
+                role={activeRole}
+                disabled={loading}
+                onAuthenticated={(user) => router.push(getUserDashboardPath(user))}
+              />
+            </>
+          ) : (
+            <div className="mt-4 rounded-xl border border-[#CDE5E1] bg-[#F4F9F8] px-4 py-3 text-center">
+              <p className="text-xs font-semibold text-[#1F2937]">
+                Don’t have {activeRole === "admin" ? "Admin" : "Campus Ambassador"} access yet?
+              </p>
+              <p className="mt-1 text-xs text-[#4A5565] leading-relaxed">
+                Log in as a Student first, then apply from{" "}
+                <span className="font-semibold text-[#009689]">Profile → My Roles</span>. Once approved, you can switch portals inside your account.
+              </p>
+            </div>
           )}
         </div>
 
         {/* Bottom Toggle Link to Signup / Role Application */}
-        <div className="text-center mt-auto pt-4">
+        <div className="text-center mt-auto pt-4 space-y-1">
+          {["student", "company"].includes(activeRole) ? (
+            <>
+              <p className="text-xs text-[#6A7282]">
+                New to ShowMySkills? Create your {activeRole === "company" ? "Company" : "Student"} account in seconds.
+              </p>
+              <Link
+                href={`/signup?role=${activeRole}`}
+                className="inline-block text-sm text-[#009689] hover:underline"
+              >
+                Don’t have an account? <span className="font-bold">Sign Up</span>
+              </Link>
+            </>
+          ) : (
+            <Link
+              href="/student/roles"
+              className="inline-block text-sm font-semibold text-[#009689] hover:underline"
+            >
+              {activeRole === "admin" ? "Apply for Admin Access" : "Apply for Campus Ambassador Access"}
+            </Link>
+          )}
         </div>
       </div>
     </div>

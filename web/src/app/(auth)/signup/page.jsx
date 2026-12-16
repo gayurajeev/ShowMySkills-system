@@ -824,10 +824,13 @@ function SignupFormContent() {
         )}
 
         {/* Bottom Toggle Link to Login */}
-        <div className="text-center pt-3">
+        <div className="text-center pt-3 space-y-1">
+          <p className="text-xs text-[#6A7282]">
+            Want Campus Ambassador or Admin access? Sign up as a Student first and apply inside your Profile.
+          </p>
           <Link
             href={`/login?role=${activeRole}`}
-            className="text-sm text-[#009689] hover:underline"
+            className="inline-block text-sm text-[#009689] hover:underline"
           >
             <span className="font-medium text-[#009689]">
               Already have an account?{" "}

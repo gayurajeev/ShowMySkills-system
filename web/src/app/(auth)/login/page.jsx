@@ -198,13 +198,13 @@ function LoginFormContent() {
       </div>
 
       {/* ──── Right Side: Floating White Form Card ──── */}
-      <div className="w-full lg:w-[620px] lg:min-h-[580px] rounded-[28px] sm:rounded-[36px] bg-white shadow-[16px_20px_50px_rgba(0,0,0,0.18)] p-6 sm:p-8 lg:p-10 relative flex flex-col justify-between z-20 transition-all duration-300">
+      <div className="w-full lg:w-[620px] min-h-[590px] sm:min-h-[620px] rounded-[28px] sm:rounded-[36px] bg-white shadow-[16px_20px_50px_rgba(0,0,0,0.18)] p-6 sm:p-8 lg:p-10 relative flex flex-col z-20">
         {/* Top Header Row with Back Button & Role Switcher */}
         <div className="flex items-center justify-between gap-4 mb-3">
 
 
           {/* Role Switcher Pill Tabs */}
-          <div className="flex items-center bg-gray-100/80 p-1 rounded-full text-xs font-semibold">
+          <div className="flex flex-wrap items-center gap-1 bg-gray-100/80 p-1 rounded-2xl sm:rounded-full text-xs font-semibold">
             <button
               type="button"
               onClick={() => handleRoleChange("student")}
@@ -359,13 +359,13 @@ function LoginFormContent() {
           </div>
         </form>
 
-        {/* Google SSO Button — Enabled for Student, Company, and Ambassador, smoothly collapsed for Admin */}
+        {/* Google SSO Button — Reserves constant height across all tabs */}
         <div
           aria-hidden={!["student", "company", "ambassador"].includes(activeRole)}
-          className={`transition-all duration-300 overflow-hidden ${
+          className={`min-h-[96px] flex flex-col justify-center transition-opacity duration-200 ${
             ["student", "company", "ambassador"].includes(activeRole)
-              ? "max-h-[120px] opacity-100"
-              : "max-h-0 opacity-0 pointer-events-none"
+              ? "opacity-100"
+              : "opacity-0 invisible pointer-events-none"
           }`}
         >
           {/* Divider */}
@@ -387,7 +387,7 @@ function LoginFormContent() {
         </div>
 
         {/* Bottom Toggle Link to Signup */}
-        <div className="text-center pt-4">
+        <div className="text-center mt-auto pt-4">
           <Link
             href={`/signup?role=${activeRole}`}
             className="text-sm text-[#009689] hover:underline"

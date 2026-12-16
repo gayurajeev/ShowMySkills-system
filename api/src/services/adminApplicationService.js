@@ -476,6 +476,9 @@ export const adminApplicationService = {
    * Core Admin: Approve application and create/activate admin account
    */
   approveApplication: async (applicationId, coreAdminId) => {
+    if (process.env.SINGLE_ADMIN_MODE === 'true') {
+      throw Object.assign(new Error('Additional administrators are disabled.'), { statusCode: 403 });
+    }
     const application = await AdminApplication.findById(applicationId);
     if (!application) {
       const err = new Error('Application not found');

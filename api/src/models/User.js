@@ -99,6 +99,12 @@ const userSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    googleSubject: {
+      type: String,
+      select: false,
+      unique: true,
+      sparse: true,
+    },
     role: {
       type: String,
       enum: ['student', 'company', 'college', 'admin'],
@@ -426,7 +432,7 @@ userSchema.index({
 });
 
 // Normalize legacy/case-variant community tags on document saves.
-userSchema.pre('validate', function normalizeLegacyRoleTag(next) {
+userSchema.pre('validate', function normalizeLegacyRoleTag() {
   const canonicalTags = {
     student: 'Student',
     contributor: 'Contributor',
@@ -442,8 +448,6 @@ userSchema.pre('validate', function normalizeLegacyRoleTag(next) {
     const key = String(this.roleTag).trim().toLowerCase();
     this.roleTag = canonicalTags[key] || 'Student';
   }
-
-  next();
 });
 
 export const User = mongoose.models.User || mongoose.model('User', userSchema);

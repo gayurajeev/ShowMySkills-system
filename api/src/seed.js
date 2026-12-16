@@ -35,6 +35,7 @@ import Bookmark from './models/Bookmark.js';
 const DEFAULT_MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/showmyskills';
 
 export const seedSingleDatabase = async (targetUri) => {
+  if (process.env.NODE_ENV === 'production') throw new Error('Demo seeding is disabled in production.');
   try {
     console.log(`\n======================================================`);
     console.log(`Connecting to MongoDB: ${targetUri}`);

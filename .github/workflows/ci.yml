@@ -4,7 +4,8 @@ on:
   push:
     branches: [dev, main]
   pull_request:
-    branches: [dev, main]
+    branches: [dev, main, production]
+  workflow_call:
 
 permissions:
   contents: read
@@ -33,20 +34,21 @@ jobs:
       - name: Run verified API, security, auth, and notification tests
         run: >
           node --test
-          tests/adminAccessApplication.test.js
+          tests/adminApplication.test.js
           tests/adminDashboardCommunityTags.test.js
           tests/adminDashboardOverviewAndQueues.test.js
-          tests/adminSupportTickets.test.js
+          tests/adminDashboardQueuesAndTickets.test.js
           tests/adminUsersDirectory.test.js
-          tests/applicationFilters.test.js
+          tests/applications_features.test.js
           tests/emailNotificationSystem.test.js
           tests/productionSecurityAuditRegression.test.js
           tests/roleMismatchLogin.test.js
           tests/studentSignup.test.js
-          tests/securityAudit.test.js
-          tests/profileMenuAndSession.test.js
-          tests/roleSettingsIsolation.test.js
+          tests/security.test.js
+          tests/profileMenuAndSignOut.test.js
+          tests/roleSpecificSettings.test.js
           api/tests/twoFactor.test.js
+          api/tests/googleIdentity.test.js
           api/tests/health.test.js
           api/tests/userProfileSecurity.test.js
           api/tests/profileEditing.test.js
@@ -81,5 +83,4 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm audit --omit=dev
-        continue-on-error: true
+      - run: npm audit --omit=dev --audit-level=high

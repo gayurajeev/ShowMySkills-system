@@ -20,6 +20,15 @@ for (const envPath of envCandidates) {
 
 const { default: app } = await import('./app.js');
 const { connectDB } = await import('./config/db.js');
+const { resolveJwtSecret } = await import('./middleware/authMiddleware.js');
+
+if (process.env.NODE_ENV === 'production') {
+  resolveJwtSecret();
+  const refreshSecret = process.env.JWT_REFRESH_SECRET;
+  if (!refreshSecret || refreshSecret.length < 32 || refreshSecret === process.env.JWT_SECRET) {
+    throw new Error('Set a separate JWT_REFRESH_SECRET of at least 32 characters.');
+  }
+}
 
 const PORT = process.env.PORT || 5000;
 

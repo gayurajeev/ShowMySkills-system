@@ -56,6 +56,10 @@ export const authMiddleware = (req, res, next) => {
         message: 'Unauthorized: Invalid token payload',
       });
     }
+    if (process.env.SINGLE_ADMIN_MODE === 'true' && decoded.role === 'admin' &&
+        decoded.email !== process.env.OFFICIAL_ADMIN_EMAIL) {
+      return res.status(403).json({ success: false, message: 'This administrator is disabled.' });
+    }
 
     req.user = {
       id: decoded.sub,

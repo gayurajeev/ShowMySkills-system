@@ -13,7 +13,7 @@ export const getApiBaseUrl = () => {
     if (hostname === "localhost" || hostname === "127.0.0.1") {
       return "http://localhost:5000/api";
     }
-    return "https://showmyskills.xyphx.com/api";
+    return "https://api.showmyskills.xyphx.com/api";
   }
   return (
     process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ||
@@ -181,6 +181,7 @@ export async function apiRequest(endpoint, method = "GET", body = null, customHe
     if (
       res.status === 401 &&
       !formattedEndpoint.includes("/auth/login") &&
+      !formattedEndpoint.includes("/auth/google") &&
       !formattedEndpoint.includes("/auth/register") &&
       !formattedEndpoint.includes("/auth/refresh") &&
       tokenStorage.getRefreshToken()
@@ -386,9 +387,10 @@ export const authService = {
     return res;
   },
 
-  googleAuth: async ({ accessToken, idToken, role }) => {
-    const res = await apiRequest("/auth/google", "POST", { accessToken, idToken, role });
+  googleAuth: async ({ idToken, role, challengeId, code }) => {
+    const res = await apiRequest("/auth/google", "POST", { idToken, role, challengeId, code });
     const payload = res?.data;
+    if (payload?.requiresTwoFactor && payload.challengeId) return res;
     const token = payload?.accessToken || payload?.token;
     if (!token) {
       throw new Error(res?.message || "Google authentication response did not include an access token.");

@@ -15,8 +15,8 @@ export const authController = {
 
   googleAuth: async (req, res, next) => {
     try {
-      const { accessToken, idToken, role } = req.body;
-      const user = await userService.authenticateWithGoogle({ accessToken, idToken, role });
+      const { idToken, role, challengeId, code } = req.body || {};
+      const user = await userService.authenticateWithGoogle({ idToken, role, challengeId, code });
       res.json({ success: true, data: user });
     } catch (error) {
       next(error);

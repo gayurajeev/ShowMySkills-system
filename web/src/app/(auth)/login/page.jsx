@@ -31,6 +31,13 @@ const roleConfigs = {
     emailPlaceholder: "info@xyphx.com",
     dashboardRoute: "/college/dashboard",
   },
+  ambassador: {
+    title: "Ambassador Log In",
+    tagline: "Manage Launchpad opportunities and\ncampus internships with ShowMySkills",
+    emailLabel: "Student Email Address",
+    emailPlaceholder: "name@xyphx.com",
+    dashboardRoute: "/ambassador/launchpad",
+  },
   admin: {
     title: "Admin Log In",
     tagline: "Manage and monitor platform\noutcomes with showmyskills",
@@ -222,6 +229,17 @@ function LoginFormContent() {
             </button>
             <button
               type="button"
+              onClick={() => handleRoleChange("ambassador")}
+              className={`px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${
+                activeRole === "ambassador"
+                  ? "bg-[#4B9C93] text-white shadow-xs font-bold"
+                  : "text-gray-600 hover:text-gray-900"
+              }`}
+            >
+              Ambassador
+            </button>
+            <button
+              type="button"
               onClick={() => handleRoleChange("admin")}
               className={`px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${
                 activeRole === "admin"
@@ -341,11 +359,11 @@ function LoginFormContent() {
           </div>
         </form>
 
-        {/* Google SSO Button — Enabled for Student and Company, smoothly collapsed for Admin */}
+        {/* Google SSO Button — Enabled for Student, Company, and Ambassador, smoothly collapsed for Admin */}
         <div
-          aria-hidden={!["student", "company"].includes(activeRole)}
+          aria-hidden={!["student", "company", "ambassador"].includes(activeRole)}
           className={`transition-all duration-300 overflow-hidden ${
-            ["student", "company"].includes(activeRole)
+            ["student", "company", "ambassador"].includes(activeRole)
               ? "max-h-[120px] opacity-100"
               : "max-h-0 opacity-0 pointer-events-none"
           }`}
@@ -363,7 +381,7 @@ function LoginFormContent() {
           </div>
 
           {/* Google SSO Button */}
-          {["student", "company"].includes(activeRole) && (
+          {["student", "company", "ambassador"].includes(activeRole) && (
             <GoogleContinue role={activeRole} disabled={loading} onAuthenticated={(user) => router.push(getUserDashboardPath(user))} />
           )}
         </div>

@@ -112,6 +112,8 @@ const router = Router();
  */
 router.get('/', launchpadController.list);
 router.post('/', authMiddleware, launchpadController.create);
+router.put('/:id', authMiddleware, launchpadController.update);
+router.delete('/:id', authMiddleware, launchpadController.remove);
 
 /**
  * @openapi

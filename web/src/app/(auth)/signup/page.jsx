@@ -4,7 +4,7 @@ import { useState, useRef, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
-import { authService } from "@/services/apiClient";
+import { authService, ambassadorService } from "@/services/apiClient";
 import { getEmailVerificationPath } from "@/features/auth/authFlowUtils.mjs";
 import GoogleContinue from "@/features/auth/GoogleContinue";
 
@@ -49,6 +49,16 @@ const signupRoleConfigs = {
     emailPlaceholder: "admin@xyphx.com",
     hasWebsite: false,
     dashboardRoute: "/admin/dashboard",
+  },
+  ambassador: {
+    title: "Campus Ambassador",
+    tagline: "Verify your student account and company email\nto manage Launchpad opportunities.",
+    nameLabel: "Company / Organization Name",
+    namePlaceholder: "e.g. XyphX",
+    emailLabel: "Company Email Address",
+    emailPlaceholder: "ambassador@xyphx.com",
+    hasWebsite: false,
+    dashboardRoute: "/ambassador/launchpad",
   },
 };
 
@@ -502,6 +512,93 @@ function SignupFormContent() {
 
   // Preview Mode State (Development only)
   const [isPreviewMode, setIsPreviewMode] = useState(false);
+
+  // Campus Ambassador Request State
+  const [ambStudentEmail, setAmbStudentEmail] = useState("");
+  const [ambStudentPassword, setAmbStudentPassword] = useState("");
+  const [ambCompanyName, setAmbCompanyName] = useState("");
+  const [ambCompanyEmail, setAmbCompanyEmail] = useState("");
+  const [ambOtp, setAmbOtp] = useState("");
+  const [ambOtpSent, setAmbOtpSent] = useState(false);
+  const [ambCompanyVerified, setAmbCompanyVerified] = useState(false);
+  const [ambSendingOtp, setAmbSendingOtp] = useState(false);
+  const [ambVerifyingOtp, setAmbVerifyingOtp] = useState(false);
+  const [ambOtpCountdown, setAmbOtpCountdown] = useState(0);
+  const [ambOtpMsg, setAmbOtpMsg] = useState("");
+  const [ambOtpError, setAmbOtpError] = useState("");
+  const [ambReason, setAmbReason] = useState("");
+  const [ambSubmitting, setAmbSubmitting] = useState(false);
+  const [ambError, setAmbError] = useState("");
+  const [ambSuccess, setAmbSuccess] = useState(false);
+
+  useEffect(() => {
+    if (ambOtpCountdown <= 0) return;
+    const t = setTimeout(() => setAmbOtpCountdown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [ambOtpCountdown]);
+
+  const handleSendAmbCompanyOtp = async () => {
+    setAmbOtpError("");
+    setAmbOtpMsg("");
+    if (!ambCompanyEmail || !ambCompanyEmail.includes("@")) {
+      setAmbOtpError("Please enter a valid company email address first.");
+      return;
+    }
+    setAmbSendingOtp(true);
+    try {
+      await ambassadorService.sendCompanyOtp(ambCompanyEmail);
+      setAmbOtpSent(true);
+      setAmbOtpMsg("Verification code sent to your company email.");
+      setAmbOtpCountdown(60);
+    } catch (err) {
+      setAmbOtpError(err.message || "Failed to send company verification code.");
+    } finally {
+      setAmbSendingOtp(false);
+    }
+  };
+
+  const handleVerifyAmbCompanyOtp = async () => {
+    setAmbOtpError("");
+    setAmbOtpMsg("");
+    if (!ambOtp || ambOtp.trim().length < 6) {
+      setAmbOtpError("Please enter the 6-digit verification code.");
+      return;
+    }
+    setAmbVerifyingOtp(true);
+    try {
+      await ambassadorService.verifyCompanyOtp(ambCompanyEmail, ambOtp.trim());
+      setAmbCompanyVerified(true);
+      setAmbOtpMsg("Company email verified successfully!");
+    } catch (err) {
+      setAmbOtpError(err.message || "Invalid or expired verification code.");
+    } finally {
+      setAmbVerifyingOtp(false);
+    }
+  };
+
+  const handleSubmitAmbassadorRequest = async (e) => {
+    e.preventDefault();
+    setAmbError("");
+    if (!ambCompanyVerified) {
+      setAmbError("Please verify your company email ID with OTP first.");
+      return;
+    }
+    setAmbSubmitting(true);
+    try {
+      await ambassadorService.requestAccess({
+        studentEmail: ambStudentEmail.trim(),
+        password: ambStudentPassword,
+        companyName: ambCompanyName.trim(),
+        companyEmail: ambCompanyEmail.trim(),
+        reason: ambReason.trim(),
+      });
+      setAmbSuccess(true);
+    } catch (err) {
+      setAmbError(err.message || "Failed to submit Campus Ambassador request.");
+    } finally {
+      setAmbSubmitting(false);
+    }
+  };
 
   const fileInputRef = useRef(null);
 
@@ -1058,6 +1155,7 @@ function SignupFormContent() {
               onClick={() => {
                 setActiveRole("company");
                 setAdminAppSuccess(false);
+                setAmbSuccess(false);
                 setIsPreviewMode(false);
               }}
               className={`px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${
@@ -1067,6 +1165,22 @@ function SignupFormContent() {
               }`}
             >
               Company
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveRole("ambassador");
+                setAdminAppSuccess(false);
+                setAmbSuccess(false);
+                setIsPreviewMode(false);
+              }}
+              className={`px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${
+                activeRole === "ambassador"
+                  ? "bg-[#4B9C93] text-white shadow-xs font-bold"
+                  : "text-gray-600 hover:text-gray-900"
+              }`}
+            >
+              Ambassador
             </button>
             <button
               type="button"
@@ -1114,7 +1228,190 @@ function SignupFormContent() {
         {/* ======================================================== */}
         {/*               ADMIN ACCESS APPLICATION FLOW              */}
         {/* ======================================================== */}
-        {activeRole === "admin" ? (
+        {activeRole === "ambassador" ? (
+          ambSuccess ? (
+            <div className="py-6 text-center space-y-4">
+              <div className="w-16 h-16 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-3xl font-bold border border-emerald-200">
+                ✓
+              </div>
+              <h2 className="text-2xl font-bold text-gray-900">
+                Ambassador Request Submitted
+              </h2>
+              <p className="text-sm text-gray-600 max-w-md mx-auto leading-relaxed">
+                Your Campus Ambassador request for <strong>{ambCompanyName}</strong> ({ambCompanyEmail}) has been sent for <strong>Admin verification</strong>. Once approved, you can log in as both a Student and a Campus Ambassador.
+              </p>
+              <div className="pt-3 flex gap-3 justify-center">
+                <Link
+                  href="/login?role=student"
+                  className="px-5 py-2.5 rounded-xl border border-gray-300 text-gray-700 font-semibold text-sm hover:bg-gray-50 transition"
+                >
+                  Student Login
+                </Link>
+                <Link
+                  href="/login?role=ambassador"
+                  className="px-5 py-2.5 rounded-xl bg-[#009689] text-white font-bold text-sm hover:bg-[#007e73] transition shadow-xs"
+                >
+                  Ambassador Login
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <div>
+              <div className="text-center mb-4">
+                <h2 className="text-2xl sm:text-[26px] font-bold text-gray-900">
+                  Request Campus Ambassador
+                </h2>
+                <p className="text-xs sm:text-sm text-[#4A5565] font-medium mt-1">
+                  Must be a registered Student with a verified Company email ID. Approved by Admin.
+                </p>
+              </div>
+
+              <form onSubmit={handleSubmitAmbassadorRequest} className="space-y-3">
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-[#1F2937]">
+                    Registered Student Email *
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={ambStudentEmail}
+                    onChange={(e) => setAmbStudentEmail(e.target.value)}
+                    placeholder="name@xyphx.com"
+                    className="w-full h-[40px] px-3.5 rounded-lg border border-[#DADADA] bg-[#F9FAFB] text-xs sm:text-sm text-[#1F2937] focus:outline-none focus:border-[#4B9C93] focus:bg-white"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-[#1F2937]">
+                    Student Account Password *
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    value={ambStudentPassword}
+                    onChange={(e) => setAmbStudentPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full h-[40px] px-3.5 rounded-lg border border-[#DADADA] bg-[#F9FAFB] text-xs sm:text-sm text-[#1F2937] focus:outline-none focus:border-[#4B9C93] focus:bg-white"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-[#1F2937]">
+                    Company / Organization Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={ambCompanyName}
+                    onChange={(e) => setAmbCompanyName(e.target.value)}
+                    placeholder="e.g. XyphX"
+                    className="w-full h-[40px] px-3.5 rounded-lg border border-[#DADADA] bg-[#F9FAFB] text-xs sm:text-sm text-[#1F2937] focus:outline-none focus:border-[#4B9C93] focus:bg-white"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-[#1F2937]">
+                    Company Email ID (Verify via OTP) *
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="email"
+                      required
+                      disabled={ambCompanyVerified}
+                      value={ambCompanyEmail}
+                      onChange={(e) => {
+                        setAmbCompanyEmail(e.target.value);
+                        setAmbCompanyVerified(false);
+                        setAmbOtpSent(false);
+                        setAmbOtp("");
+                        setAmbOtpMsg("");
+                        setAmbOtpError("");
+                      }}
+                      placeholder="ambassador@xyphx.com"
+                      className="flex-1 h-[40px] px-3.5 rounded-lg border border-[#DADADA] bg-[#F9FAFB] text-xs sm:text-sm text-[#1F2937] focus:outline-none focus:border-[#4B9C93] focus:bg-white disabled:bg-gray-100 disabled:text-gray-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleSendAmbCompanyOtp}
+                      disabled={ambSendingOtp || ambOtpCountdown > 0 || ambCompanyVerified}
+                      className="px-3.5 h-[40px] rounded-lg bg-[#009689] text-white text-xs font-bold hover:bg-[#007e73] transition disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+                    >
+                      {ambSendingOtp
+                        ? "Sending..."
+                        : ambOtpCountdown > 0
+                        ? `Resend (${ambOtpCountdown}s)`
+                        : ambCompanyVerified
+                        ? "Verified ✓"
+                        : "Send OTP"}
+                    </button>
+                  </div>
+                  {ambOtpMsg && (
+                    <p className="text-[11px] sm:text-xs text-emerald-600 font-medium">{ambOtpMsg}</p>
+                  )}
+                  {ambOtpError && (
+                    <p className="text-[11px] sm:text-xs text-red-500 font-medium">{ambOtpError}</p>
+                  )}
+                </div>
+
+                {ambOtpSent && !ambCompanyVerified && (
+                  <div className="bg-[#F4F9F8] border border-[#CDE5E1] p-3 rounded-xl space-y-2">
+                    <label className="block text-xs font-semibold text-[#1F2937]">
+                      Enter 6-Digit Company Email OTP *
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        maxLength={6}
+                        inputMode="numeric"
+                        value={ambOtp}
+                        onChange={(e) => setAmbOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                        placeholder="••••••"
+                        className="h-[40px] px-3 rounded-lg border border-[#DADADA] bg-white text-center font-mono font-bold text-base tracking-widest text-[#1F2937] focus:outline-none focus:border-[#4B9C93] flex-1"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleVerifyAmbCompanyOtp}
+                        disabled={ambVerifyingOtp || ambOtp.trim().length !== 6}
+                        className="h-[40px] px-4 rounded-lg bg-[#009689] hover:bg-[#007e73] text-white font-bold text-xs cursor-pointer disabled:opacity-50 shrink-0"
+                      >
+                        {ambVerifyingOtp ? "Verifying..." : "Verify Code"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-[#1F2937]">
+                    Why do you want to be a Campus Ambassador?
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={ambReason}
+                    onChange={(e) => setAmbReason(e.target.value)}
+                    placeholder="Briefly describe your campus/community experience..."
+                    className="w-full p-2.5 rounded-lg border border-[#DADADA] bg-[#F9FAFB] text-xs text-[#1F2937] focus:outline-none focus:border-[#4B9C93] focus:bg-white resize-none"
+                  />
+                </div>
+
+                {ambError && <p className="text-xs text-red-500 font-medium">{ambError}</p>}
+
+                <button
+                  type="submit"
+                  disabled={ambSubmitting || !ambCompanyVerified}
+                  className="w-full h-[44px] rounded-xl bg-[#009689] hover:bg-[#007e73] text-white font-bold text-sm shadow-sm transition cursor-pointer disabled:opacity-50"
+                >
+                  {ambSubmitting ? "Submitting Request..." : "Submit Ambassador Request"}
+                </button>
+              </form>
+
+              <div className="text-center pt-3">
+                <Link href="/signup?role=student" className="text-xs text-[#009689] font-semibold hover:underline">
+                  Need a Student account first? Sign up as Student
+                </Link>
+              </div>
+            </div>
+          )
+        ) : activeRole === "admin" ? (
           <div>
             {adminAppSuccess ? (
               /* Success State Screen */

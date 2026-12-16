@@ -100,6 +100,17 @@ export default function DashboardSidebar() {
     bottomNavItems = [
       { label: "Settings", href: "/settings", icon: Settings },
     ];
+  } else if (role === "ambassador") {
+    topNavItems = [
+      { label: "Launchpad Manager", href: "/ambassador/launchpad", icon: Rocket },
+      { label: "Student Internships", href: "/student/internships", icon: Briefcase },
+      { label: "Student Launchpad", href: "/student/launchpad", icon: Award },
+    ];
+    bottomNavItems = [
+      { label: "Profile", href: "/profile", icon: User },
+      { label: "Settings", href: "/settings", icon: Settings },
+      { label: "Help & Support", href: "/help", icon: HelpCircle },
+    ];
   } else if (role === "student") {
     // Default: Student Portal
     topNavItems = [

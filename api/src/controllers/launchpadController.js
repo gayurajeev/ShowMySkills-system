@@ -1,4 +1,5 @@
 import LaunchpadItem from '../models/LaunchpadItem.js';
+import { canManageLaunchpad } from '../utils/ambassadorAuth.js';
 
 export const launchpadController = {
   // List all launchpad programs with search and filters
@@ -83,13 +84,13 @@ export const launchpadController = {
     }
   },
 
-  // Create a new launchpad opportunity (Admin only)
+  // Create a new launchpad opportunity (Admin or verified Campus Ambassador)
   create: async (req, res, next) => {
     try {
-      if (!req.user || req.user.role !== 'admin') {
+      if (!(await canManageLaunchpad(req.user))) {
         return res.status(403).json({
           success: false,
-          message: 'Forbidden: Only administrators can create launchpad opportunities',
+          message: 'Forbidden: Only administrators or verified Campus Ambassadors can create launchpad opportunities',
         });
       }
 
@@ -97,28 +98,111 @@ export const launchpadController = {
         position,
         company,
         location,
+        stipend,
+        duration,
         batchYear,
         skills,
+        allSkills,
         oneLiner,
         about,
+        perks,
         applyUrl,
         logoType,
         displayOrder,
+        featured,
+        isVerified,
       } = req.body || {};
 
       const item = await LaunchpadItem.create({
         position,
         company,
         location,
+        stipend: stipend || 'Competitive',
+        duration: duration || '',
         batchYear,
         skills: Array.isArray(skills) ? skills : [],
+        allSkills: Array.isArray(allSkills) ? allSkills : Array.isArray(skills) ? skills : [],
         oneLiner,
         about,
+        perks: perks || '',
         applyUrl,
-        logoType,
+        logoType: logoType || 'generic',
         displayOrder: Number.isFinite(Number(displayOrder)) ? Number(displayOrder) : 0,
+        featured: Boolean(featured),
+        isVerified: isVerified !== undefined ? Boolean(isVerified) : true,
       });
       res.status(201).json({ success: true, data: item });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  // Update an existing launchpad opportunity (Admin or verified Campus Ambassador)
+  update: async (req, res, next) => {
+    try {
+      if (!(await canManageLaunchpad(req.user))) {
+        return res.status(403).json({
+          success: false,
+          message: 'Forbidden: Only administrators or verified Campus Ambassadors can update launchpad opportunities',
+        });
+      }
+
+      const allowedFields = [
+        'position',
+        'company',
+        'oneLiner',
+        'location',
+        'stipend',
+        'duration',
+        'logoType',
+        'displayOrder',
+        'applyUrl',
+        'skills',
+        'allSkills',
+        'about',
+        'perks',
+        'batchYear',
+        'isVerified',
+        'featured',
+      ];
+      const updates = {};
+      for (const field of allowedFields) {
+        if (req.body && Object.prototype.hasOwnProperty.call(req.body, field)) {
+          updates[field] = req.body[field];
+        }
+      }
+
+      const item = await LaunchpadItem.findByIdAndUpdate(
+        req.params.id,
+        { $set: updates },
+        { new: true, runValidators: true }
+      );
+      if (!item) {
+        return res.status(404).json({ success: false, message: 'Launchpad opportunity not found' });
+      }
+
+      res.json({ success: true, data: item });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  // Delete a launchpad opportunity (Admin or verified Campus Ambassador)
+  remove: async (req, res, next) => {
+    try {
+      if (!(await canManageLaunchpad(req.user))) {
+        return res.status(403).json({
+          success: false,
+          message: 'Forbidden: Only administrators or verified Campus Ambassadors can delete launchpad opportunities',
+        });
+      }
+
+      const item = await LaunchpadItem.findByIdAndDelete(req.params.id);
+      if (!item) {
+        return res.status(404).json({ success: false, message: 'Launchpad opportunity not found' });
+      }
+
+      res.json({ success: true, message: 'Launchpad opportunity deleted' });
     } catch (error) {
       next(error);
     }

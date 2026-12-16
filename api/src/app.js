@@ -20,6 +20,7 @@ import userRoutes from './routes/userRoutes.js';
 import internshipRoutes from './routes/internshipRoutes.js';
 import internshipActionRoutes from './routes/internshipActionRoutes.js';
 import adminApplicationRoutes from './routes/adminApplicationRoutes.js';
+import ambassadorRoutes from './routes/ambassadorRoutes.js';
 import applicationRoutes from './routes/applicationRoutes.js';
 import launchpadRoutes from './routes/launchpadRoutes.js';
 import chatRoutes from './routes/chatRoutes.js';
@@ -216,6 +217,7 @@ apiRouter.use('/admin', adminRoutes);
 // Admin Application Legacy Route (preserving compatibility)
 apiRouter.use('/admin-applications', adminApplicationRoutes);
 apiRouter.use('/admin/applications', adminApplicationRoutes);
+apiRouter.use('/ambassadors', ambassadorRoutes);
 
 // Verification Requests: /api/verifications/*
 apiRouter.use('/verifications', verificationRoutes);

@@ -28,6 +28,12 @@ import {
 } from "lucide-react";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
+import SelectWithOther from "@/components/SelectWithOther";
+import {
+  INDIAN_COLLEGES,
+  ACADEMIC_BRANCHES,
+  GRADUATION_YEARS,
+} from "@/config/academicOptions";
 import ProfileImageEditor from "@/components/ProfileImageEditor";
 import ResumeManager from "@/components/ResumeManager";
 import {
@@ -1405,13 +1411,15 @@ export default function SettingsPage() {
                           <label htmlFor="settings-student-college" className="block text-xs font-semibold text-gray-700 mb-1">
                             College / University
                           </label>
-                          <input
+                          <SelectWithOther
                             id="settings-student-college"
-                            type="text"
-                            maxLength={160}
+                            options={INDIAN_COLLEGES}
                             value={profile.college}
-                            onChange={(e) => setProfile((current) => ({ ...current, college: e.target.value }))}
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                            onChange={(val) => setProfile((current) => ({ ...current, college: val }))}
+                            maxLength={160}
+                            placeholder="Select your college / university"
+                            otherPlaceholder="Enter your college / university name"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
                           />
                         </div>
                         <div>
@@ -1432,35 +1440,38 @@ export default function SettingsPage() {
                           <label htmlFor="settings-student-branch" className="block text-xs font-semibold text-gray-700 mb-1">
                             Branch
                           </label>
-                          <input
+                          <SelectWithOther
                             id="settings-student-branch"
-                            type="text"
-                            maxLength={120}
+                            options={ACADEMIC_BRANCHES}
                             value={profile.branch}
-                            onChange={(e) =>
-                              setProfile((current) => ({ ...current, branch: e.target.value, department: e.target.value }))
+                            onChange={(val) =>
+                              setProfile((current) => ({ ...current, branch: val, department: val }))
                             }
-                            placeholder="e.g., Computer Science"
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                            maxLength={120}
+                            placeholder="Select your department / branch"
+                            otherPlaceholder="Enter your department / branch"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
                           />
                         </div>
                         <div className="min-w-0">
                           <label htmlFor="settings-student-grad-year" className="block text-xs font-semibold text-gray-700 mb-1">
                             Graduation Year
                           </label>
-                          <input
+                          <SelectWithOther
                             id="settings-student-grad-year"
-                            type="number"
+                            options={GRADUATION_YEARS}
+                            value={profile.gradYear}
+                            onChange={(val) => {
+                              setProfile((current) => ({ ...current, gradYear: val }));
+                              if (studentGradYearError) setStudentGradYearError("");
+                            }}
+                            inputType="number"
                             min="1900"
                             max="2200"
                             disabled={graduationYearVerified}
-                            readOnly={graduationYearVerified}
-                            value={profile.gradYear}
-                            onChange={(e) => {
-                              setProfile((current) => ({ ...current, gradYear: e.target.value }));
-                              if (studentGradYearError) setStudentGradYearError("");
-                            }}
-                            className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm focus:outline-none focus:border-[#4B9C93] ${
+                            placeholder="Select graduation year"
+                            otherPlaceholder="Enter graduation year (e.g. 2027)"
+                            className={`w-full px-3.5 py-2.5 rounded-xl border bg-white text-xs sm:text-sm focus:outline-none focus:border-[#4B9C93] ${
                               graduationYearVerified
                                 ? "border-gray-200 bg-gray-100 text-gray-500 cursor-not-allowed"
                                 : studentGradYearError

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useRef, useEffect, Suspense } from "react";
-import { RoleApplication } from "@/features/auth/PortalAccess";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
@@ -29,14 +28,6 @@ const signupRoleConfigs = {
     emailPlaceholder: "company@xyphx.com",
     hasWebsite: false,
     dashboardRoute: "/company/dashboard",
-  },
-  admin: {
-    title: "Admin Access Application",
-    tagline: "Apply for administrator privileges. Applications are reviewed by existing ShowMySkills administrators.",
-  },
-  ambassador: {
-    title: "Campus Ambassador Access Application",
-    tagline: "Become a Campus Ambassador and represent ShowMySkills in your college community.",
   },
 };
 
@@ -419,11 +410,11 @@ function SignupFormContent() {
       </div>
 
       {/* ──── Right Side: Floating White Card ──── */}
-      <div className="w-full lg:w-[640px] rounded-[28px] sm:rounded-[36px] bg-white shadow-[16px_20px_50px_rgba(0,0,0,0.18)] p-6 sm:p-8 lg:p-10 relative flex flex-col justify-between z-20">
+      <div className="w-full lg:w-[640px] min-h-[620px] sm:min-h-[660px] rounded-[28px] sm:rounded-[36px] bg-white shadow-[16px_20px_50px_rgba(0,0,0,0.18)] p-6 sm:p-8 lg:p-10 relative flex flex-col justify-between z-20">
         {/* Top Header Row with Role Switcher */}
         <div className="flex items-center justify-between gap-4 mb-2">
           {/* Role Switcher Pill Tabs */}
-          <div className="flex items-center bg-gray-100/80 p-1 rounded-full text-xs font-semibold">
+          <div className="flex flex-wrap items-center gap-1 bg-gray-100/80 p-1 rounded-2xl sm:rounded-full text-xs font-semibold">
             <button
               type="button"
               onClick={() => {
@@ -450,39 +441,11 @@ function SignupFormContent() {
             >
               Company
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveRole("ambassador");
-              }}
-              className={`px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${
-                activeRole === "ambassador"
-                  ? "bg-[#4B9C93] text-white shadow-xs font-bold"
-                  : "text-gray-600 hover:text-gray-900"
-              }`}
-            >
-              Ambassador
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveRole("admin");
-              }}
-              className={`px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${
-                activeRole === "admin"
-                  ? "bg-[#4B9C93] text-white shadow-xs font-bold"
-                  : "text-gray-600 hover:text-gray-900"
-              }`}
-            >
-              Admin
-            </button>
           </div>
 
         </div>
 
-        {["admin","ambassador"].includes(activeRole) ? (
-          <RoleApplication key={activeRole} role={activeRole} />
-        ) : (
+        {(
           /* ======================================================== */
           /*         PRESERVED STUDENT & COMPANY SIGNUP FLOW          */
           /* ======================================================== */
@@ -883,7 +846,7 @@ function SignupFormContent() {
             className="text-sm text-[#009689] hover:underline"
           >
             <span className="font-medium text-[#009689]">
-              {["admin","ambassador"].includes(activeRole) ? "Already approved? " : "Already have an account? "}
+              Already have an account?{" "}
             </span>
             <span className="font-bold text-[#009689]">Log in</span>
           </Link>

@@ -419,11 +419,11 @@ function SignupFormContent() {
       </div>
 
       {/* ──── Right Side: Floating White Card ──── */}
-      <div className="w-full lg:w-[640px] rounded-[28px] sm:rounded-[36px] bg-white shadow-[16px_20px_50px_rgba(0,0,0,0.18)] p-6 sm:p-8 lg:p-10 relative flex flex-col justify-between z-20">
+      <div className="w-full lg:w-[640px] min-h-[620px] sm:min-h-[660px] rounded-[28px] sm:rounded-[36px] bg-white shadow-[16px_20px_50px_rgba(0,0,0,0.18)] p-6 sm:p-8 lg:p-10 relative flex flex-col justify-between z-20">
         {/* Top Header Row with Role Switcher */}
         <div className="flex items-center justify-between gap-4 mb-2">
           {/* Role Switcher Pill Tabs */}
-          <div className="flex items-center bg-gray-100/80 p-1 rounded-full text-xs font-semibold">
+          <div className="flex flex-wrap items-center gap-1 bg-gray-100/80 p-1 rounded-2xl sm:rounded-full text-xs font-semibold">
             <button
               type="button"
               onClick={() => {
@@ -481,7 +481,9 @@ function SignupFormContent() {
         </div>
 
         {["admin","ambassador"].includes(activeRole) ? (
-          <RoleApplication key={activeRole} role={activeRole} />
+          <div className="flex-1 flex flex-col justify-center">
+            <RoleApplication key={activeRole} role={activeRole} />
+          </div>
         ) : (
           /* ======================================================== */
           /*         PRESERVED STUDENT & COMPANY SIGNUP FLOW          */

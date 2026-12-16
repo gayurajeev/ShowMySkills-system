@@ -166,29 +166,16 @@ const swaggerUiOptions = {
   },
 };
 
-const requireDocsAdminInProd = (req, res, next) => {
-  if (process.env.NODE_ENV !== 'production') return next();
-  return authMiddleware(req, res, () => {
-    if (!req.user || req.user.role !== 'admin') {
-      return res.status(403).json({
-        success: false,
-        message: 'Forbidden: API documentation requires admin access in production',
-      });
-    }
-    next();
-  });
-};
-
 // Swagger Documentation: /api/docs & Raw JSON endpoints: /api/docs.json, /api/docs/swagger.json
-apiRouter.get('/docs/swagger.json', requireDocsAdminInProd, (req, res) => {
+apiRouter.get('/docs/swagger.json', (req, res) => {
   res.setHeader('Content-Type', 'application/json');
   res.send(swaggerSpec);
 });
-apiRouter.get('/docs.json', requireDocsAdminInProd, (req, res) => {
+apiRouter.get('/docs.json', (req, res) => {
   res.setHeader('Content-Type', 'application/json');
   res.send(swaggerSpec);
 });
-apiRouter.use('/docs', requireDocsAdminInProd, swaggerUi.serve, swaggerUi.setup(swaggerSpec, swaggerUiOptions));
+apiRouter.use('/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, swaggerUiOptions));
 
 // Authentication Routes: /api/auth/*
 apiRouter.use('/auth', authRoutes);
@@ -255,6 +242,11 @@ apiRouter.all('*', (req, res) => {
     error: 'NotFound',
     message: `API endpoint '${req.originalUrl}' does not exist.`,
   });
+});
+
+// Root path redirects to public Swagger API documentation
+app.get('/', (req, res) => {
+  res.redirect(302, '/api/docs');
 });
 
 // Root-level health check for reverse proxy / container orchestrators (e.g., http://localhost:5000/health)

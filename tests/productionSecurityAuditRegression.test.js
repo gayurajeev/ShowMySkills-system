@@ -115,13 +115,12 @@ test('SEC-02, SEC-03, SEC-04, SEC-05, SEC-06: Security boundaries enforced on HT
     assert.equal(res.status, 401, `${sensitivePath} must return 401 unauthenticated`);
   }
 
-  // SEC-06: Swagger docs require admin in production
+  // Public open-source API documentation in production
   process.env.NODE_ENV = 'production';
-  const docsUnauth = await fetch(`${baseUrl}/api/docs.json`);
-  assert.equal(docsUnauth.status, 401);
+  const docsPublic = await fetch(`${baseUrl}/api/docs.json`);
+  assert.equal(docsPublic.status, 200);
 
-  const docsStudent = await fetch(`${baseUrl}/api/docs.json`, {
-    headers: { Authorization: `Bearer ${studentToken}` },
-  });
-  assert.equal(docsStudent.status, 403);
+  const rootDocs = await fetch(`${baseUrl}/`, { redirect: 'manual' });
+  assert.equal(rootDocs.status, 302);
+  assert.equal(rootDocs.headers.get('location'), '/api/docs');
 });

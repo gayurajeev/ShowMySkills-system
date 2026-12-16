@@ -1079,7 +1079,7 @@ export default function InternshipsPage() {
                         ? "No matches found"
                         : emptyDeckReason === "no_internships"
                           ? "No internships available"
-                          : "All caught up! 🎉"}
+                          : "All caught up!"}
                     </h3>
 
                     <p className="text-xs sm:text-sm text-gray-500 max-w-[320px] mb-4 leading-relaxed">

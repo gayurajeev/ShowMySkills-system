@@ -91,7 +91,7 @@ export default function HelpSupportPage() {
 
         <main className="flex-1 p-4 sm:p-8 max-w-5xl mx-auto w-full space-y-8">
           {/* Hero Banner with Search */}
-          <div className=" from-[#4B9C93]  text-white rounded-3xl p-6 sm:p-10 shadow-sm text-center">
+          <div className=" bg-[#4B9C93]  text-white rounded-3xl p-6 sm:p-10 shadow-sm text-center">
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight mb-2">
               How can we help you today?
             </h2>

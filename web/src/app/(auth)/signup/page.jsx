@@ -476,6 +476,7 @@ function SignupFormContent() {
 
   // Page 1 OTP State
   const [applicantOtp, setApplicantOtp] = useState("");
+  const [applicantOtpSent, setApplicantOtpSent] = useState(false);
   const [isEmailVerified, setIsEmailVerified] = useState(false);
   const [verificationToken, setVerificationToken] = useState("");
   const [sendingApplicantOtp, setSendingApplicantOtp] = useState(false);
@@ -770,6 +771,7 @@ function SignupFormContent() {
         throw new Error(data.message || "Failed to send verification code");
       }
 
+      setApplicantOtpSent(true);
       setApplicantOtpMsg("Verification code dispatched to your email address.");
       setApplicantOtpCountdown(60);
     } catch (err) {
@@ -1252,6 +1254,10 @@ function SignupFormContent() {
                           setAdminEmail(e.target.value);
                           setIsEmailVerified(false);
                           setVerificationToken("");
+                          setApplicantOtpSent(false);
+                          setApplicantOtp("");
+                          setApplicantOtpMsg("");
+                          setApplicantOtpError("");
                         }}
                         placeholder="admin@xyphx.com"
                         className="flex-1 h-[40px] px-3.5 rounded-lg border border-[#DADADA] bg-[#F9FAFB] text-xs sm:text-sm text-[#1F2937] placeholder:text-[#4A5565]/70 focus:outline-none focus:border-[#4B9C93] focus:bg-white disabled:bg-gray-100 disabled:text-gray-500"
@@ -1276,7 +1282,55 @@ function SignupFormContent() {
                           : "Send OTP"}
                       </button>
                     </div>
+                    {applicantOtpMsg && (
+                      <p className="text-[11px] sm:text-xs text-emerald-600 font-medium">
+                        {applicantOtpMsg}
+                      </p>
+                    )}
+                    {applicantOtpError && (
+                      <p className="text-[11px] sm:text-xs text-red-500 font-medium">
+                        {applicantOtpError}
+                      </p>
+                    )}
                   </div>
+
+                  {/* Admin Applicant OTP Verification Input Box */}
+                  {applicantOtpSent && !isEmailVerified && (
+                    <div className="bg-[#F4F9F8] border border-[#CDE5E1] p-3 rounded-xl space-y-2 transition-all">
+                      <div className="flex items-center justify-between">
+                        <label htmlFor="admin-otp-input" className="block text-xs font-semibold text-[#1F2937]">
+                          Enter 6-Digit Verification Code *
+                        </label>
+                        <span className="text-[11px] text-[#4A5565]">
+                          OTP valid for 10m
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          maxLength={6}
+                          pattern="[0-9]*"
+                          inputMode="numeric"
+                          value={applicantOtp}
+                          onChange={(e) =>
+                            setApplicantOtp(e.target.value.replace(/\D/g, "").slice(0, 6))
+                          }
+                          placeholder="••••••"
+                          id="admin-otp-input"
+                          className="h-[40px] px-3 rounded-lg border border-[#DADADA] bg-white text-center font-mono font-bold text-base tracking-widest text-[#1F2937] focus:outline-none focus:border-[#4B9C93] flex-1"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleVerifyApplicantOtp}
+                          disabled={verifyingApplicantOtp || applicantOtp.trim().length !== 6}
+                          id="admin-verify-otp-btn"
+                          className="h-[40px] px-4 rounded-lg bg-[#009689] hover:bg-[#007e73] active:scale-[0.98] text-white font-bold text-xs shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 transition-all"
+                        >
+                          {verifyingApplicantOtp ? "Verifying..." : "Verify Code"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
           
 

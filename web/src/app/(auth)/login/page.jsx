@@ -380,10 +380,14 @@ function LoginFormContent() {
           )}
         </div>
 
-        {/* Bottom Toggle Link to Signup */}
+        {/* Bottom Toggle Link to Signup / Role Application */}
         <div className="text-center mt-auto pt-4">
           <Link
-            href={`/signup?role=${activeRole}`}
+            href={
+              activeRole === "admin" || activeRole === "ambassador"
+                ? "/student/roles"
+                : `/signup?role=${activeRole}`
+            }
             className="text-sm text-[#009689] hover:underline"
           >
             {activeRole === "admin" ? "Apply for Admin Access" : activeRole === "ambassador"

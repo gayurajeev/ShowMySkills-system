@@ -189,6 +189,14 @@ function LoginFormContent() {
             </p>
           </div>
         </div>
+
+        <div className="mt-4 w-full max-w-[360px] mx-auto lg:mx-0">
+          <img
+            src="/auth-illustration.jpg"
+            alt="ShowMySkills portfolio and career growth illustration"
+            className="w-full h-auto max-h-[320px] object-contain rounded-3xl shadow-lg"
+          />
+        </div>
       </div>
 
       {/* ──── Right Side: Floating White Form Card ──── */}
@@ -382,17 +390,6 @@ function LoginFormContent() {
 
         {/* Bottom Toggle Link to Signup / Role Application */}
         <div className="text-center mt-auto pt-4">
-          <Link
-            href={
-              activeRole === "admin" || activeRole === "ambassador"
-                ? "/student/roles"
-                : `/signup?role=${activeRole}`
-            }
-            className="text-sm text-[#009689] hover:underline"
-          >
-            {activeRole === "admin" ? "Apply for Admin Access" : activeRole === "ambassador"
-              ? "Apply for Campus Ambassador Access" : "Don’t have an account? Sign Up"}
-          </Link>
         </div>
       </div>
     </div>

@@ -21,17 +21,35 @@ jobs:
     if: github.ref == 'refs/heads/production'
     needs: verify
     environment: production
-    runs-on: [self-hosted, linux, showmyskills-production]
+    runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Deploy and wait for health checks
+      - name: Deploy over SSH
         env:
-          COMPOSE_ENV: /etc/showmyskills/production.env
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT || '22' }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
         run: |
-          test -r "$COMPOSE_ENV"
-          docker compose --project-name showmyskills-production --env-file "$COMPOSE_ENV" -f compose.production.yml config --quiet
-          docker compose --project-name showmyskills-production --env-file "$COMPOSE_ENV" -f compose.production.yml up -d --build --wait --wait-timeout 180 --remove-orphans
+          set -euo pipefail
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts
+
+          ssh -i ~/.ssh/deploy_key -p "$SSH_PORT" -o BatchMode=yes "${SSH_USER}@${SSH_HOST}" bash -s <<'REMOTE'
+            set -euo pipefail
+            cd /home/internship/showmyskills/ShowMySkills-system
+            git fetch origin production
+            git checkout production
+            git reset --hard origin/production
+            test -r /etc/showmyskills/production.env
+            docker compose --project-name showmyskills-production --env-file /etc/showmyskills/production.env -f compose.production.yml config --quiet
+            docker compose --project-name showmyskills-production --env-file /etc/showmyskills/production.env -f compose.production.yml up -d --build --wait --wait-timeout 180 --remove-orphans
+          REMOTE
+
+          rm -f ~/.ssh/deploy_key
+
+      - name: Verify public health endpoint
+        run: |
           curl --fail --silent --show-error --retry 6 --retry-all-errors --max-time 10 https://api.showmyskills.xyphx.com/api/health > /dev/null

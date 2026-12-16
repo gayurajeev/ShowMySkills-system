@@ -1,3 +1,4 @@
+import { RoleApplication, Audit } from '../api/src/models/RoleApplication.js';
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -27,7 +28,8 @@ const createMockResponse = () => {
 };
 
 // 1. Authorization check - uses the real admin router middleware chain
-test("Admin authorization: Only authorized administrators can access users directory", () => {
+test("Admin authorization: Only authorized administrators can access users directory", (t) => {
+  t.mock.method(Audit,"create",async () => ({}));
   const globalLayers = adminRoutes.stack.filter((layer) => !layer.route);
   const middlewareNames = globalLayers.map((layer) => layer.name);
 
@@ -89,7 +91,7 @@ test("Student community tags: Default is Student, supports Contributor/Promoter/
 });
 
 test("Legacy stored tags are normalized on document validation without changing account role", async () => {
-  const legacyStudent = new User({
+  const legacyStudent = new User({ accountType:"individual",roles:["student"],
     name: "Legacy Student",
     email: "legacy-student@example.edu",
     phone: "1000000001",
@@ -101,7 +103,7 @@ test("Legacy stored tags are normalized on document validation without changing 
   assert.equal(legacyStudent.roleTag, "Student");
   assert.equal(legacyStudent.role, "student");
 
-  const legacyAdmin = new User({
+  const legacyAdmin = new User({ accountType:"individual",roles:["student","admin"],
     name: "Legacy Admin",
     email: "legacy-admin@example.edu",
     phone: "1000000002",
@@ -110,8 +112,8 @@ test("Legacy stored tags are normalized on document validation without changing 
     roleTag: "Admin",
   });
   await legacyAdmin.validate();
-  assert.equal(legacyAdmin.roleTag, null);
-  assert.equal(legacyAdmin.role, "admin");
+  assert.equal(legacyAdmin.roleTag, "Admin");
+  assert.equal(legacyAdmin.role, "student");
 });
 
 test("Registration defaults: Students get Student and non-students get no elevated tag", () => {
@@ -261,27 +263,27 @@ test("Account-role tabs: Filter supports all, student, company, admin; college i
   // A. All Users tab: filter.role is undefined (matches all roles including college)
   const resAll = createMockResponse();
   await adminController.getUsers({ query: { role: "all" } }, resAll, () => {});
-  assert.equal(capturedFilter.role, undefined);
+  assert.equal(capturedFilter.roles, undefined);
 
   // B. Students tab
   const resStudent = createMockResponse();
   await adminController.getUsers({ query: { role: "student" } }, resStudent, () => {});
-  assert.equal(capturedFilter.role, "student");
+  assert.equal(capturedFilter.roles, "student");
 
   // C. Companies tab
   const resCompany = createMockResponse();
   await adminController.getUsers({ query: { role: "company" } }, resCompany, () => {});
-  assert.equal(capturedFilter.role, "company");
+  assert.equal(capturedFilter.roles, "company");
 
   // D. Admins tab
   const resAdmin = createMockResponse();
   await adminController.getUsers({ query: { role: "admin" } }, resAdmin, () => {});
-  assert.equal(capturedFilter.role, "admin");
+  assert.equal(capturedFilter.roles, "admin");
 
   // E. Colleges are not a selectable category; the parameter must not become a filter
   const resCollege = createMockResponse();
   await adminController.getUsers({ query: { role: "college" } }, resCollege, () => {});
-  assert.equal(capturedFilter.role, undefined, "College must not be a directory category filter");
+  assert.equal(capturedFilter.roles, undefined, "College must not be a directory category filter");
 });
 
 // 6. Pass-out year filtering
@@ -343,6 +345,7 @@ test("Pass-out year filter: Correctly filters by graduationYear or unspecified y
 
 // 6b. The stored graduationYear is present in the safe admin-only directory response
 test("Pass-out year API response: graduationYear is returned without secrets", async (t) => {
+  t.mock.method(RoleApplication,"find",() => ({select:() => ({lean:async () => []})}));
   const origFind = User.find;
   const origCount = User.countDocuments;
 
@@ -514,7 +517,7 @@ test("Directory filters: Search, status, tag and pass-out year combine without c
   );
 
   assert.equal(res.statusCode, 200);
-  assert.equal(capturedFilter.role, "student");
+  assert.equal(capturedFilter.roles, "student");
   assert.equal(capturedFilter.graduationYear, 2026);
   assert(capturedFilter.roleTag.$in.includes("Student"));
   assert.equal(capturedFilter.$and.length, 2);

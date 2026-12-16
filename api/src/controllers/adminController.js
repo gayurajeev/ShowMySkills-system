@@ -3,7 +3,7 @@ import User from '../models/User.js';
 import Internship from '../models/Internship.js';
 import Application from '../models/Application.js';
 import VerificationRequest from '../models/VerificationRequest.js';
-import { AdminApplication } from '../models/AdminApplication.js';
+import { RoleApplication } from '../models/RoleApplication.js';
 import SupportTicket from '../models/SupportTicket.js';
 import Notification from '../models/Notification.js';
 import { storageService } from '../services/storageService.js';
@@ -129,7 +129,7 @@ export const adminController = {
         Internship.countDocuments({ status: 'active' }),
         Application.countDocuments(),
         VerificationRequest.countDocuments({ status: 'pending' }),
-        AdminApplication.countDocuments({ status: 'pending' }),
+        RoleApplication.countDocuments({ requestedRole:'admin', status: 'pending' }),
         SupportTicket.countDocuments({
           status: { $in: ['new', 'viewed', 'in_progress', 'waiting_user', 'reopened', 'open'] },
         }),
@@ -187,9 +187,10 @@ export const adminController = {
       // Colleges are not a selectable directory category; college accounts remain visible in All Users.
       if (role && role.toLowerCase() !== 'all') {
         const normalizedRole = role.toLowerCase().trim();
-        const validRoles = ['student', 'company', 'admin'];
+        const validRoles = ['student', 'company', 'admin', 'ambassador'];
+        if (normalizedRole === 'multiple') filter['roles.1'] = { $exists:true };
         if (validRoles.includes(normalizedRole)) {
-          filter.role = normalizedRole;
+          filter.roles = normalizedRole;
         }
       }
 
@@ -290,9 +291,12 @@ export const adminController = {
         User.countDocuments(filter),
       ]);
 
+      const decisions = !users.length ? [] : await RoleApplication.find({ userId:{ $in:users.map(u => u._id) } })
+        .select('userId requestedRole status').lean();
       res.json({
         success: true,
-        data: users,
+        data: users.map(user => ({ ...(user.toObject?.() || user),
+          applications:decisions.filter(d => String(d.userId) === String(user._id)) })),
         pagination: {
           page: pageNum,
           limit: limitNum,

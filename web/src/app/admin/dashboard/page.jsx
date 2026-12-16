@@ -152,6 +152,7 @@ export default function AdminDashboardPage() {
 
   // Actions: Quick Moderation from Dashboard
   const handleApproveAdminApp = async (appId) => {
+    if (!window.confirm("Approve this Admin application?")) return;
     const target = adminApplications.find((a) => (a._id || a.id) === appId);
     setAdminApplications((prev) => prev.filter((a) => (a._id || a.id) !== appId));
     try {
@@ -168,10 +169,12 @@ export default function AdminDashboardPage() {
   };
 
   const handleRejectAdminApp = async (appId) => {
+    const reason = window.prompt("Rejection reason (at least 10 characters)");
+    if (!reason || !window.confirm("Permanently reject this Admin application?")) return;
     const target = adminApplications.find((a) => (a._id || a.id) === appId);
     setAdminApplications((prev) => prev.filter((a) => (a._id || a.id) !== appId));
     try {
-      await adminService.rejectAdminApplication(appId, "Declined by core admin review");
+      await adminService.rejectAdminApplication(appId, reason);
       showToast(`Declined application for ${target?.name || "applicant"}.`, "info");
       loadOverview();
     } catch (err) {

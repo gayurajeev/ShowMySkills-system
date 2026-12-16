@@ -18,6 +18,12 @@ function VerifyEmailForm() {
 
     if (emailFromUrl) {
       setEmail(emailFromUrl);
+      const token = searchParams.get('token');
+      if (token) {
+        window.history.replaceState(null, '', window.location.pathname);
+        apiRequest('/auth/verify-email-link','POST',{email:emailFromUrl,token})
+          .then(() => router.replace('/login')).catch(err => setError(err.message));
+      }
     }
   }, [searchParams]);
 

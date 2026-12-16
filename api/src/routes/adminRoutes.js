@@ -1,22 +1,19 @@
 import { Router } from 'express';
 import { adminController } from '../controllers/adminController.js';
 import { planController } from '../controllers/planController.js';
-import { authMiddleware } from '../middleware/authMiddleware.js';
+import { authMiddleware, requireActiveRole, requireRecent } from '../middleware/authMiddleware.js';
 
-const requireAdmin = (req, res, next) => {
-  if (!req.user || req.user.role !== 'admin') {
-    return res.status(403).json({
-      success: false,
-      message: 'Access denied: Core admin privileges required',
-    });
-  }
-  next();
-};
+import { management } from './roleRoutes.js';
+
+const checkAdmin = requireActiveRole('admin');
+function requireAdmin(req,res,next) { return checkAdmin(req,res,next); }
 
 const router = Router();
 
 router.use(authMiddleware);
 router.use(requireAdmin);
+router.use(management);
+router.use((req,res,next) => ['GET','HEAD','OPTIONS'].includes(req.method) ? next() : requireRecent(req,res,next));
 
 /**
  * @openapi

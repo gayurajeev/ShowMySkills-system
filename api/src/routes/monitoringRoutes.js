@@ -1,5 +1,6 @@
 import express from 'express';
 import monitoringService from '../services/monitoringService.js';
+import { resolveSession } from '../services/sessions.js';
 import { authMiddleware } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
@@ -100,6 +101,10 @@ router.get('/stream', (req, res) => {
   res.flushHeaders?.();
 
   monitoringService.addSubscriber(res);
+  const check = setInterval(() => {
+    resolveSession(req.headers.authorization.slice(7).trim()).catch(() => res.end());
+  }, 2000);
+  res.on('close', () => clearInterval(check));
 });
 
 /**

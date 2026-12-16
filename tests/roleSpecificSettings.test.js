@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcryptjs';
 import express from 'express';
 import http from 'node:http';
-import jwt from 'jsonwebtoken';
+import { stubSessions } from '../api/tests/sessionFixture.js';
 
 import { User, STUDENT_EXPERIENCE_LEVELS as SERVER_STUDENT_EXPERIENCE_LEVELS } from '../api/src/models/User.js';
 import authRoutes from '../api/src/routes/authRoutes.js';
@@ -234,6 +234,13 @@ test('Server Authorization: Admin cannot update student/company/college fields, 
   const originalFindById = User.findById;
   const originalFindByIdAndUpdate = User.findByIdAndUpdate;
 
+  t.mock.method(User,'updateOne',async (filter,update) => {
+    assert.equal(filter.password,adminUserDoc.password);
+    assert.equal(update.$inc.authVersion,1);
+    assert.deepEqual(update.$set.refreshTokens,[]);
+    adminUserDoc.password = update.$set.password;
+    return {modifiedCount:1};
+  });
   const adminUserDoc = {
     _id: 'admin-1',
     name: 'Governance Admin',
@@ -295,6 +302,13 @@ test('Server Authorization: Admin can update settings but 2FA requires confirmat
   const originalFindById = User.findById;
   const originalFindByIdAndUpdate = User.findByIdAndUpdate;
 
+  t.mock.method(User,'updateOne',async (filter,update) => {
+    assert.equal(filter.password,adminUserDoc.password);
+    assert.equal(update.$inc.authVersion,1);
+    assert.deepEqual(update.$set.refreshTokens,[]);
+    adminUserDoc.password = update.$set.password;
+    return {modifiedCount:1};
+  });
   const adminUserDoc = {
     _id: 'admin-1',
     name: 'Governance Admin',
@@ -504,6 +518,14 @@ test('Security & Sessions: getMe sanitizes sensitive fields and returns activeSe
   assert.equal(resMe.body.data.passwordResetOtp, undefined);
   assert.equal(resMe.body.data.activeSessionCount, 2);
 
+  t.mock.method(User,'findByIdAndUpdate',async (id,update) => {
+    assert.equal(id,dbAdmin._id);
+    if (update.$pull) {
+      const {digest} = await import('../api/src/services/sessions.js');
+      dbAdmin.refreshTokens = dbAdmin.refreshTokens.filter(s => digest(s.token) === update.$pull.refreshTokens.token.$ne);
+    } else dbAdmin.refreshTokens = update.$set.refreshTokens;
+    return dbAdmin;
+  });
   // 2. authController.logoutAll with keepCurrent: true preserves only current token
   const resOther = createMockResponse();
   await authController.logoutAll(
@@ -616,7 +638,7 @@ test('Student Experience Level: exposes student-relevant options, accepts them i
     });
     assert.equal(passed, true, `validateProfileUpdate should accept "${validVal}"`);
 
-    const userDoc = new User({ name: 'Student', email: 'exp@uni.edu', password: 'hash', role: 'student', experienceLevel: validVal });
+    const userDoc = new User({ name: 'Student', email: 'exp@uni.edu', password: 'hash', role:'student',roles:['student'],accountType:'individual', experienceLevel: validVal });
     await userDoc.validate();
   }
 
@@ -768,7 +790,7 @@ test('Student Profile Save & Reload: skills, projects, certifications, achieveme
 });
 
 test('Full HTTP Express Round-Trip: PUT /api/auth/me -> DB -> GET /api/auth/me preserves all student scalar, link, list, and media fields', async (t) => {
-  const storedUser = new User({
+  const storedUser = new User({ accountType:'individual',roles:['student'],
     role: 'student',
     name: 'Initial Student',
     email: 'roundtrip.student@example.com',
@@ -825,10 +847,7 @@ test('Full HTTP Express Round-Trip: PUT /api/auth/me -> DB -> GET /api/auth/me p
     User.findByIdAndUpdate = origFindByIdAndUpdate;
   });
 
-  const token = jwt.sign(
-    { sub: String(storedUser._id), role: 'student' },
-    process.env.JWT_SECRET || 'dev_secret_key_showmyskills_2026'
-  );
+  const token = stubSessions(t)(String(storedUser._id),'student');
 
   // Even when a verified student payload includes the unchanged graduationYear, save must succeed
   const formState = {

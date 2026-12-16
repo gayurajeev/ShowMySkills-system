@@ -3,7 +3,9 @@ import mongoose from 'mongoose';
 import { generateOtp } from '../utils/otp.js';
 import { emailService } from './emailService.js';
 import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
+import { authorize, digest, fail, generateTokenPair, refreshAccessToken, scoped } from './sessions.js';
+import { changeAccount } from './roleService.js';
+export { generateTokenPair };
 import { User } from '../models/User.js';
 import VerificationRequest from '../models/VerificationRequest.js';
 import { OtpVerification } from '../models/OtpVerification.js';
@@ -22,6 +24,7 @@ import { verifyGoogleIdentity } from './googleIdentity.js';
 
 export { calculateProfileCompletion };
 
+const DUMMY_HASH = bcrypt.hashSync(crypto.randomBytes(32).toString('hex'),10);
 const OTP_EXPIRY_MS = 10 * 60 * 1000; // 10 minutes
 const RATE_LIMIT_COOLDOWN_MS = 60 * 1000; // 60 seconds between resends
 const MAX_OTP_ATTEMPTS = 5;
@@ -33,7 +36,7 @@ const SAFE_USER_SELECT = '-password -emailVerificationOtp -emailVerificationOtpE
 // Use positive projections for profile reads so newly added account/security
 // fields are never exposed by these APIs by default.
 const AUTHENTICATED_PROFILE_FIELDS = [
-  'name email phone role roleTag displayOrder headline bio dob location profileIcon',
+  'name email phone role roles accountType emailVerified accountStatus roleTag displayOrder headline bio dob location profileIcon',
   'college course branch graduationYear graduationYearVerified graduationYearVerifiedAt experienceLevel',
   'studentVerificationStatus pendingVerificationActionCount',
   'ambassadorStatus ambassadorCompanyName ambassadorCompanyEmail ambassadorCompanyEmailVerified',
@@ -251,69 +254,7 @@ const synchronizeCompletion = async (user, persist = false) => {
 };
 
 const hashOtp = (otp) => {
-  return crypto.createHash('sha256').update(String(otp).trim()).digest('hex');
-};
-
-const getJwtSecrets = () => {
-  const configured = process.env.JWT_SECRET;
-  const placeholders = new Set([
-    'dev_secret_key_showmyskills_2026',
-    'replace-this-with-a-long-random-secret-before-deployment',
-  ]);
-  if (process.env.NODE_ENV === 'production') {
-    if (!configured || configured.length < 32 || placeholders.has(configured)) {
-      throw new Error('CRITICAL: JWT_SECRET must be set to a strong (>=32 chars) secret in production.');
-    }
-  }
-  const jwtSecret = configured || 'dev_secret_key_showmyskills_2026';
-  const refreshSecret =
-    process.env.JWT_REFRESH_SECRET || `${jwtSecret}_refresh_showmyskills_secret`;
-  return { jwtSecret, refreshSecret };
-};
-
-export const generateTokenPair = async (user) => {
-  if (process.env.SINGLE_ADMIN_MODE === 'true' && user.role === 'admin' &&
-      user.email !== process.env.OFFICIAL_ADMIN_EMAIL) {
-    throw Object.assign(new Error('This administrator is disabled.'), { statusCode: 403 });
-  }
-  const { jwtSecret, refreshSecret } = getJwtSecrets();
-
-  const accessToken = jwt.sign(
-    {
-      sub: user._id.toString(),
-      email: user.email,
-      role: user.role,
-      roleTag: user.roleTag,
-    },
-    jwtSecret,
-    { expiresIn: '15m', algorithm: 'HS256' }
-  );
-
-  const refreshToken = jwt.sign(
-    {
-      sub: user._id.toString(),
-      type: 'refresh',
-      jti: Math.random().toString(36).substring(2) + Date.now().toString(36),
-    },
-    refreshSecret,
-    { expiresIn: '7d', algorithm: 'HS256' }
-  );
-
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-  const now = new Date();
-
-  // Retain only valid tokens and append new refresh token (max 10 sessions)
-  const validTokens = (user.refreshTokens || []).filter((t) => t.expiresAt > now);
-  validTokens.push({ token: refreshToken, expiresAt, createdAt: now });
-  user.refreshTokens = validTokens.slice(-10);
-
-  await user.save({ validateModifiedOnly: true });
-
-  return {
-    accessToken,
-    refreshToken,
-    token: accessToken, // backward compatibility
-  };
+  return digest(String(otp).trim());
 };
 
 async function resolveActorContext(userId, options = {}) {
@@ -329,7 +270,8 @@ async function resolveActorContext(userId, options = {}) {
     }
   }
 
-  const actorRole = existingUser?.role || options.actorRole || null;
+  const actorRole = options.actorRole === 'admin' && existingUser?.roles?.includes('admin')
+    ? 'admin' : existingUser?.role || options.actorRole || null;
   return { existingUser, actorRole };
 }
 
@@ -354,8 +296,8 @@ async function applyPasswordChangeIfRequested(userId, data, existingUser = null)
     throw error;
   }
 
-  if (String(newPass).length < 6) {
-    const error = new Error('New password must be at least 6 characters');
+  if (typeof newPass !== 'string' || typeof currentPass !== 'string' || newPass.length < 6 || Buffer.byteLength(newPass) > 72) {
+    const error = new Error('New passwords require at least 6 characters and at most 72 bytes.');
     error.statusCode = 400;
     throw error;
   }
@@ -374,8 +316,10 @@ async function applyPasswordChangeIfRequested(userId, data, existingUser = null)
     throw error;
   }
 
-  userDoc.password = await bcrypt.hash(newPass, 10);
-  await userDoc.save({ validateModifiedOnly: true });
+  const result = await User.updateOne({ _id: userId, password: userDoc.password },
+    { $set: { password: await bcrypt.hash(newPass, 10), refreshTokens: [], passwordResetOtp: null,
+      passwordResetOtpExpires: null }, $inc: { authVersion: 1 } });
+  if (!result.modifiedCount) fail('SESSION_REVOKED','Please log in again.',401);
 }
 
 export const userService = {
@@ -418,6 +362,7 @@ export const userService = {
     }
 
     if (!user || typeof user.password !== 'string' || !user.password) {
+      await bcrypt.compare(password, DUMMY_HASH);
       const error = new Error('Email or password is incorrect.');
       error.statusCode = 401;
       throw error;
@@ -430,70 +375,24 @@ export const userService = {
       throw error;
     }
 
-    let loginAs = null;
-    if (role) {
-      const expectedRole = String(role).trim().toLowerCase();
-      const actualRole = String(user.role || '').trim().toLowerCase();
-      if (expectedRole === 'ambassador') {
-        if (actualRole !== 'student') {
-          const error = new Error(
-            'Only verified student accounts can log in as Campus Ambassador.'
-          );
-          error.statusCode = 403;
-          error.code = 'ROLE_MISMATCH';
-          throw error;
-        }
-        const isApprovedAmbassador =
-          user.ambassadorStatus === 'approved' || user.roleTag === 'Ambassador';
-        if (!isApprovedAmbassador) {
-          const message =
-            user.ambassadorStatus === 'pending'
-              ? 'Your Campus Ambassador request is pending admin verification.'
-              : 'Your account is not verified as a Campus Ambassador yet. Request Campus Ambassador access first.';
-          const error = new Error(message);
-          error.statusCode = 403;
-          error.code = 'AMBASSADOR_NOT_VERIFIED';
-          throw error;
-        }
-        loginAs = 'ambassador';
-      } else if (actualRole !== expectedRole) {
-        const article = expectedRole === 'admin' ? 'an' : 'a';
-        const roleLabel = expectedRole.charAt(0).toUpperCase() + expectedRole.slice(1);
-        const error = new Error(
-          `This account is not registered as ${article} ${roleLabel} account. Choose the correct account type.`
-        );
-        error.statusCode = 403;
-        error.code = 'ROLE_MISMATCH';
-        throw error;
-      }
+    const activeRole = role ?? user.role;
+    authorize(user, activeRole);
+    const admin = activeRole === 'admin';
+    const mfa = admin || Boolean(user.twoFactorEnabled && user.twoFactorConfirmedAt);
+    if (mfa) {
+      const purpose = admin ? 'admin-login' : 'login';
+      if (!factor.challengeId) return { requiresTwoFactor: true, ...await issueTwoFactorChallenge(user, purpose) };
+      await verifyTwoFactorChallenge(user, purpose, factor.challengeId, factor.code);
     }
-
-    if (user.twoFactorEnabled && user.twoFactorConfirmedAt) {
-      if (!factor.challengeId) {
-        return { requiresTwoFactor: true, ...await issueTwoFactorChallenge(user, 'login') };
-      }
-      await verifyTwoFactorChallenge(user, 'login', factor.challengeId, factor.code);
-    }
-
-    const tokens = await generateTokenPair(user);
-
-    const userObj = sanitizeUserForClient(user);
-    delete userObj.twoFactorConfirmedAt;
-
-    return {
-      id: user._id.toString(),
-      ...userObj,
-      ...(loginAs ? { loginAs } : {}),
-      ...tokens,
-    };
+    return { ...scoped(user, activeRole), ...await generateTokenPair(user, activeRole, mfa) };
   },
 
   authenticateWithGoogle: async ({ idToken, role, challengeId, code } = {}) => {
     const error = (message, statusCode) => Object.assign(new Error(message), { statusCode });
-    if (!['student', 'company', 'ambassador'].includes(role)) {
-      throw error('Choose Student, Company, or Ambassador for Google sign-in.', 403);
+    if (!['student', 'company'].includes(role)) {
+      throw error('Choose Student or Company for Google sign-in.', 403);
     }
-    const targetAccountRole = role === 'ambassador' ? 'student' : role;
+    const targetAccountRole = role;
     const identity = await verifyGoogleIdentity(idToken);
     const email = identity?.email?.trim().toLowerCase();
     const subject = identity?.sub;
@@ -505,7 +404,7 @@ export const userService = {
     if (!user) {
       const existing = await User.findOne({ email }).select('+googleSubject +twoFactorConfirmedAt');
       if (existing) {
-        if (!['student', 'company'].includes(existing.role) || existing.role !== targetAccountRole) {
+        if (!existing.roles?.includes(targetAccountRole)) {
           throw error('Choose the account type you registered with.', 403);
         }
         if (existing.googleSubject || !existing.emailVerified ||
@@ -515,24 +414,7 @@ export const userService = {
         user = existing;
       }
     }
-    if (user && user.role !== targetAccountRole) {
-      throw error('Choose the account type you registered with.', 403);
-    }
-    if (role === 'ambassador') {
-      if (!user) {
-        throw error('You must have a verified student account and admin approval before logging in as Campus Ambassador.', 403);
-      }
-      const isApprovedAmbassador =
-        user.ambassadorStatus === 'approved' || user.roleTag === 'Ambassador';
-      if (!isApprovedAmbassador) {
-        throw error(
-          user.ambassadorStatus === 'pending'
-            ? 'Your Campus Ambassador request is pending admin verification.'
-            : 'Your account is not verified as a Campus Ambassador yet. Request Campus Ambassador access first.',
-          403
-        );
-      }
-    }
+    if (user) authorize(user, targetAccountRole);
     if (user?.twoFactorEnabled && user.twoFactorConfirmedAt) {
       if (!challengeId) {
         return { requiresTwoFactor: true, ...await issueTwoFactorChallenge(user, 'login') };
@@ -567,7 +449,8 @@ export const userService = {
       const payload = {
         name, email, role, googleSubject: subject, emailVerified: true,
         password: await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10),
-        roleTag: role === 'student' ? 'Student' : null,
+        accountType: role === 'company' ? 'company' : 'individual', roles: [role],
+      roleTag: role === 'student' ? 'Student' : null,
         ...(googlePicture ? { profileIcon: googlePicture } : {}),
         ...(role === 'company' ? { companyProfile: { companyName: name } } : {}),
       };
@@ -579,92 +462,14 @@ export const userService = {
       }
     }
 
-    const tokens = await generateTokenPair(user);
-    const safeUser = sanitizeUserForClient(user);
-    delete safeUser.googleSubject;
-    delete safeUser.twoFactorConfirmedAt;
-    return {
-      ...safeUser,
-      id: String(user._id),
-      ...(role === 'ambassador' ? { loginAs: 'ambassador' } : {}),
-      ...tokens,
-    };
+    return { ...scoped(user, role), ...await generateTokenPair(user, role) };
   },
 
-  refreshAccessToken: async (refreshToken) => {
-    if (!refreshToken) {
-      const error = new Error('Refresh token is required');
-      error.statusCode = 400;
-      throw error;
-    }
-
-    const { refreshSecret } = getJwtSecrets();
-
-    let decoded;
-    try {
-      decoded = jwt.verify(refreshToken, refreshSecret);
-    } catch (err) {
-      const error = new Error('Invalid or expired refresh token');
-      error.statusCode = 401;
-      error.code = 'REFRESH_TOKEN_EXPIRED';
-      throw error;
-    }
-
-    const user = await User.findById(decoded.sub);
-    if (!user) {
-      const error = new Error('User not found');
-      error.statusCode = 404;
-      throw error;
-    }
-
-    const tokenRecordIndex = (user.refreshTokens || []).findIndex(
-      (t) => t.token === refreshToken && t.expiresAt > new Date()
-    );
-
-    if (tokenRecordIndex === -1) {
-      const error = new Error('Refresh token has been revoked or expired');
-      error.statusCode = 401;
-      error.code = 'REFRESH_TOKEN_REVOKED';
-      throw error;
-    }
-
-    // Remove consumed refresh token for rotation
-    user.refreshTokens.splice(tokenRecordIndex, 1);
-
-    const tokens = await generateTokenPair(user);
-
-    const userObj = user.toObject();
-    delete userObj.password;
-    delete userObj.refreshTokens;
-    delete userObj.emailVerificationOtp;
-    delete userObj.emailVerificationOtpExpires;
-    delete userObj.passwordResetOtp;
-    delete userObj.passwordResetOtpExpires;
-
-    return {
-      ...tokens,
-      user: {
-        id: user._id.toString(),
-        ...userObj,
-      },
-    };
-  },
-
-  revokeRefreshToken: async (refreshToken) => {
-    if (!refreshToken) return;
-    const { refreshSecret } = getJwtSecrets();
-
-    try {
-      const decoded = jwt.verify(refreshToken, refreshSecret);
-      await User.findByIdAndUpdate(decoded.sub, {
-        $pull: { refreshTokens: { token: refreshToken } },
-      });
-    } catch {
-      await User.updateMany(
-        { 'refreshTokens.token': refreshToken },
-        { $pull: { refreshTokens: { token: refreshToken } } }
-      );
-    }
+  refreshAccessToken,
+  revokeRefreshToken: async token => {
+    if (typeof token !== 'string') return;
+    const hash = digest(token);
+    await User.updateOne({ 'refreshTokens.token': hash }, { $pull: { refreshTokens: { token: hash } } });
   },
 
   createUser: async (userData) => {
@@ -685,11 +490,25 @@ export const userService = {
       verificationToken = null,
     } = userData;
 
-    if (!['student', 'company', 'college'].includes(role)) {
+    if (!['student', 'company'].includes(role) || userData.roles !== undefined || userData.accountType !== undefined) {
       throw Object.assign(new Error('This role cannot register directly.'), { statusCode: 403 });
     }
 
     const normalizedEmail = String(email).trim().toLowerCase();
+
+    let isEmailPreVerified = false;
+    if (verificationToken && typeof verificationToken !== 'string') fail('INVALID_OTP','Invalid code.',400);
+    if (verificationToken) {
+      const otpRecord = await OtpVerification.findOneAndUpdate({
+        expiresAt: { $gt: new Date() },
+        target: normalizedEmail,
+        type: 'signup_email',
+        verified: true,
+        verificationToken:digest(verificationToken), used: false,
+      }, { $set: { used: true } });
+      if (!otpRecord) fail('INVALID_OTP', 'Verification expired. Request another code.', 400);
+      isEmailPreVerified = true;
+    }
 
     const existingUser = await User.findOne({
       email: normalizedEmail,
@@ -720,22 +539,6 @@ export const userService = {
       });
     }
 
-    let isEmailPreVerified = false;
-    if (verificationToken) {
-      const otpRecord = await OtpVerification.findOne({
-        target: normalizedEmail,
-        type: 'signup_email',
-        verified: true,
-        verificationToken,
-        used: false,
-      });
-      if (otpRecord) {
-        isEmailPreVerified = true;
-        otpRecord.used = true;
-        await otpRecord.save();
-      }
-    }
-
     const hashedPassword = await bcrypt.hash(password, 10);
     const otp = generateOtp();
     const otpExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
@@ -749,6 +552,7 @@ export const userService = {
       phone: phone || '',
       password: hashedPassword,
       role,
+      accountType: role === 'company' ? 'company' : 'individual', roles: [role],
       roleTag: role === 'student' ? 'Student' : null,
       college: college || collegeName || '',
       graduationYear: parsedGradYear,
@@ -757,18 +561,13 @@ export const userService = {
       collegeIdDocumentFileId: uploadedIdDoc?.fileId || null,
       studentVerificationStatus: role === 'student' && hasInitialIdProof ? 'pending' : 'not_submitted',
       emailVerified: isEmailPreVerified,
-      emailVerificationOtp: isEmailPreVerified ? null : otp,
+      emailVerificationOtp: isEmailPreVerified ? null : hashOtp(otp),
       emailVerificationOtpExpires: isEmailPreVerified ? null : otpExpiresAt,
     };
 
     if (role === 'company') {
       userPayload.companyProfile = {
         companyName: companyName || name,
-        website: website || '',
-      };
-    } else if (role === 'college') {
-      userPayload.collegeProfile = {
-        collegeName: collegeName || name,
         website: website || '',
       };
     }
@@ -862,11 +661,11 @@ export const userService = {
       };
     }
 
-    return userResponse;
+    return { signInRequired: true };
   },
 
   sendSignupOtp: async (email) => {
-    if (!email || !email.includes('@')) {
+    if (typeof email !== 'string' || !email.includes('@')) {
       const err = new Error('A valid email address is required');
       err.statusCode = 400;
       throw err;
@@ -874,12 +673,7 @@ export const userService = {
 
     const normalizedEmail = String(email).trim().toLowerCase();
 
-    const existingUser = await User.findOne({ email: normalizedEmail });
-    if (existingUser) {
-      const err = new Error('Email is already registered. Please log in.');
-      err.statusCode = 409;
-      throw err;
-    }
+
 
     const existingOtp = await OtpVerification.findOne({
       target: normalizedEmail,
@@ -961,51 +755,15 @@ export const userService = {
     const normalizedEmail = String(email).trim().toLowerCase();
     const cleanOtp = String(otp).trim();
 
-    const record = await OtpVerification.findOne({
-      target: normalizedEmail,
-      type: 'signup_email',
-    });
-
-    if (!record) {
-      const err = new Error('No OTP found. Please request a new verification code.');
-      err.statusCode = 400;
-      throw err;
-    }
-
-    const now = new Date();
-
-    if (record.expiresAt < now) {
-      const err = new Error('Verification code has expired. Please request a new code.');
-      err.statusCode = 400;
-      throw err;
-    }
-
-    if (record.attempts >= MAX_OTP_ATTEMPTS) {
-      const err = new Error('Too many failed attempts. Code invalidated. Please request a new code.');
-      err.statusCode = 400;
-      throw err;
-    }
-
-    const inputHash = hashOtp(cleanOtp);
-    if (inputHash !== record.otpHash) {
-      record.attempts += 1;
-      await record.save();
-      const remainingAttempts = Math.max(0, MAX_OTP_ATTEMPTS - record.attempts);
-      const err = new Error(
-        remainingAttempts > 0
-          ? `Invalid verification code. ${remainingAttempts} attempts remaining.`
-          : 'Invalid verification code. Maximum attempts reached. Please request a new code.'
-      );
-      err.statusCode = 400;
-      throw err;
-    }
-
     const verificationToken = crypto.randomBytes(32).toString('hex');
-    record.verified = true;
-    record.verifiedAt = now;
-    record.verificationToken = verificationToken;
-    await record.save();
-
+    const filter = { target: normalizedEmail, type: 'signup_email', verified: false, used: false,
+      expiresAt: { $gt: new Date() }, attempts: { $lt: MAX_OTP_ATTEMPTS } };
+    const record = await OtpVerification.findOneAndUpdate({ ...filter, otpHash: hashOtp(cleanOtp) },
+      { $set: { verified: true, verifiedAt: new Date(), verificationToken:digest(verificationToken) } });
+    if (!record) {
+      await OtpVerification.updateOne(filter, { $inc: { attempts: 1 } });
+      fail('INVALID_OTP', 'Invalid or expired code. Request a new code.', 400);
+    }
     return {
       success: true,
       message: 'Email verified successfully.',
@@ -1014,53 +772,16 @@ export const userService = {
   },
 
   verifyEmailOtp: async (email, otp) => {
-    const normalizedEmail = String(email).trim().toLowerCase();
-    const user = await User.findOne({ email: normalizedEmail }).select('+twoFactorConfirmedAt');
-
+    const filter = { email: String(email).trim().toLowerCase(), emailVerified: false,
+      emailVerificationOtpExpires: { $gt: new Date() }, verificationAttempts: { $lt: MAX_OTP_ATTEMPTS } };
+    const user = await User.findOneAndUpdate({ ...filter, emailVerificationOtp: hashOtp(String(otp)) },
+      { $set: { emailVerified: true, emailVerificationOtp: null, emailVerificationOtpExpires: null } }, { new: true });
     if (!user) {
-      const error = new Error('User not found');
-      error.statusCode = 404;
-      throw error;
+      await User.updateOne(filter, { $inc: { verificationAttempts: 1 } });
+      fail('INVALID_OTP','Invalid or expired code.',400);
     }
-
-    if (!user.emailVerificationOtp) {
-      const error = new Error('No OTP found. Please request a new OTP.');
-      error.statusCode = 400;
-      throw error;
-    }
-
-    if (user.emailVerificationOtp !== String(otp)) {
-      const error = new Error('Invalid OTP');
-      error.statusCode = 400;
-      throw error;
-    }
-
-    if (!user.emailVerificationOtpExpires || user.emailVerificationOtpExpires < new Date()) {
-      const error = new Error('OTP has expired');
-      error.statusCode = 400;
-      throw error;
-    }
-
-    user.emailVerified = true;
-    user.emailVerificationOtp = null;
-    user.emailVerificationOtpExpires = null;
-
-    if (user.twoFactorEnabled && user.twoFactorConfirmedAt) {
-      await user.save({ validateModifiedOnly: true });
-      return { signInRequired: true };
-    }
-    const tokens = await generateTokenPair(user);
-
-    const userResponse = user.toObject();
-    delete userResponse.password;
-    delete userResponse.refreshTokens;
-    delete userResponse.emailVerificationOtp;
-    delete userResponse.emailVerificationOtpExpires;
-
-    return {
-      ...userResponse,
-      ...tokens,
-    };
+    if (user.twoFactorEnabled) return { signInRequired: true };
+    return { ...scoped(user, user.role), ...await generateTokenPair(user) };
   },
 
   verifyEmailLink: async (email, token) => {
@@ -1132,7 +853,8 @@ export const userService = {
     const rawResetToken = crypto.randomBytes(32).toString('hex');
     const resetExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
 
-    user.passwordResetOtp = otp;
+    user.resetAttempts = 0;
+    user.passwordResetOtp = hashOtp(otp);
     user.passwordResetOtpExpires = resetExpiresAt;
     await user.save({ validateModifiedOnly: true });
 
@@ -1171,86 +893,32 @@ export const userService = {
   },
 
   verifyPasswordResetOtp: async (email, otp) => {
-    const normalizedEmail = String(email).trim().toLowerCase();
-    const user = await User.findOne({ email: normalizedEmail });
-
-    if (!user) {
-      const error = new Error('User not found');
-      error.statusCode = 404;
-      throw error;
-    }
-
-    if (!user.passwordResetOtp || user.passwordResetOtp !== String(otp)) {
-      const error = new Error('Invalid or expired OTP code');
-      error.statusCode = 400;
-      throw error;
-    }
-
-    if (user.passwordResetOtpExpires && user.passwordResetOtpExpires < new Date()) {
-      const error = new Error('OTP code has expired. Please request a new one.');
-      error.statusCode = 400;
-      throw error;
-    }
-
+    const user = await User.findOneAndUpdate({
+      email: String(email).trim().toLowerCase(), passwordResetOtpExpires: { $gt: new Date() },
+      resetAttempts: { $lt: MAX_OTP_ATTEMPTS },
+    }, { $inc: { resetAttempts: 1 } });
+    if (!user || user.passwordResetOtp !== hashOtp(String(otp))) fail('INVALID_OTP','Invalid or expired code.',400);
     return { success: true, message: 'OTP verified successfully.' };
   },
 
   resetPassword: async (email, otp, newPassword, token = null) => {
-    const normalizedEmail = String(email || '').trim().toLowerCase();
-    const user = await User.findOne({ email: normalizedEmail });
-
-    if (!user) {
-      const error = new Error('User not found');
-      error.statusCode = 404;
-      throw error;
-    }
-
-    if (!newPassword || String(newPassword).length < 6) {
-      const error = new Error('New password must be at least 6 characters long');
-      error.statusCode = 400;
-      throw error;
-    }
-
+    const target = String(email).trim().toLowerCase();
+    if (typeof newPassword !== 'string' || newPassword.length < 6 || Buffer.byteLength(newPassword) > 72)
+      fail('INVALID_PASSWORD','Choose a valid password.',400);
+    const filter = { email: target, passwordResetOtpExpires: { $gt: new Date() } };
     if (token) {
-      const tokenHash = hashOtp(String(token).trim());
-      const tokenRecord = await OtpVerification.findOne({
-        target: normalizedEmail,
-        type: 'password_reset',
-        used: false,
-      });
-      if (!tokenRecord || tokenRecord.otpHash !== tokenHash) {
-        const error = new Error('Invalid or expired reset link');
-        error.statusCode = 400;
-        throw error;
-      }
-      if (tokenRecord.expiresAt && tokenRecord.expiresAt < new Date()) {
-        const error = new Error('Reset link has expired. Please request a new one.');
-        error.statusCode = 400;
-        throw error;
-      }
-      tokenRecord.used = true;
-      tokenRecord.verified = true;
-      tokenRecord.verifiedAt = new Date();
-      await tokenRecord.save();
+      const record = await OtpVerification.findOneAndUpdate({ target, type: 'password_reset', used: false,
+        expiresAt: { $gt: new Date() }, otpHash: hashOtp(String(token).trim()) }, { $set: { used: true } });
+      if (!record) fail('INVALID_TOKEN','Invalid or expired link.',400);
+      filter.passwordResetOtpExpires = record.expiresAt;
     } else {
-      if (!user.passwordResetOtp || user.passwordResetOtp !== String(otp)) {
-        const error = new Error('Invalid or expired OTP code');
-        error.statusCode = 400;
-        throw error;
-      }
-      if (user.passwordResetOtpExpires && user.passwordResetOtpExpires < new Date()) {
-        const error = new Error('OTP code has expired. Please request a new one.');
-        error.statusCode = 400;
-        throw error;
-      }
+      await userService.verifyPasswordResetOtp(target, otp);
+      filter.passwordResetOtp = hashOtp(String(otp));
     }
-
-    user.password = await bcrypt.hash(newPassword, 10);
-    user.passwordResetOtp = null;
-    user.passwordResetOtpExpires = null;
-    await user.save({ validateModifiedOnly: true });
-
-    return { success: true, message: 'Password updated successfully. You can now log in.' };
+    const result = await User.updateOne(filter, { $set: { password: await bcrypt.hash(newPassword,10),
+      passwordResetOtp: null, passwordResetOtpExpires: null, refreshTokens: [] }, $inc: { authVersion: 1 } });
+    if (!result.modifiedCount) fail('INVALID_TOKEN','Invalid or expired reset.',400);
+    return { success:true, message:'Password updated successfully. You can now log in.' };
   },
 
   requestAccountDeletionOtp: async (userId) => {
@@ -1376,7 +1044,7 @@ export const userService = {
     record.used = true;
     await record.save();
 
-    await User.findByIdAndDelete(user._id);
+    await changeAccount({ id: userId }, userId, 'delete', 'Account deletion verified by OTP');
 
     return {
       success: true,
@@ -1465,7 +1133,6 @@ export const userService = {
       'certifications',
       'achievements',
       'resumeUrl',
-      'resumeFileId',
       'portfolioUrl',
       'githubUrl',
       'linkedinUrl',
@@ -1677,17 +1344,10 @@ export const userService = {
   },
 
   revokeAllSessions: async (userId, { keepRefreshToken = null } = {}) => {
-    const user = await User.findById(userId);
-    if (!user) {
-      const error = new Error('User not found');
-      error.statusCode = 404;
-      throw error;
-    }
-    const now = new Date();
-    user.refreshTokens = keepRefreshToken
-      ? (user.refreshTokens || []).filter((token) => token.token === keepRefreshToken && token.expiresAt > now)
-      : [];
-    await user.save();
+    const update = typeof keepRefreshToken === 'string'
+      ? { $pull: { refreshTokens: { token: { $ne: digest(keepRefreshToken) } } } }
+      : { $set: { refreshTokens: [] }, $inc: { authVersion: 1 } };
+    const user = await User.findByIdAndUpdate(userId, update, { new: true });
     return { activeSessionCount: user.refreshTokens.length };
   },
 
@@ -1711,22 +1371,26 @@ export const userService = {
   },
 
   searchUsers: async ({ search = '', role = 'student', roleTag, college, skill, page = 1, limit = 20 }) => {
-    const filter = { role, completionPercentage: { $gte: 100 } };
+    if (!['student','company'].includes(role) || [search, roleTag, college, skill].some(value =>
+        value !== undefined && (typeof value !== 'string' || value.length > 160)))
+      fail('INVALID_FILTER','Invalid search.',400);
+    const literal = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const filter = { role, accountStatus:'active', 'privacyPreferences.publicProfile':{ $ne:false }, completionPercentage: { $gte: 100 } };
 
     if (roleTag && roleTag !== 'All') {
       filter.roleTag = roleTag;
     }
 
     if (college) {
-      filter.college = new RegExp(college, 'i');
+      filter.college = new RegExp(literal(college), 'i');
     }
 
     if (skill) {
-      filter['skills.name'] = new RegExp(skill, 'i');
+      filter['skills.name'] = new RegExp(literal(skill), 'i');
     }
 
     if (search) {
-      const regex = new RegExp(search, 'i');
+      const regex = new RegExp(literal(search), 'i');
       filter.$or = [
         { name: regex },
         { college: regex },

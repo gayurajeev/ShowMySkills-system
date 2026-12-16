@@ -6,7 +6,7 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const validateLogin = (req, res, next) => {
   const { email, password } = req.body;
 
-  if (!email || !password) {
+  if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
     return res.status(400).json({
       success: false,
       message: 'Email and password are required',
@@ -54,7 +54,7 @@ export const validateRegister = (req, res, next) => {
     });
   }
 
-  if (!password || String(password).length < 6) {
+  if (typeof password !== 'string' || typeof email !== 'string' || Buffer.byteLength(password) > 72 || password.length < 6) {
     return res.status(400).json({
       success: false,
       message: 'Password must be at least 6 characters long',

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { test } from 'node:test';
-import jwt from 'jsonwebtoken';
+import { generateTokenPair } from '../src/services/sessions.js';
+import User from '../src/models/User.js';
 import mongoose from 'mongoose';
 import app from '../src/app.js';
 import Application from '../src/models/Application.js';
@@ -10,7 +11,7 @@ import Notification from '../src/models/Notification.js';
 
 test('posting edits lock terms and notify each applicant once', async () => {
   process.env.JWT_SECRET = 'posting-edits-local-test-only';
-  await mongoose.connect('mongodb://127.0.0.1:27017/showmyskills_posting_edits_test', {
+  await mongoose.connect(`mongodb://127.0.0.1:${Number(process.env.SMS_TEST_PORT) || 27017}/showmyskills_posting_edits_test`, {
     serverSelectionTimeoutMS: 3000,
   });
   const company = new mongoose.Types.ObjectId();
@@ -26,7 +27,9 @@ test('posting edits lock terms and notify each applicant once', async () => {
       internship, student, company, companyName: 'Example Studio', roleTitle: 'Web Intern',
       candidateSnapshot: { name: 'Student', email: 'posting-edits@example.invalid' },
     });
-    const bearer = jwt.sign({ sub: String(company), role: 'company' }, process.env.JWT_SECRET);
+    const user = await User.create({ _id:company, role:'company', roles:['company'],accountType:'company',
+      emailVerified:true, name:'Company',email:company+'@example.org',password:'test' });
+    const bearer = (await generateTokenPair(user)).accessToken;
     server = app.listen(0, '127.0.0.1');
     await once(server, 'listening');
     const url = `http://127.0.0.1:${server.address().port}/api/internships/${internship}`;
@@ -49,6 +52,7 @@ test('posting edits lock terms and notify each applicant once', async () => {
     await Notification.deleteMany({ user: student });
     await Application.deleteMany({ internship });
     await Internship.deleteOne({ _id: internship });
+    await User.deleteOne({_id:company});
     await mongoose.disconnect();
   }
 });

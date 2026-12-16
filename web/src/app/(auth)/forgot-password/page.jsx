@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -13,7 +13,7 @@ import {
   Eye,
   EyeOff,
 } from "lucide-react";
-import { authService } from "@/services/apiClient";
+import { authService, apiFetch } from "@/services/apiClient";
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
@@ -27,12 +27,23 @@ export default function ForgotPasswordPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const [resetToken,setResetToken] = useState("");
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (!params.get("email") || !params.get("token")) return;
+    setEmail(params.get("email"));
+    setResetToken(params.get("token"));
+    setStep(3);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
+
   const handleSendOtp = async (e) => {
     e.preventDefault();
     if (!email) return;
     setError("");
     setLoading(true);
     try {
+      setResetToken("");
       await authService.forgotPassword(email);
       setStep(2);
     } catch (err) {
@@ -55,7 +66,7 @@ export default function ForgotPasswordPage() {
     }
   };
 
-  const handleVerifyOtp = (e) => {
+  const handleVerifyOtp = async (e) => {
     e.preventDefault();
     const code = otp.join("");
     if (code.length < 6) {
@@ -64,10 +75,12 @@ export default function ForgotPasswordPage() {
     }
     setError("");
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
+    try {
+      await apiFetch("/auth/verify-reset-otp","POST",{ email, otp:code });
       setStep(3);
-    }, 500);
+    } catch (err) {
+      setError(err.message);
+    } finally { setLoading(false); }
   };
 
   const handleResetPassword = async (e) => {
@@ -83,7 +96,7 @@ export default function ForgotPasswordPage() {
     setError("");
     setLoading(true);
     try {
-      await authService.resetPassword(email, otp.join(""), newPassword);
+      await authService.resetPassword(email, otp.join(""), newPassword, resetToken);
       setStep(4);
     } catch (err) {
       setError(err.message || "Failed to reset password. Please try again.");

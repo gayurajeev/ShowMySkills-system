@@ -1,4 +1,5 @@
 import { userService } from '../services/userService.js';
+import { Audit } from '../models/RoleApplication.js';
 import { User } from '../models/User.js';
 import { issueTwoFactorChallenge, verifyTwoFactorChallenge } from '../services/twoFactorService.js';
 
@@ -9,6 +10,10 @@ export const authController = {
       const user = await userService.authenticate(email, password, role, { challengeId, code });
       res.json({ success: true, data: user });
     } catch (error) {
+      if (error.code === 'INVALID_ACTIVE_ROLE' && ['admin','ambassador'].includes(req.body.role)) {
+        await Audit.create({action:'login.denied',targetRole:req.body.role,requestId:req.id})
+          .catch(() => console.error('Unable to audit denied login'));
+      }
       next(error);
     }
   },
@@ -41,7 +46,7 @@ export const authController = {
       if (typeof enabled !== 'boolean') {
         return res.status(400).json({ success: false, message: 'Choose whether to enable verification.' });
       }
-      const user = await User.findById(req.user.id).select('email emailVerified twoFactorEnabled +twoFactorConfirmedAt');
+      const user = await User.findById(req.user.id).select('email emailVerified authVersion twoFactorEnabled +twoFactorConfirmedAt');
       if (!user?.emailVerified) {
         return res.status(403).json({ success: false, message: 'Verify your account email first.' });
       }
@@ -88,6 +93,12 @@ export const authController = {
       });
       res.status(201).json({ success: true, data: newUser });
     } catch (error) {
+      if (error.code === 11000 || error.statusCode === 409) {
+        if (req.body.verificationToken) {
+          return res.status(409).json({ success:false, message:'Please log in or reset your password.' });
+        }
+        return res.status(201).json({ success:true, data:{ signInRequired:true } });
+      }
       next(error);
     }
   },
@@ -171,7 +182,7 @@ export const authController = {
   getMe: async (req, res, next) => {
     try {
       const user = await userService.getCurrentUserById(req.user.id);
-      res.json({ success: true, data: user });
+      res.json({ success: true, data: { ...user, role: req.user.role, activeRole: req.user.role } });
     } catch (error) {
       next(error);
     }
@@ -185,7 +196,7 @@ export const authController = {
       res.json({
         success: true,
         message: 'Profile updated successfully',
-        data: updatedUser,
+        data: { ...updatedUser, role: req.user.role, activeRole: req.user.role },
       });
     } catch (error) {
       next(error);

@@ -197,6 +197,8 @@ export const applicationController = {
         skills: student.skills?.map((s) => s.name) || student.primarySkills || [],
         portfolioUrl: portfolioResult.value || '',
         resumeUrl: validatedResumeUrl,
+        resumeFileId: validatedResumeUrl === student.resumeUrl ? student.resumeFileId :
+          student.applicationResumes?.find(entry => entry.url === validatedResumeUrl)?.fileId,
       };
       if (githubResult.value) candidateSnapshot.githubUrl = githubResult.value;
       if (linkedinResult.value) candidateSnapshot.linkedinUrl = linkedinResult.value;
@@ -281,7 +283,7 @@ export const applicationController = {
 
       const applications = await Application.find(filter)
         .populate('internship')
-        .populate('student', '-password -resumeUrl -resumeFileId')
+        .populate('student', 'name email phone headline location profileIcon college course branch graduationYear skills primarySkills projects certifications achievements portfolioUrl githubUrl linkedinUrl reputationScore')
         .sort({ createdAt: -1 });
 
       const safeApplications = applications.map((application) => {

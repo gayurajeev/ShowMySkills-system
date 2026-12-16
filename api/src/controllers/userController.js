@@ -98,7 +98,7 @@ export const userController = {
       res.json({
         success: true,
         message: 'Profile updated successfully',
-        data: updatedUser,
+        data: { ...updatedUser, role:req.user.role, activeRole:req.user.role },
       });
     } catch (error) {
       next(error);
@@ -114,7 +114,7 @@ export const userController = {
       res.json({
         success: true,
         message: 'Settings saved successfully',
-        data: updatedUser,
+        data: { ...updatedUser, role:req.user.role, activeRole:req.user.role },
       });
     } catch (error) {
       next(error);

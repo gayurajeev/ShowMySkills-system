@@ -156,7 +156,7 @@ function sanitizeObject(obj) {
   const clean = {};
   for (const [key, value] of Object.entries(obj)) {
     // Remove MongoDB operators like $gt, $where, $ne, etc.
-    if (key.startsWith('$') || key.includes('.')) {
+    if (['__proto__','prototype','constructor'].includes(key) || key.startsWith('$') || key.includes('.')) {
       continue;
     }
     clean[key] = typeof value === 'object' ? sanitizeObject(value) : value;

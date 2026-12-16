@@ -57,7 +57,7 @@ const mockUsers = {
   },
   'admin@test.com': {
     _id: new mongoose.Types.ObjectId('64f1a2b3c4d5e6f7a8b9c103'),
-    name: 'Super Admin',
+    name: 'Admin',
     email: 'admin@test.com',
     password: passwordHash,
     role: 'admin',
@@ -77,10 +77,18 @@ const mockUsers = {
 };
 
 // Hook User.findOne and mongoose connection state
+for (const user of Object.values(mockUsers)) {
+  user.accountType = user.role === 'company' ? 'company':'individual';
+  user.roles = user.role === 'admin' ? ['student','admin']:[user.role];
+  user.emailVerified = true;
+  user.accountStatus = 'active';
+}
+const originalUpdate = User.updateOne;
 const originalFindOne = User.findOne;
 const originalReadyState = mongoose.connection.readyState;
 
 function setupMocks() {
+  User.updateOne = async () => ({modifiedCount:1});
   Object.defineProperty(mongoose.connection, 'readyState', {
     value: 1,
     configurable: true,
@@ -94,6 +102,7 @@ function setupMocks() {
 }
 
 function teardownMocks() {
+  User.updateOne = originalUpdate;
   User.findOne = originalFindOne;
   Object.defineProperty(mongoose.connection, 'readyState', {
     value: originalReadyState,
@@ -130,10 +139,10 @@ test('2. Student credentials on Company and Admin tabs: rejected with no session
       },
       (err) => {
         assert.strictEqual(err.statusCode, 403, 'Should return HTTP 403 Forbidden');
-        assert.strictEqual(err.code, 'ROLE_MISMATCH');
+        assert.strictEqual(err.code, 'INVALID_ACTIVE_ROLE');
         assert.strictEqual(
           err.message,
-          'This account is not registered as a Company account. Choose the correct account type.'
+          'Access to this portal has not been granted.'
         );
         return true;
       }
@@ -146,10 +155,10 @@ test('2. Student credentials on Company and Admin tabs: rejected with no session
       },
       (err) => {
         assert.strictEqual(err.statusCode, 403, 'Should return HTTP 403 Forbidden');
-        assert.strictEqual(err.code, 'ROLE_MISMATCH');
+        assert.strictEqual(err.code, 'INVALID_ACTIVE_ROLE');
         assert.strictEqual(
           err.message,
-          'This account is not registered as an Admin account. Choose the correct account type.'
+          'Access to this portal has not been granted.'
         );
         return true;
       }
@@ -179,10 +188,10 @@ test('3. Company credentials on Company tab: succeeds; rejected on Student and A
       },
       (err) => {
         assert.strictEqual(err.statusCode, 403);
-        assert.strictEqual(err.code, 'ROLE_MISMATCH');
+        assert.strictEqual(err.code, 'INVALID_ACTIVE_ROLE');
         assert.strictEqual(
           err.message,
-          'This account is not registered as a Student account. Choose the correct account type.'
+          'Access to this portal has not been granted.'
         );
         return true;
       }
@@ -195,10 +204,10 @@ test('3. Company credentials on Company tab: succeeds; rejected on Student and A
       },
       (err) => {
         assert.strictEqual(err.statusCode, 403);
-        assert.strictEqual(err.code, 'ROLE_MISMATCH');
+        assert.strictEqual(err.code, 'INVALID_ACTIVE_ROLE');
         assert.strictEqual(
           err.message,
-          'This account is not registered as an Admin account. Choose the correct account type.'
+          'Access to this portal has not been granted.'
         );
         return true;
       }
@@ -212,54 +221,14 @@ test('3. Company credentials on Company tab: succeeds; rejected on Student and A
 // 3. Admin Credentials Tests
 // ─────────────────────────────────────────────────────────────
 
-test('4. Admin credentials on Admin tab: succeeds; rejected on Student and Company tabs', async () => {
+test('4. Admin shares Student credentials but cannot enter Company', async () => {
   setupMocks();
   try {
-    // Succeeds on Admin tab
-    const result = await userService.authenticate('admin@test.com', testPassword, 'admin');
-    assert.ok(result, 'Authentication should succeed');
-    assert.strictEqual(result.role, 'admin');
-    assert.ok(result.accessToken, 'Access token should be issued');
-
-    // Rejected on Student tab
-    await assert.rejects(
-      async () => {
-        await userService.authenticate('admin@test.com', testPassword, 'student');
-      },
-      (err) => {
-        assert.strictEqual(err.statusCode, 403);
-        assert.strictEqual(err.code, 'ROLE_MISMATCH');
-        assert.strictEqual(
-          err.message,
-          'This account is not registered as a Student account. Choose the correct account type.'
-        );
-        return true;
-      }
-    );
-
-    // Rejected on Company tab
-    await assert.rejects(
-      async () => {
-        await userService.authenticate('admin@test.com', testPassword, 'company');
-      },
-      (err) => {
-        assert.strictEqual(err.statusCode, 403);
-        assert.strictEqual(err.code, 'ROLE_MISMATCH');
-        assert.strictEqual(
-          err.message,
-          'This account is not registered as a Company account. Choose the correct account type.'
-        );
-        return true;
-      }
-    );
-  } finally {
-    teardownMocks();
-  }
+    const student = await userService.authenticate('admin@test.com',testPassword,'student');
+    assert.equal(student.activeRole,'student');
+    await assert.rejects(userService.authenticate('admin@test.com',testPassword,'company'),{statusCode:403});
+  } finally { teardownMocks(); }
 });
-
-// ─────────────────────────────────────────────────────────────
-// 4. Invalid Credentials Tests
-// ─────────────────────────────────────────────────────────────
 
 test('5. Invalid credentials still show a generic, safe error without revealing email existence', async () => {
   setupMocks();
@@ -380,10 +349,10 @@ test('7. authController.login passes role mismatch to next(error)', async () => 
     await authController.login(req, res, next);
     assert.ok(capturedError, 'Should call next with error');
     assert.strictEqual(capturedError.statusCode, 403);
-    assert.strictEqual(capturedError.code, 'ROLE_MISMATCH');
+    assert.strictEqual(capturedError.code, 'INVALID_ACTIVE_ROLE');
     assert.strictEqual(
       capturedError.message,
-      'This account is not registered as a Company account. Choose the correct account type.'
+      'Access to this portal has not been granted.'
     );
   } finally {
     teardownMocks();
@@ -391,7 +360,8 @@ test('7. authController.login passes role mismatch to next(error)', async () => 
 });
 
 test('8. Login succeeds for legacy/existing users with empty phone via validateModifiedOnly', async () => {
-  const realLegacyUser = User.hydrate({
+  setupMocks();
+  const realLegacyUser = User.hydrate({ roles:['student'],accountType:'individual',emailVerified:true,
     _id: new mongoose.Types.ObjectId('64f1a2b3c4d5e6f7a8b9c199'),
     name: 'student1',
     email: 'student1@example.test',
@@ -423,7 +393,7 @@ test('8. Login succeeds for legacy/existing users with empty phone via validateM
     assert.strictEqual(result.email, 'student1@example.test');
     assert.ok(result.accessToken);
     assert.ok(result.refreshToken);
-    assert.deepStrictEqual(receivedSaveOptions, { validateModifiedOnly: true });
+    assert.equal(receivedSaveOptions,null);
   } finally {
     teardownMocks();
   }

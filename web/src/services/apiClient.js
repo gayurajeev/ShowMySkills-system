@@ -171,7 +171,11 @@ export async function apiRequest(endpoint, method = "GET", body = null, customHe
   }
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 6000);
+  const timeoutMs = body instanceof FormData ? 60000 : 15000;
+  const timeoutId = setTimeout(
+    () => controller.abort(new Error("Request timed out. Please try again.")),
+    timeoutMs
+  );
   options.signal = controller.signal;
 
   try {
@@ -874,6 +878,9 @@ export const uploadService = {
     }
     const query = applicationId ? `?applicationId=${encodeURIComponent(applicationId)}` : "";
     return apiRequest(`/upload/resume/download${query}`, "GET", null, {}, "blob");
+  },
+  deleteResume: async () => {
+    return apiRequest("/upload/resume", "DELETE");
   },
 
   uploadInternshipPoster: async (file) => {

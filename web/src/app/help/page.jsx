@@ -18,6 +18,7 @@ import {
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
 import { supportService } from "@/services/apiClient";
+import { useAuth } from "@/hooks/useAuth";
 
 const faqs = [
   {
@@ -43,11 +44,16 @@ const faqs = [
 ];
 
 export default function HelpSupportPage() {
+  const { user } = useAuth();
   const [faqList, setFaqList] = useState(faqs);
   const [searchQuery, setSearchQuery] = useState("");
   const [openFaq, setOpenFaq] = useState(0);
   const [ticketSubmitted, setTicketSubmitted] = useState(false);
+  const [ticketError, setTicketError] = useState("");
+  const [submittingTicket, setSubmittingTicket] = useState(false);
   const [ticket, setTicket] = useState({
+    name: "",
+    email: "",
     subject: "",
     category: "General Inquiry",
     message: "",
@@ -71,12 +77,38 @@ export default function HelpSupportPage() {
       f.a.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const handleSubmitTicket = (e) => {
+  const handleSubmitTicket = async (e) => {
     e.preventDefault();
-    supportService.submitTicket(ticket);
-    setTicketSubmitted(true);
-    setTicket({ subject: "", category: "General Inquiry", message: "" });
-    setTimeout(() => setTicketSubmitted(false), 5000);
+    setTicketError("");
+    setSubmittingTicket(true);
+    try {
+      const resolvedName =
+        ticket.name.trim() ||
+        user?.companyProfile?.companyName ||
+        user?.name ||
+        "";
+      const resolvedEmail = ticket.email.trim() || user?.email || "";
+      await supportService.submitTicket({
+        name: resolvedName,
+        email: resolvedEmail,
+        category: ticket.category,
+        subject: ticket.subject,
+        message: ticket.message,
+      });
+      setTicketSubmitted(true);
+      setTicket({
+        name: "",
+        email: "",
+        subject: "",
+        category: "General Inquiry",
+        message: "",
+      });
+      setTimeout(() => setTicketSubmitted(false), 5000);
+    } catch (err) {
+      setTicketError(err?.message || "Failed to submit ticket. Please try again.");
+    } finally {
+      setSubmittingTicket(false);
+    }
   };
 
   return (
@@ -199,11 +231,47 @@ export default function HelpSupportPage() {
             {ticketSubmitted && (
               <div className="mb-4 p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center gap-2 text-xs sm:text-sm font-semibold">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>Ticket submitted successfully! Our team will reach out to your registered college email.</span>
+                <span>Ticket submitted successfully! Our team at support@xyphx.com has received your inquiry.</span>
+              </div>
+            )}
+
+            {ticketError && (
+              <div className="mb-4 p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs sm:text-sm font-semibold">
+                {ticketError}
               </div>
             )}
 
             <form onSubmit={handleSubmitTicket} className="space-y-4">
+              {!user?.email && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      Your Name
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={ticket.name}
+                      onChange={(e) => setTicket({ ...ticket, name: e.target.value })}
+                      placeholder="Your full name"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-800 focus:outline-none focus:border-[#4B9C93]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      Your Email
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      value={ticket.email}
+                      onChange={(e) => setTicket({ ...ticket, email: e.target.value })}
+                      placeholder="name@xyphx.com"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-800 focus:outline-none focus:border-[#4B9C93]"
+                    />
+                  </div>
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 mb-1">
@@ -253,10 +321,11 @@ export default function HelpSupportPage() {
               <div className="flex justify-end pt-2">
                 <button
                   type="submit"
-                  className="px-6 py-2.5 rounded-full bg-[#4B9C93] hover:bg-[#3d867e] text-white font-bold text-xs sm:text-sm shadow-xs transition-all flex items-center gap-2 cursor-pointer"
+                  disabled={submittingTicket}
+                  className="px-6 py-2.5 rounded-full bg-[#4B9C93] hover:bg-[#3d867e] text-white font-bold text-xs sm:text-sm shadow-xs transition-all flex items-center gap-2 cursor-pointer disabled:opacity-60"
                 >
                   <Send className="w-4 h-4" />
-                  <span>Submit Ticket</span>
+                  <span>{submittingTicket ? "Submitting..." : "Submit Ticket"}</span>
                 </button>
               </div>
             </form>

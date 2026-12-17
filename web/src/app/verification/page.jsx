@@ -21,6 +21,12 @@ import {
 } from "lucide-react";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
+import SelectWithOther from "@/components/SelectWithOther";
+import {
+  INDIAN_COLLEGES,
+  ACADEMIC_BRANCHES,
+  GRADUATION_YEARS,
+} from "@/config/academicOptions";
 import { authService, verificationService } from "@/services/apiClient";
 import {
   canStudentSubmitVerification,
@@ -495,14 +501,15 @@ export default function VerificationPage() {
                           <label htmlFor="verify-institution" className="block text-xs font-semibold text-gray-700 mb-1.5">
                             College / University
                           </label>
-                          <input
+                          <SelectWithOther
                             id="verify-institution"
-                            type="text"
-                            maxLength={160}
+                            options={INDIAN_COLLEGES}
                             value={institution}
-                            onChange={(e) => setInstitution(e.target.value)}
-                            className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-900 focus:border-[#4B9C93] focus:outline-none"
-                            placeholder="e.g. National Institute of Technology"
+                            onChange={setInstitution}
+                            maxLength={160}
+                            placeholder="Select your college / university"
+                            otherPlaceholder="Enter your college / university name"
+                            className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-[#4B9C93] focus:outline-none"
                           />
                         </div>
 
@@ -510,14 +517,15 @@ export default function VerificationPage() {
                           <label htmlFor="verify-department" className="block text-xs font-semibold text-gray-700 mb-1.5">
                             Department / Branch
                           </label>
-                          <input
+                          <SelectWithOther
                             id="verify-department"
-                            type="text"
-                            maxLength={120}
+                            options={ACADEMIC_BRANCHES}
                             value={department}
-                            onChange={(e) => setDepartment(e.target.value)}
-                            className="w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-900 focus:border-[#4B9C93] focus:outline-none"
-                            placeholder="e.g. Computer Science"
+                            onChange={setDepartment}
+                            maxLength={120}
+                            placeholder="Select your department / branch"
+                            otherPlaceholder="Enter your department / branch"
+                            className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-[#4B9C93] focus:outline-none"
                           />
                         </div>
 
@@ -541,18 +549,20 @@ export default function VerificationPage() {
                           <label htmlFor="verify-grad-year" className="block text-xs font-semibold text-gray-700 mb-1.5">
                             Graduation Year
                           </label>
-                          <input
+                          <SelectWithOther
                             id="verify-grad-year"
-                            type="number"
+                            options={GRADUATION_YEARS}
+                            value={graduationYear}
+                            onChange={setGraduationYear}
+                            inputType="number"
                             min="1900"
                             max="2200"
                             disabled={isGradYearLocked}
-                            value={graduationYear}
-                            onChange={(e) => setGraduationYear(e.target.value)}
-                            className={`w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-900 focus:border-[#4B9C93] focus:outline-none ${
+                            placeholder="Select graduation year"
+                            otherPlaceholder="Enter graduation year (e.g. 2027)"
+                            className={`w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-[#4B9C93] focus:outline-none ${
                               isGradYearLocked ? "bg-gray-100 text-gray-500 cursor-not-allowed" : ""
                             }`}
-                            placeholder="e.g. 2027"
                           />
                           {isGradYearLocked && (
                             <p className="mt-1 text-[11px] text-emerald-700 font-medium">

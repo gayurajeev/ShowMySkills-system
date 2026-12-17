@@ -189,7 +189,7 @@ export const applicationController = {
       const candidateSnapshot = {
         name: submittedName,
         email: submittedEmail,
-        phone: student.phone || '',
+        phone: student.privacyPreferences?.showPhoneNumber === false ? '' : (student.phone || ''),
         college: submittedCollege,
         department: student.branch || student.course || '',
         score: student.reputationScore ?? 0,
@@ -283,12 +283,16 @@ export const applicationController = {
 
       const applications = await Application.find(filter)
         .populate('internship')
-        .populate('student', 'name email phone headline location profileIcon college course branch graduationYear skills primarySkills projects certifications achievements portfolioUrl githubUrl linkedinUrl reputationScore')
+        .populate('student', 'name email phone headline location profileIcon college course branch graduationYear skills primarySkills projects certifications achievements portfolioUrl githubUrl linkedinUrl reputationScore privacyPreferences')
         .sort({ createdAt: -1 });
 
       const safeApplications = applications.map((application) => {
         const data = typeof application.toObject === 'function' ? application.toObject() : { ...application };
         const snapshot = data.candidateSnapshot || {};
+        if (data.student?.privacyPreferences?.showPhoneNumber === false) {
+          data.student.phone = '';
+          snapshot.phone = '';
+        }
         snapshot.resumeAvailable = Boolean(snapshot.resumeUrl);
         delete snapshot.resumeUrl;
         delete snapshot.resumeFileId;

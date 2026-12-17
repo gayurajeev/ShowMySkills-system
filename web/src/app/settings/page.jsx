@@ -28,6 +28,14 @@ import {
 } from "lucide-react";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
+import SelectWithOther from "@/components/SelectWithOther";
+import {
+  INDIAN_COLLEGES,
+  ACADEMIC_BRANCHES,
+  GRADUATION_YEARS,
+  POPULAR_SKILLS,
+  POPULAR_INTERESTS,
+} from "@/config/academicOptions";
 import ProfileImageEditor from "@/components/ProfileImageEditor";
 import ResumeManager from "@/components/ResumeManager";
 import {
@@ -99,6 +107,8 @@ export default function SettingsPage() {
   const [revokingSessions, setRevokingSessions] = useState(false);
   const [studentPhoneError, setStudentPhoneError] = useState("");
   const [studentGradYearError, setStudentGradYearError] = useState("");
+  const [customInterestMode, setCustomInterestMode] = useState(false);
+  const [customInterestInput, setCustomInterestInput] = useState("");
 
   // Unified form state across roles (only role-relevant fields are rendered & sent)
   const [profile, setProfile] = useState({
@@ -192,6 +202,7 @@ export default function SettingsPage() {
     publicProfile: true,
     showScoresToRecruiters: true,
     allowDirectMessages: true,
+    showPhoneNumber: true,
   });
 
   const showBanner = (text, type = "success") => {
@@ -1386,6 +1397,20 @@ export default function SettingsPage() {
                               {studentPhoneError}
                             </p>
                           )}
+                          <label className="mt-2 inline-flex items-center gap-2 text-xs text-gray-600 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={privacy.showPhoneNumber === false}
+                              onChange={(e) => {
+                                const hidePhone = e.target.checked;
+                                const nextPrivacy = { ...privacy, showPhoneNumber: !hidePhone };
+                                setPrivacy(nextPrivacy);
+                                authService.updateProfile({ privacyPreferences: nextPrivacy }).catch(() => {});
+                              }}
+                              className="rounded border-gray-300 text-[#4B9C93] focus:ring-[#4B9C93]"
+                            />
+                            <span>Hide phone number from recruiters</span>
+                          </label>
                         </div>
                         <div>
                           <label htmlFor="settings-student-location" className="block text-xs font-semibold text-gray-700 mb-1">
@@ -1405,13 +1430,15 @@ export default function SettingsPage() {
                           <label htmlFor="settings-student-college" className="block text-xs font-semibold text-gray-700 mb-1">
                             College / University
                           </label>
-                          <input
+                          <SelectWithOther
                             id="settings-student-college"
-                            type="text"
-                            maxLength={160}
+                            options={INDIAN_COLLEGES}
                             value={profile.college}
-                            onChange={(e) => setProfile((current) => ({ ...current, college: e.target.value }))}
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                            onChange={(val) => setProfile((current) => ({ ...current, college: val }))}
+                            maxLength={160}
+                            placeholder="Select your college / university"
+                            otherPlaceholder="Enter your college / university name"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
                           />
                         </div>
                         <div>
@@ -1432,35 +1459,38 @@ export default function SettingsPage() {
                           <label htmlFor="settings-student-branch" className="block text-xs font-semibold text-gray-700 mb-1">
                             Branch
                           </label>
-                          <input
+                          <SelectWithOther
                             id="settings-student-branch"
-                            type="text"
-                            maxLength={120}
+                            options={ACADEMIC_BRANCHES}
                             value={profile.branch}
-                            onChange={(e) =>
-                              setProfile((current) => ({ ...current, branch: e.target.value, department: e.target.value }))
+                            onChange={(val) =>
+                              setProfile((current) => ({ ...current, branch: val, department: val }))
                             }
-                            placeholder="e.g., Computer Science"
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                            maxLength={120}
+                            placeholder="Select your department / branch"
+                            otherPlaceholder="Enter your department / branch"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
                           />
                         </div>
                         <div className="min-w-0">
                           <label htmlFor="settings-student-grad-year" className="block text-xs font-semibold text-gray-700 mb-1">
                             Graduation Year
                           </label>
-                          <input
+                          <SelectWithOther
                             id="settings-student-grad-year"
-                            type="number"
+                            options={GRADUATION_YEARS}
+                            value={profile.gradYear}
+                            onChange={(val) => {
+                              setProfile((current) => ({ ...current, gradYear: val }));
+                              if (studentGradYearError) setStudentGradYearError("");
+                            }}
+                            inputType="number"
                             min="1900"
                             max="2200"
                             disabled={graduationYearVerified}
-                            readOnly={graduationYearVerified}
-                            value={profile.gradYear}
-                            onChange={(e) => {
-                              setProfile((current) => ({ ...current, gradYear: e.target.value }));
-                              if (studentGradYearError) setStudentGradYearError("");
-                            }}
-                            className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm focus:outline-none focus:border-[#4B9C93] ${
+                            placeholder="Select graduation year"
+                            otherPlaceholder="Enter graduation year (e.g. 2027)"
+                            className={`w-full px-3.5 py-2.5 rounded-xl border bg-white text-xs sm:text-sm focus:outline-none focus:border-[#4B9C93] ${
                               graduationYearVerified
                                 ? "border-gray-200 bg-gray-100 text-gray-500 cursor-not-allowed"
                                 : studentGradYearError
@@ -1597,14 +1627,19 @@ export default function SettingsPage() {
                       <section className="pt-4 border-t border-gray-100 space-y-3">
                         <h3 className="text-sm font-bold text-gray-900">Skills</h3>
                         {(profile.skills || []).map((skill, index) => (
-                          <div key={`settings-skill-${index}`} className="flex flex-col sm:flex-row gap-2">
-                            <input
-                              aria-label={`Skill ${index + 1}`}
-                              value={skill.name}
-                              onChange={(e) => updateProfileRow("skills", index, "name", e.target.value)}
-                              placeholder="Skill name"
-                              className="flex-1 px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
-                            />
+                          <div key={`settings-skill-${index}`} className="flex flex-col sm:flex-row gap-2 items-start">
+                            <div className="w-full sm:flex-1">
+                              <SelectWithOther
+                                id={`settings-skill-${index}`}
+                                options={POPULAR_SKILLS}
+                                value={skill.name}
+                                onChange={(val) => updateProfileRow("skills", index, "name", val)}
+                                maxLength={80}
+                                placeholder="Select skill"
+                                otherPlaceholder="Enter custom skill name"
+                                className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                              />
+                            </div>
                             <div className="flex gap-2">
                               <select
                                 aria-label={`Skill ${index + 1} level`}
@@ -1639,24 +1674,107 @@ export default function SettingsPage() {
                       </section>
 
                       {/* Interests */}
-                      <section className="pt-4 border-t border-gray-100 space-y-2">
+                      <section className="pt-4 border-t border-gray-100 space-y-2.5">
                         <label
                           htmlFor="settings-student-interests"
                           className="block text-sm font-bold text-gray-900"
                         >
                           Interests
                         </label>
-                        <input
-                          id="settings-student-interests"
-                          type="text"
-                          value={profile.interests}
-                          onChange={(e) => setProfile((current) => ({ ...current, interests: e.target.value }))}
-                          placeholder="e.g., Machine Learning, Product Design, Distributed Systems"
-                          className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
-                        />
-                        <p className="text-xs text-gray-500">
-                          Enter multiple interests separated by commas.
-                        </p>
+                        {(() => {
+                          const interestList = String(profile.interests || "")
+                            .split(",")
+                            .map((s) => s.trim())
+                            .filter(Boolean);
+                          const addInterest = (item) => {
+                            const clean = String(item || "").trim();
+                            if (!clean) return;
+                            if (interestList.some((x) => x.toLowerCase() === clean.toLowerCase())) return;
+                            setProfile((current) => ({
+                              ...current,
+                              interests: [...interestList, clean].join(", "),
+                            }));
+                          };
+                          const removeInterest = (item) => {
+                            setProfile((current) => ({
+                              ...current,
+                              interests: interestList.filter((x) => x !== item).join(", "),
+                            }));
+                          };
+
+                          return (
+                            <>
+                              {interestList.length > 0 && (
+                                <div className="flex flex-wrap gap-2">
+                                  {interestList.map((item) => (
+                                    <span
+                                      key={item}
+                                      className="inline-flex items-center gap-1.5 rounded-full bg-[#E6F7F3] border border-[#4B9C93]/25 px-3 py-1 text-xs font-semibold text-[#0D9488]"
+                                    >
+                                      {item}
+                                      <button
+                                        type="button"
+                                        aria-label={`Remove ${item}`}
+                                        onClick={() => removeInterest(item)}
+                                        className="hover:text-red-600 cursor-pointer"
+                                      >
+                                        ×
+                                      </button>
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+
+                              <select
+                                id="settings-student-interests"
+                                value={customInterestMode ? "__other__" : ""}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  if (val === "__other__") {
+                                    setCustomInterestMode(true);
+                                  } else if (val) {
+                                    setCustomInterestMode(false);
+                                    addInterest(val);
+                                  }
+                                }}
+                                className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                              >
+                                <option value="">Select an interest to add</option>
+                                {POPULAR_INTERESTS.filter(
+                                  (opt) => !interestList.some((x) => x.toLowerCase() === opt.toLowerCase())
+                                ).map((opt) => (
+                                  <option key={opt} value={opt}>
+                                    {opt}
+                                  </option>
+                                ))}
+                                <option value="__other__">Other</option>
+                              </select>
+
+                              {customInterestMode && (
+                                <div className="flex gap-2">
+                                  <input
+                                    type="text"
+                                    value={customInterestInput}
+                                    onChange={(e) => setCustomInterestInput(e.target.value)}
+                                    placeholder="Enter custom interest"
+                                    className="flex-1 px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      addInterest(customInterestInput);
+                                      setCustomInterestInput("");
+                                      setCustomInterestMode(false);
+                                    }}
+                                    className="px-4 py-2 rounded-xl bg-[#4B9C93] text-white text-xs font-semibold hover:bg-[#3d867e] cursor-pointer"
+                                  >
+                                    Add
+                                  </button>
+                                </div>
+                              )}
+                            </>
+                          );
+                        })()}
                       </section>
 
                       {/* Projects */}
@@ -2338,6 +2456,11 @@ export default function SettingsPage() {
                       key: "allowDirectMessages",
                       title: "Allow Recruiter Inquiries",
                       desc: "Permit approved tech companies to send interview requests directly.",
+                    },
+                    {
+                      key: "showPhoneNumber",
+                      title: "Show Phone Number to Recruiters",
+                      desc: "Turn off to hide your phone number on internship applications.",
                     },
                   ].map(({ key, title, desc }) => (
                     <div

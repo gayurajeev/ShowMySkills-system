@@ -307,13 +307,13 @@ const userSchema = new mongoose.Schema(
     },
     reputationScore: {
       type: Number,
-      default: 75,
+      default: 0,
       min: 0,
       max: 100,
     },
     topPercentile: {
       type: String,
-      default: 'Top 15%',
+      default: '',
     },
     completionPercentage: {
       type: Number,
@@ -440,6 +440,7 @@ const userSchema = new mongoose.Schema(
       publicProfile: { type: Boolean, default: true },
       showScoresToRecruiters: { type: Boolean, default: true },
       allowDirectMessages: { type: Boolean, default: true },
+      showPhoneNumber: { type: Boolean, default: true },
     },
     twoFactorEnabled: {
       type: Boolean,

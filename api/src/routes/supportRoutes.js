@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { supportController } from '../controllers/supportController.js';
 import { submissionRateLimiter } from '../middleware/security.js';
-import { authMiddleware } from '../middleware/authMiddleware.js';
+import { authMiddleware, optionalAuthMiddleware } from '../middleware/authMiddleware.js';
 
 const router = Router();
 
@@ -55,7 +55,7 @@ const router = Router();
  *       400:
  *         description: Missing required fields
  */
-router.post('/tickets', submissionRateLimiter, supportController.submitTicket);
+router.post('/tickets', optionalAuthMiddleware, submissionRateLimiter, supportController.submitTicket);
 
 /**
  * @openapi

@@ -34,7 +34,16 @@ export const supportController = {
   // Submit support ticket or contact message
   submitTicket: async (req, res, next) => {
     try {
-      const { name, email, category, subject, message } = req.body;
+      let { name, email, category, subject, message } = req.body || {};
+
+      let userId = req.user?.id || null;
+      if (userId && (!name || !email)) {
+        const authUser = await User.findById(userId).select('name email companyProfile.companyName').lean();
+        if (authUser) {
+          if (!name) name = authUser.companyProfile?.companyName || authUser.name || '';
+          if (!email) email = authUser.email || '';
+        }
+      }
 
       if (!name || !email || !subject || !message) {
         return res.status(400).json({
@@ -44,7 +53,6 @@ export const supportController = {
       }
 
       // Associate with registered user account if authenticated or email matches
-      let userId = req.user?.id || null;
       if (!userId && email) {
         const existingUser = await User.findOne({ email: email.toLowerCase().trim() }).select('_id');
         if (existingUser) {

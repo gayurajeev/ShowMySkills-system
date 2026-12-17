@@ -124,6 +124,7 @@ export async function sendEmail({
   subject,
   template,
   data = {},
+  replyTo = null,
   idempotencyKey = null,
   maxRetries = process.env.NODE_ENV === 'test' ? 1 : 3,
   throwOnError = false,
@@ -169,6 +170,7 @@ export async function sendEmail({
       const response = await client.emails.send({
         from,
         to: [recipient],
+        ...(replyTo ? { replyTo } : {}),
         subject,
         html,
         text,

@@ -335,37 +335,34 @@ function LoginFormContent() {
           </div>
         </form>
 
-        {/* Google SSO for Student/Company, Helpful Access Info for Ambassador/Admin */}
+        {/* Google SSO across all portals */}
         <div className="min-h-[96px] flex flex-col justify-center">
-          {["student", "company"].includes(activeRole) ? (
-            <>
-              {/* Divider */}
-              <div className="relative my-4">
-                <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-[#D1D5DC]" />
-                </div>
-                <div className="relative flex justify-center text-xs">
-                  <span className="bg-white px-3 text-[#6A7282] font-normal">
-                    Or continue with
-                  </span>
-                </div>
-              </div>
+          <div className="relative my-4">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-[#D1D5DC]" />
+            </div>
+            <div className="relative flex justify-center text-xs">
+              <span className="bg-white px-3 text-[#6A7282] font-normal">
+                Or continue with
+              </span>
+            </div>
+          </div>
 
-              {/* Google SSO Button */}
-              <GoogleContinue
-                role={activeRole}
-                disabled={loading}
-                onAuthenticated={(user) => router.push(getUserDashboardPath(user))}
-              />
-            </>
-          ) : (
-            <div className="mt-4 rounded-xl border border-[#CDE5E1] bg-[#F4F9F8] px-4 py-3 text-center">
+          <GoogleContinue
+            key={activeRole}
+            role={activeRole}
+            disabled={loading}
+            onAuthenticated={(user) => router.push(getUserDashboardPath(user))}
+          />
+
+          {["ambassador", "admin"].includes(activeRole) && (
+            <div className="mt-3 rounded-xl border border-[#CDE5E1] bg-[#F4F9F8] px-4 py-2.5 text-center">
               <p className="text-xs font-semibold text-[#1F2937]">
                 Don’t have {activeRole === "admin" ? "Admin" : "Campus Ambassador"} access yet?
               </p>
-              <p className="mt-1 text-xs text-[#4A5565] leading-relaxed">
-                Log in as a Student first, then apply from{" "}
-                <span className="font-semibold text-[#009689]">Profile → My Roles</span>. Once approved, you can switch portals inside your account.
+              <p className="mt-0.5 text-[11px] text-[#4A5565] leading-relaxed">
+                Log in as a Student first and apply from{" "}
+                <span className="font-semibold text-[#009689]">Profile → My Roles</span>.
               </p>
             </div>
           )}

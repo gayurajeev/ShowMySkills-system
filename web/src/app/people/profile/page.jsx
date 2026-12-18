@@ -8,6 +8,7 @@ import AboutCard from "@/features/profile/AboutCard";
 import ProfileDetailsCards from "@/features/profile/ProfileDetailsCards";
 import SkillsCard from "@/features/profile/SkillsCard";
 import ProjectsCard from "@/features/profile/ProjectsCard";
+import StudentRoleTag from "@/components/StudentRoleTag";
 import { formatProfileData } from "@/features/profile/profileUtils.mjs";
 import { peopleService } from "@/services/apiClient";
 
@@ -75,16 +76,19 @@ function PublicPortfolio() {
                       </div>
                     </div>
                   </div>
-                  {profile.resumeUrl && (
-                    <a
-                      href={profile.resumeUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#4B9C93] hover:bg-[#3d867e] text-white text-xs font-bold shadow-xs transition-colors shrink-0"
-                    >
-                      View Resume
-                    </a>
-                  )}
+                  <div className="flex items-center gap-2.5 flex-wrap shrink-0 sm:self-start">
+                    <StudentRoleTag tag={profile.role} size="sm" />
+                    {profile.resumeUrl && (
+                      <a
+                        href={profile.resumeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#4B9C93] hover:bg-[#3d867e] text-white text-xs font-bold shadow-xs transition-colors shrink-0"
+                      >
+                        View Resume
+                      </a>
+                    )}
+                  </div>
                 </div>
               </section>
               <AboutCard text={profile.aboutText} />

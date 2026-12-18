@@ -29,23 +29,19 @@ import {
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
 import SelectWithOther from "@/components/SelectWithOther";
-import coursesAndBranches from "@/data/dropdown/courses_and_branch.json";
 import {
-  INDIAN_COLLEGES,
-  ACADEMIC_BRANCHES,
+  COURSE_OPTIONS,
+  getBranchesForCourse,
   GRADUATION_YEARS,
   POPULAR_SKILLS,
   POPULAR_INTERESTS,
 } from "@/config/academicOptions";
-
-const COURSE_OPTIONS = coursesAndBranches
-  .map((entry) => entry?.course)
-  .filter(Boolean);
 import ProfileImageEditor from "@/components/ProfileImageEditor";
 import ResumeManager from "@/components/ResumeManager";
 import {
   authService,
   apiRequest,
+  peopleService,
   uploadService,
   verificationService,
 } from "@/services/apiClient";
@@ -114,6 +110,7 @@ export default function SettingsPage() {
   const [studentGradYearError, setStudentGradYearError] = useState("");
   const [customInterestMode, setCustomInterestMode] = useState(false);
   const [customInterestInput, setCustomInterestInput] = useState("");
+  const [collegeOptions, setCollegeOptions] = useState([]);
 
   // Unified form state across roles (only role-relevant fields are rendered & sent)
   const [profile, setProfile] = useState({
@@ -303,6 +300,11 @@ export default function SettingsPage() {
   useEffect(() => {
     let isMounted = true;
     loadProfileFromServer(() => isMounted);
+    peopleService.listColleges().then((list) => {
+      if (isMounted && Array.isArray(list)) {
+        setCollegeOptions(list);
+      }
+    }).catch(() => {});
     return () => {
       isMounted = false;
     };
@@ -624,6 +626,15 @@ export default function SettingsPage() {
         );
       }
       syncCachedUser(savedUser);
+      if (savedUser.college) {
+        setCollegeOptions((prev) => {
+          const clean = String(savedUser.college).trim().replace(/\s+/g, " ");
+          if (!clean) return prev;
+          const exists = prev.some((c) => c.toLowerCase() === clean.toLowerCase());
+          if (exists) return prev;
+          return [...prev, clean].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+        });
+      }
       setProfile((current) => ({
         ...current,
         ...mapUserToSettingsProfile(savedUser, parseProfilePhone(savedUser.phone)),
@@ -1449,7 +1460,7 @@ export default function SettingsPage() {
                           </label>
                           <SelectWithOther
                             id="settings-student-college"
-                            options={INDIAN_COLLEGES}
+                            options={collegeOptions}
                             value={profile.college}
                             onChange={(val) => setProfile((current) => ({ ...current, college: val }))}
                             maxLength={160}
@@ -1481,10 +1492,7 @@ export default function SettingsPage() {
                           </label>
                           <SelectWithOther
                             id="settings-student-branch"
-                            options={
-                              coursesAndBranches.find((entry) => entry.course === profile.course)?.branches ||
-                              ACADEMIC_BRANCHES
-                            }
+                            options={getBranchesForCourse(profile.course)}
                             value={profile.branch}
                             onChange={(val) =>
                               setProfile((current) => ({ ...current, branch: val, department: val }))

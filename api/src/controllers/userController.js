@@ -1,4 +1,5 @@
 import { sanitizeDirectoryUser, userService } from '../services/userService.js';
+import { listCollegesSorted } from '../services/collegeService.js';
 import User from '../models/User.js';
 import VerificationRequest from '../models/VerificationRequest.js';
 
@@ -31,6 +32,15 @@ export const userController = {
         data: result.users.map(sanitizeDirectoryUser),
         pagination: result.pagination,
       });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  getColleges: async (_req, res, next) => {
+    try {
+      const colleges = await listCollegesSorted();
+      return res.json({ success: true, data: colleges });
     } catch (error) {
       next(error);
     }

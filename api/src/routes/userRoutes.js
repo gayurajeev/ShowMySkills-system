@@ -67,6 +67,8 @@ const router = Router();
  */
 router.get('/', userController.getUsers);
 
+router.get('/colleges', userController.getColleges);
+
 // Private college roster: email and verification status are not exposed by
 // the unauthenticated public directory route above.
 router.get('/college/students', authMiddleware, userController.getCollegeStudents);

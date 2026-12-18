@@ -21,6 +21,7 @@ import { validateUploadedFile } from './uploadService.js';
 import { issueTwoFactorChallenge, verifyTwoFactorChallenge } from './twoFactorService.js';
 import { sanitizeProfileUpdate } from '../utils/profileUpdateSanitizer.js';
 import { calculateProfileCompletion } from '../utils/profileCompletion.js';
+import { ensureCollegeInDatabase } from './collegeService.js';
 import { verifyGoogleIdentity } from './googleIdentity.js';
 
 export { calculateProfileCompletion };
@@ -708,6 +709,9 @@ export const userService = {
     let user;
     try {
       user = await User.create(userPayload);
+      if (userPayload.college) {
+        await ensureCollegeInDatabase(userPayload.college);
+      }
       if (role === 'student' && hasInitialIdProof) {
         await VerificationRequest.create({
           user: user._id,
@@ -1473,6 +1477,10 @@ export const userService = {
     ).select(
       AUTHENTICATED_PROFILE_FIELDS
     );
+
+    if (updateData.college) {
+      await ensureCollegeInDatabase(updateData.college);
+    }
 
     if (fileIdsToDelete.size > 0 && storageService.isConfigured()) {
       for (const fileId of fileIdsToDelete) {

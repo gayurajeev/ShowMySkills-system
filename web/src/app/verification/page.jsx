@@ -23,11 +23,10 @@ import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
 import SelectWithOther from "@/components/SelectWithOther";
 import {
-  INDIAN_COLLEGES,
-  ACADEMIC_BRANCHES,
+  ALL_BRANCHES,
   GRADUATION_YEARS,
 } from "@/config/academicOptions";
-import { authService, verificationService } from "@/services/apiClient";
+import { authService, peopleService, verificationService } from "@/services/apiClient";
 import {
   canStudentSubmitVerification,
   getLatestAdminVerificationMessage,
@@ -56,6 +55,7 @@ export default function VerificationPage() {
   const [successMsg, setSuccessMsg] = useState("");
 
   const [institution, setInstitution] = useState("");
+  const [collegeOptions, setCollegeOptions] = useState([]);
   const [department, setDepartment] = useState("");
   const [collegeIdCode, setCollegeIdCode] = useState("");
   const [graduationYear, setGraduationYear] = useState("");
@@ -69,10 +69,15 @@ export default function VerificationPage() {
   const pdfInputRef = useRef(null);
 
   const loadVerificationState = useCallback(async () => {
-    const [currentUser, verStatusRes] = await Promise.all([
+    const [currentUser, verStatusRes, collegesList] = await Promise.all([
       authService.getCurrentUser().catch(() => null),
       verificationService.getMyStatus().catch(() => null),
+      peopleService.listColleges().catch(() => []),
     ]);
+
+    if (Array.isArray(collegesList)) {
+      setCollegeOptions(collegesList);
+    }
 
     if (currentUser) {
       setUser(currentUser);
@@ -503,7 +508,7 @@ export default function VerificationPage() {
                           </label>
                           <SelectWithOther
                             id="verify-institution"
-                            options={INDIAN_COLLEGES}
+                            options={collegeOptions}
                             value={institution}
                             onChange={setInstitution}
                             maxLength={160}
@@ -519,7 +524,7 @@ export default function VerificationPage() {
                           </label>
                           <SelectWithOther
                             id="verify-department"
-                            options={ACADEMIC_BRANCHES}
+                            options={ALL_BRANCHES}
                             value={department}
                             onChange={setDepartment}
                             maxLength={120}

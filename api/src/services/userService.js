@@ -42,7 +42,7 @@ const SAFE_USER_SELECT = '-password -emailVerificationOtp -emailVerificationOtpE
 // Use positive projections for profile reads so newly added account/security
 // fields are never exposed by these APIs by default.
 const AUTHENTICATED_PROFILE_FIELDS = [
-  'name email phone role roles accountType emailVerified accountStatus roleTag displayOrder headline bio dob location profileIcon',
+  'name username email phone role roles accountType emailVerified accountStatus roleTag displayOrder headline bio dob location profileIcon',
   'college course branch graduationYear graduationYearVerified graduationYearVerifiedAt experienceLevel',
   'studentVerificationStatus pendingVerificationActionCount',
   'ambassadorStatus ambassadorCompanyName ambassadorCompanyEmail ambassadorCompanyEmailVerified',
@@ -52,7 +52,7 @@ const AUTHENTICATED_PROFILE_FIELDS = [
 ].join(' ');
 
 const PUBLIC_PROFILE_FIELDS = [
-  '_id name role roleTag headline bio location profileIcon',
+  '_id name username role roleTag headline bio location profileIcon',
   'college course branch graduationYear experienceLevel skills primarySkills interests projects certifications',
   'achievements metrics reputationScore topPercentile completionPercentage portfolioUrl',
   'githubUrl linkedinUrl openToWorkMessage createdAt updatedAt',
@@ -67,7 +67,7 @@ const PUBLIC_PROFILE_FIELDS = [
 ].join(' ');
 
 export const DIRECTORY_PROFILE_FIELDS = [
-  '_id name role roleTag headline bio location profileIcon',
+  '_id name username role roleTag headline bio location profileIcon',
   'college course branch graduationYear experienceLevel skills primarySkills interests projects certifications',
   'achievements metrics reputationScore topPercentile completionPercentage portfolioUrl githubUrl linkedinUrl',
   'openToWorkMessage createdAt updatedAt',
@@ -328,8 +328,72 @@ async function applyPasswordChangeIfRequested(userId, data, existingUser = null)
   if (!result.modifiedCount) fail('SESSION_REVOKED','Please log in again.',401);
 }
 
+const RESERVED_USERNAMES = new Set([
+  'login', 'signup', 'register', 'forgot-password', 'reset-password', 'verify-email',
+  'student', 'company', 'ambassador', 'admin', 'college', 'guest',
+  'people', 'internships', 'launchpad', 'applications', 'chats', 'settings', 'help',
+  'about', 'plans', 'verification', 'api', 'offline', 'favicon.ico',
+]);
+
+const normalizeUsernameInput = (raw) =>
+  String(raw || '').trim().replace(/^@+/, '').toLowerCase();
+
+const slugifyUsernameBase = (name, email = '') => {
+  const fromName = String(name || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, '-')
+    .replace(/^[._-]+|[._-]+$/g, '')
+    .slice(0, 24);
+  if (fromName.length >= 3 && !RESERVED_USERNAMES.has(fromName)) return fromName;
+  const fromEmail = String(email || '').split('@')[0]
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, '-')
+    .replace(/^[._-]+|[._-]+$/g, '')
+    .slice(0, 24);
+  if (fromEmail.length >= 3 && !RESERVED_USERNAMES.has(fromEmail)) return fromEmail;
+  return 'innovator';
+};
+
+async function generateUniqueUsername({ name = '', email = '', excludeUserId = null } = {}) {
+  const base = slugifyUsernameBase(name, email);
+  if (typeof User.exists !== 'function') return base;
+  for (let attempt = 0; attempt < 25; attempt += 1) {
+    const suffix = attempt === 0 ? '' : `-${attempt + 1}`;
+    const candidate = `${base.slice(0, 30 - suffix.length)}${suffix}`;
+    if (RESERVED_USERNAMES.has(candidate)) continue;
+    const query = excludeUserId ? { username: candidate, _id: { $ne: excludeUserId } } : { username: candidate };
+    // eslint-disable-next-line no-await-in-loop
+    const taken = await User.exists(query);
+    if (!taken) return candidate;
+  }
+  return `${base.slice(0, 22)}-${crypto.randomBytes(3).toString('hex')}`;
+}
+
+async function ensureUserUsername(user) {
+  if (!user || user.username) return user?.username || '';
+  if (!user._id || typeof User.updateOne !== 'function') return '';
+  try {
+    const generated = await generateUniqueUsername({
+      name: user.name,
+      email: user.email,
+      excludeUserId: user._id,
+    });
+    const res = await User.updateOne(
+      { _id: user._id, $or: [{ username: { $exists: false } }, { username: '' }, { username: null }] },
+      { $set: { username: generated } }
+    );
+    if (res?.modifiedCount || res?.matchedCount) {
+      user.username = generated;
+    }
+    return user.username || generated;
+  } catch {
+    return user.username || '';
+  }
+}
+
 async function ensureLegacyMultiRoleFields(user) {
   if (!user) return user;
+  await ensureUserUsername(user);
   const hasRoles = Array.isArray(user.roles) && user.roles.length > 0;
   if (hasRoles && user.accountType && user.accountStatus && Number.isFinite(user.authVersion)) {
     return user;
@@ -511,8 +575,9 @@ export const userService = {
       }
     } else {
       const name = String(identity.name || '').trim().slice(0, 200) || email.split('@')[0];
+      const username = await generateUniqueUsername({ name, email });
       const payload = {
-        name, email, role, googleSubject: subject, emailVerified: true,
+        name, username, email, role, googleSubject: subject, emailVerified: true,
         password: await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10),
         accountType: role === 'company' ? 'company' : 'individual', roles: [role],
       roleTag: role === 'student' ? 'Student' : null,
@@ -613,6 +678,7 @@ export const userService = {
     const userPayload = {
       _id: newUserId,
       name: name || companyName || collegeName || 'New User',
+      username: await generateUniqueUsername({ name: name || companyName || collegeName, email: normalizedEmail }),
       email: normalizedEmail,
       phone: phone || '',
       password: hashedPassword,
@@ -1155,12 +1221,23 @@ export const userService = {
   getUserById: async (userId) => {
     // Resume URL is loaded only to calculate the complete score; omit it from
     // the returned public profile object.
-    const user = await User.findById(userId).select(`${PUBLIC_PROFILE_FIELDS} resumeUrl privacyPreferences`);
+    const rawIdentifier = String(userId || '').trim();
+    const selectFields = `${PUBLIC_PROFILE_FIELDS} resumeUrl privacyPreferences`;
+    let user = null;
+    if (!rawIdentifier.startsWith('@') && (mongoose.isValidObjectId(rawIdentifier) || mongoose.connection.readyState !== 1)) {
+      user = await User.findById(rawIdentifier).select(selectFields);
+    } else {
+      const handle = normalizeUsernameInput(rawIdentifier);
+      if (handle && typeof User.findOne === 'function') {
+        user = await User.findOne({ username: handle }).select(selectFields);
+      }
+    }
     if (!user || user.privacyPreferences?.publicProfile === false) {
       const error = new Error('User not found');
       error.statusCode = 404;
       throw error;
     }
+    await ensureUserUsername(user);
     await synchronizeCompletion(user);
     const profile = sanitizePublicProfile(user);
     if (user.privacyPreferences?.showScoresToRecruiters === false) {
@@ -1180,6 +1257,7 @@ export const userService = {
     }
     const directFields = [
       'name',
+      'username',
       'headline',
       'bio',
       'location',
@@ -1212,7 +1290,22 @@ export const userService = {
     const fileIdsToDelete = new Set();
     for (const key of directFields) {
       if (safeData[key] !== undefined) {
-        updateData[key] = typeof safeData[key] === 'string' && key === 'name' ? safeData[key].trim() : safeData[key];
+        if (key === 'username') {
+          const normalizedHandle = normalizeUsernameInput(safeData[key]);
+          if (!/^[a-z0-9][a-z0-9._-]{1,28}[a-z0-9]$/.test(normalizedHandle) || RESERVED_USERNAMES.has(normalizedHandle)) {
+            const err = new Error('Username must be 3-30 characters using lowercase letters, numbers, dots, underscores, or hyphens.');
+            err.statusCode = 400;
+            throw err;
+          }
+          if (typeof User.exists === 'function' && await User.exists({ username: normalizedHandle, _id: { $ne: existingUser._id } })) {
+            const err = new Error('This username is already taken.');
+            err.statusCode = 409;
+            throw err;
+          }
+          updateData.username = normalizedHandle;
+        } else {
+          updateData[key] = typeof safeData[key] === 'string' && key === 'name' ? safeData[key].trim() : safeData[key];
+        }
       }
     }
 
@@ -1476,6 +1569,7 @@ export const userService = {
       User.countDocuments(filter),
     ]);
 
+    await Promise.all(users.map((u) => ensureUserUsername(u)));
     const userIds = users.map((u) => u._id);
     const starCounts = userIds.length
       ? await Bookmark.aggregate([

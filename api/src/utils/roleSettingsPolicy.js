@@ -69,6 +69,7 @@ export const ROLE_NOTIFICATION_PREF_KEYS = {
 export const ROLE_PROFILE_ALLOWED_FIELDS = {
   student: new Set([
     'name',
+    'username',
     'profileIcon',
     'twoFactorEnabled',
     'currentPassword',

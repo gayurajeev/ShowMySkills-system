@@ -11,14 +11,33 @@ import { formatProfileData } from "@/features/profile/profileUtils.mjs";
 import { peopleService } from "@/services/apiClient";
 
 function PublicPortfolio() {
-  const id = useSearchParams().get("id");
+  const queryId = useSearchParams().get("id");
+  const [pathHandle, setPathHandle] = useState("");
   const [result, setResult] = useState(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const pathname = window.location.pathname || "";
+    if (pathname.startsWith("/@") && pathname.length > 2) {
+      const slug = decodeURIComponent(pathname.slice(2).split("/")[0] || "").trim();
+      if (slug) setPathHandle(`@${slug}`);
+    }
+  }, []);
+
+  const id = queryId || pathHandle;
 
   useEffect(() => {
     if (!id) return;
     let active = true;
     peopleService.getById(encodeURIComponent(id)).then((profile) => {
-      if (active) setResult({ id, profile: formatProfileData(profile) });
+      if (!active) return;
+      const formatted = formatProfileData(profile);
+      setResult({ id, profile: formatted });
+      if (typeof window !== "undefined" && profile?.username && !window.location.pathname.startsWith("/@")) {
+        window.history.replaceState(null, "", `/@${encodeURIComponent(profile.username)}`);
+      }
+    }).catch(() => {
+      if (active) setResult({ id, profile: null });
     });
     return () => { active = false; };
   }, [id]);

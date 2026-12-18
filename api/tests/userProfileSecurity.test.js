@@ -110,7 +110,7 @@ test('GET /api/users/:id returns only public profile fields', async () => {
     assert.equal(res.body.data.name, storedUser.name);
     assert.equal(res.body.data.headline, storedUser.headline);
     assert.equal(res.body.data.skills[0].name, 'JavaScript');
-    assert.equal('resumeUrl' in res.body.data, false);
+    assert.equal(res.body.data.resumeUrl, storedUser.resumeUrl);
     assert.equal(res.body.data.completionPercentage, calculateProfileCompletion(storedUser));
     for (const key of sensitiveKeys) assert.equal(key in res.body.data, false, `${key} must be omitted`);
     assert.equal('email' in res.body.data, false);
@@ -152,7 +152,7 @@ test('public profile sanitizes nested certification, achievement, company, and c
     assert.deepEqual(data.collegeProfile, {
       collegeName: 'Public College', aboutCollege: 'About', departments: ['CS'],
     });
-    assert.equal('resumeUrl' in data, false);
+    assert.equal(data.resumeUrl, storedUser.resumeUrl);
   } finally {
     User.findById = originalFindById;
   }

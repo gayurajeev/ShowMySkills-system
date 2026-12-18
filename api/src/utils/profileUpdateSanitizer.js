@@ -40,7 +40,14 @@ const objectFieldAllowLists = {
   notificationPreferences: new Set([
     'applicationUpdates', 'recruiterMessages', 'weeklyInternshipsDigest', 'marketingEmails',
   ]),
-  privacyPreferences: new Set(['publicProfile', 'showScoresToRecruiters', 'allowDirectMessages', 'showPhoneNumber']),
+  privacyPreferences: new Set([
+    'publicProfile',
+    'showScoresToRecruiters',
+    'allowDirectMessages',
+    'showPhoneNumber',
+    'showPhoneInPortfolio',
+    'showResumeInPortfolio',
+  ]),
 };
 
 const companyArrayAllowLists = {

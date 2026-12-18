@@ -1244,6 +1244,12 @@ export const userService = {
     await ensureUserUsername(user);
     await synchronizeCompletion(user);
     const profile = sanitizePublicProfile(user);
+    if (user.privacyPreferences?.showPhoneInPortfolio === false) {
+      delete profile.phone;
+    }
+    if (user.privacyPreferences?.showResumeInPortfolio !== false && user.resumeUrl) {
+      profile.resumeUrl = user.resumeUrl;
+    }
     if (user.privacyPreferences?.showScoresToRecruiters === false) {
       delete profile.reputationScore;
       delete profile.topPercentile;

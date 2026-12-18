@@ -729,27 +729,6 @@ export default function StudentPeoplePage({
 
             {/* Modal Body */}
             <div className="py-6 space-y-6">
-              {/* Student Community Tag (hidden for default Student) */}
-              {selectedCandidate.tag && resolveStudentRoleTag(selectedCandidate.tag) !== "Student" && (
-                <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <StudentRoleTag tag={selectedCandidate.tag} size="md" />
-                    <div>
-                      <div className="text-xs font-bold text-gray-900 flex items-center gap-1.5">
-                        <span>Community Tag:</span>
-                        <span className="text-[#0D9488] font-extrabold">{selectedCandidate.tag}</span>
-                      </div>
-                      <div className="text-[11px] text-gray-500 mt-0.5">
-                        {STUDENT_ROLE_TAGS[resolveStudentRoleTag(selectedCandidate.tag)]?.desc || "Assigned community tag"}
-                      </div>
-                    </div>
-                  </div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500 bg-white border border-gray-200 px-2.5 py-1 rounded-full shrink-0 shadow-2xs">
-                    Admin Assigned
-                  </span>
-                </div>
-              )}
-
               {/* About */}
               <div>
                 <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">
@@ -779,42 +758,46 @@ export default function StudentPeoplePage({
               </div>
 
               {/* Verified Skills */}
-              <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">
-                  Verified Skills
-                </h4>
-                <div className="flex flex-wrap gap-2">
-                  {selectedCandidate.allSkills.map((s) => (
-                    <span
-                      key={s}
-                      className="px-3 py-1 bg-[#F8FAFC] border border-gray-200 rounded-full text-xs font-medium text-gray-700"
-                    >
-                      {s}
-                    </span>
-                  ))}
+              {Array.isArray(selectedCandidate.allSkills) && selectedCandidate.allSkills.length > 0 && (
+                <div>
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">
+                    Verified Skills
+                  </h4>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedCandidate.allSkills.map((s) => (
+                      <span
+                        key={s}
+                        className="px-3 py-1 bg-[#F8FAFC] border border-gray-200 rounded-full text-xs font-medium text-gray-700"
+                      >
+                        {s}
+                      </span>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* Featured Projects */}
-              <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">
-                  Featured Projects
-                </h4>
-                <div className="space-y-2.5">
-                  {selectedCandidate.projects.map((proj) => (
-                    <div
-                      key={proj.name}
-                      className="border border-gray-200 rounded-xl p-3.5 hover:border-[#4B9C93]/40 transition-colors"
-                    >
-                      <div className="flex items-center justify-between">
-                        <h5 className="text-sm font-bold text-gray-900">{proj.name}</h5>
-                        <ExternalLink className="w-3.5 h-3.5 text-gray-400" />
+              {Array.isArray(selectedCandidate.projects) && selectedCandidate.projects.length > 0 && (
+                <div>
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">
+                    Featured Projects
+                  </h4>
+                  <div className="space-y-2.5">
+                    {selectedCandidate.projects.map((proj) => (
+                      <div
+                        key={proj.name}
+                        className="border border-gray-200 rounded-xl p-3.5 hover:border-[#4B9C93]/40 transition-colors"
+                      >
+                        <div className="flex items-center justify-between">
+                          <h5 className="text-sm font-bold text-gray-900">{proj.name}</h5>
+                          <ExternalLink className="w-3.5 h-3.5 text-gray-400" />
+                        </div>
+                        <p className="text-xs text-gray-600 mt-1">{proj.desc}</p>
                       </div>
-                      <p className="text-xs text-gray-600 mt-1">{proj.desc}</p>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
             {/* Modal Footer */}

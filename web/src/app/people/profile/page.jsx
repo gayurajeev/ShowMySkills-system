@@ -54,25 +54,37 @@ function PublicPortfolio() {
           {profile ? (
             <>
               <section className="bg-white rounded-2xl border border-gray-100 p-6">
-                <div className="flex items-start gap-4">
-                  {profile.profileIcon && (
-                    <img src={profile.profileIcon} alt={profile.name || ""} className="w-16 h-16 rounded-xl object-cover shrink-0 border border-gray-100" />
-                  )}
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h2 className="text-xl font-bold text-gray-900">{profile.name}</h2>
-                      {profile.username && (
-                        <span className="text-xs font-semibold text-[#0D9488] bg-[#CCFBF1]/70 px-2.5 py-0.5 rounded-full">
-                          @{profile.username}
-                        </span>
-                      )}
-                    </div>
-                    {profile.headline && <p className="text-sm text-gray-600 mt-0.5">{profile.headline}</p>}
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 mt-1.5">
-                      {profile.college && <span>{profile.college}</span>}
-                      {profile.location && <span>• {profile.location}</span>}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-start gap-4">
+                    {profile.profileIcon && (
+                      <img src={profile.profileIcon} alt={profile.name || ""} className="w-16 h-16 rounded-xl object-cover shrink-0 border border-gray-100" />
+                    )}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h2 className="text-xl font-bold text-gray-900">{profile.name}</h2>
+                        {profile.username && (
+                          <span className="text-xs font-semibold text-[#0D9488] bg-[#CCFBF1]/70 px-2.5 py-0.5 rounded-full">
+                            @{profile.username}
+                          </span>
+                        )}
+                      </div>
+                      {profile.headline && <p className="text-sm text-gray-600 mt-0.5">{profile.headline}</p>}
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 mt-1.5">
+                        {profile.college && <span>{profile.college}</span>}
+                        {profile.location && <span>• {profile.location}</span>}
+                      </div>
                     </div>
                   </div>
+                  {profile.resumeUrl && (
+                    <a
+                      href={profile.resumeUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#4B9C93] hover:bg-[#3d867e] text-white text-xs font-bold shadow-xs transition-colors shrink-0"
+                    >
+                      View Resume
+                    </a>
+                  )}
                 </div>
               </section>
               <AboutCard text={profile.aboutText} />

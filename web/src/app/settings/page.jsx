@@ -111,7 +111,6 @@ export default function SettingsPage() {
   const [customInterestMode, setCustomInterestMode] = useState(false);
   const [customInterestInput, setCustomInterestInput] = useState("");
   const [collegeOptions, setCollegeOptions] = useState([]);
-  const [collegeShortName, setCollegeShortName] = useState("");
 
   // Unified form state across roles (only role-relevant fields are rendered & sent)
   const [profile, setProfile] = useState({
@@ -207,6 +206,8 @@ export default function SettingsPage() {
     showScoresToRecruiters: true,
     allowDirectMessages: true,
     showPhoneNumber: true,
+    showPhoneInPortfolio: true,
+    showResumeInPortfolio: true,
   });
 
   const showBanner = (text, type = "success") => {
@@ -638,9 +639,8 @@ export default function SettingsPage() {
       syncCachedUser(savedUser);
       if (savedUser.college) {
         const cleanCollege = String(savedUser.college).trim().replace(/\s+/g, " ");
-        const cleanShort = String(collegeShortName || "").trim().toUpperCase();
         if (cleanCollege) {
-          peopleService.addCollege({ name: cleanCollege, shortName: cleanShort }).then((res) => {
+          peopleService.addCollege({ name: cleanCollege }).then((res) => {
             if (Array.isArray(res?.data)) {
               setCollegeOptions(
                 res.data.map((item) =>
@@ -654,7 +654,6 @@ export default function SettingsPage() {
               );
             }
           }).catch(() => {});
-          setCollegeShortName("");
         }
       }
       setProfile((current) => ({
@@ -1461,6 +1460,19 @@ export default function SettingsPage() {
                               {studentPhoneError}
                             </p>
                           )}
+                          <label className="mt-2 inline-flex items-center gap-2 text-xs text-gray-600 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={privacy.showPhoneInPortfolio !== false}
+                              onChange={(e) => {
+                                const nextPrivacy = { ...privacy, showPhoneInPortfolio: e.target.checked };
+                                setPrivacy(nextPrivacy);
+                                authService.updateProfile({ privacyPreferences: nextPrivacy }).catch(() => {});
+                              }}
+                              className="rounded border-gray-300 text-[#4B9C93] focus:ring-[#4B9C93]"
+                            />
+                            <span>Show in portfolio</span>
+                          </label>
                         </div>
                         <div>
                           <label htmlFor="settings-student-location" className="block text-xs font-semibold text-gray-700 mb-1">
@@ -1489,16 +1501,6 @@ export default function SettingsPage() {
                             placeholder="Select your college / university"
                             otherLabel="+ Add College"
                             otherPlaceholder="Enter your college / university name"
-                            otherExtra={
-                              <input
-                                type="text"
-                                maxLength={20}
-                                value={collegeShortName}
-                                onChange={(e) => setCollegeShortName(e.target.value.toUpperCase())}
-                                placeholder="Short name / acronym (optional, e.g. CET)"
-                                className="w-full px-3.5 py-2 rounded-xl border border-gray-200 bg-white text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
-                              />
-                            }
                             className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
                           />
                         </div>
@@ -1685,6 +1687,19 @@ export default function SettingsPage() {
                             });
                           }}
                         />
+                        <label className="inline-flex items-center gap-2 text-xs text-gray-600 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={privacy.showResumeInPortfolio !== false}
+                            onChange={(e) => {
+                              const nextPrivacy = { ...privacy, showResumeInPortfolio: e.target.checked };
+                              setPrivacy(nextPrivacy);
+                              authService.updateProfile({ privacyPreferences: nextPrivacy }).catch(() => {});
+                            }}
+                            className="rounded border-gray-300 text-[#4B9C93] focus:ring-[#4B9C93]"
+                          />
+                          <span>Show in portfolio</span>
+                        </label>
                       </div>
 
                       {/* Skills */}

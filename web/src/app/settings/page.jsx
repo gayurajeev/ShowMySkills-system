@@ -113,6 +113,7 @@ export default function SettingsPage() {
   // Unified form state across roles (only role-relevant fields are rendered & sent)
   const [profile, setProfile] = useState({
     name: "",
+    username: "",
     email: "",
     headline: "",
     college: "",
@@ -1321,6 +1322,31 @@ export default function SettingsPage() {
                             onChange={(e) => setProfile((current) => ({ ...current, name: e.target.value }))}
                             className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
                           />
+                        </div>
+                        <div>
+                          <label htmlFor="settings-student-username" className="block text-xs font-semibold text-gray-700 mb-1">
+                            Username (Portfolio URL)
+                          </label>
+                          <div className="flex items-center rounded-xl border border-gray-200 focus-within:border-[#4B9C93] overflow-hidden bg-white">
+                            <span className="pl-3.5 pr-1 text-xs sm:text-sm font-semibold text-gray-400 select-none">@</span>
+                            <input
+                              id="settings-student-username"
+                              type="text"
+                              maxLength={30}
+                              placeholder="your-handle"
+                              value={profile.username}
+                              onChange={(e) =>
+                                setProfile((current) => ({
+                                  ...current,
+                                  username: e.target.value.replace(/^@+/, "").toLowerCase().replace(/[^a-z0-9._-]/g, ""),
+                                }))
+                              }
+                              className="w-full pr-3.5 py-2.5 text-xs sm:text-sm text-gray-900 focus:outline-none bg-transparent"
+                            />
+                          </div>
+                          <p className="text-[11px] text-gray-500 mt-1">
+                            Portfolio link: showmyskills.xyphx.com/@{profile.username || "username"}
+                          </p>
                         </div>
                         <div>
                           <label htmlFor="settings-student-headline" className="block text-xs font-semibold text-gray-700 mb-1">

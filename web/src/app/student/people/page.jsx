@@ -34,7 +34,12 @@ import { useAuth } from "@/hooks/useAuth";
 import { bookmarkService, peopleService, tokenStorage } from "@/services/apiClient";
 import { formatStarCount } from "@/utils/formatStarCount.mjs";
 
-const portfolioHref = (id) => `/people/profile?id=${encodeURIComponent(id)}`;
+const portfolioHref = (candidate) =>
+  candidate && typeof candidate === "object" && candidate.username
+    ? `/@${encodeURIComponent(candidate.username)}`
+    : `/people/profile?id=${encodeURIComponent(
+        candidate && typeof candidate === "object" ? candidate.id : candidate
+      )}`;
 
 export default function StudentPeoplePage({
   chatPath = "/student/chats",
@@ -91,6 +96,7 @@ export default function StudentPeoplePage({
             : (u.skills ? u.skills.map((s) => (typeof s === "string" ? s : s.name)) : []);
           return {
             id: u._id || u.id || i + 1,
+            username: u.username || "",
             name: u.name,
             tag: u.roleTag ? resolveStudentRoleTag(u.roleTag) : null,
             role: u.headline || "Student Developer",
@@ -628,7 +634,7 @@ export default function StudentPeoplePage({
                           </Link>
                         )}
                         <Link
-                          href={portfolioHref(candidate.id)}
+                          href={portfolioHref(candidate)}
                           onClick={(event) => guardGuestProfileAction("portfolio", candidate, event)}
                           className="flex-1 sm:flex-none justify-center px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-[#C5F1EC] hover:bg-[#b0eae3] text-xs font-semibold text-[#475569] hover:text-[#0F172A] flex items-center gap-1 transition-all cursor-pointer shadow-xs whitespace-nowrap"
                         >
@@ -844,7 +850,7 @@ export default function StudentPeoplePage({
                 <button
                   type="button"
                   onClick={async () => {
-                    const url = new URL(portfolioHref(selectedCandidate.id), window.location.origin);
+                    const url = new URL(portfolioHref(selectedCandidate), window.location.origin);
                     try {
                       await navigator.clipboard.writeText(url.href);
                       showToast("Candidate profile link copied to clipboard");

@@ -56,6 +56,11 @@ export default function StudentProfilePage() {
       setPageError("No resume is available yet. Add one from Edit Profile.");
       return;
     }
+    if (/^https?:\/\//i.test(String(user.resumeUrl).trim())) {
+      setPageError("");
+      window.open(String(user.resumeUrl).trim(), "_blank", "noopener,noreferrer");
+      return;
+    }
     setResumeBusy(true);
     setPageError("");
     try {

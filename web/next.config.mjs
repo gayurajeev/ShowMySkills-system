@@ -5,6 +5,13 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  ...(process.env.NODE_ENV !== "production"
+    ? {
+        rewrites: async () => [
+          { source: "/@:username", destination: "/people/profile?id=@:username" },
+        ],
+      }
+    : {}),
 };
 
 export default nextConfig;

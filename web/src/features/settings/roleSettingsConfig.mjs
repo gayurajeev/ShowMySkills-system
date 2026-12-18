@@ -76,6 +76,7 @@ export function toSettingsDateInput(value) {
 export function mapUserToSettingsProfile(user = {}, parsedPhone = { countryCode: "+91", phoneNumber: "" }) {
   return {
     name: user.name || "",
+    username: user.username || "",
     email: user.email || "",
     college: user.college || user.collegeProfile?.collegeName || "",
     course: user.course || "",
@@ -341,8 +342,11 @@ export function buildProfileUpdatePayload(role, profileState = {}) {
     normalizeOptionalWebUrl(profileState.linkedinUrl ?? profileState.linkedin).value ||
     String((profileState.linkedinUrl ?? profileState.linkedin) || "").trim();
 
+  const cleanUsername = String(profileState.username || "").trim().replace(/^@+/, "").toLowerCase();
+
   const studentPayload = {
     name: (profileState.name || "").trim(),
+    ...(cleanUsername ? { username: cleanUsername } : {}),
     headline: profileState.headline || "",
     college: profileState.college || "",
     course: profileState.course ?? "",

@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import AboutCard from "@/features/profile/AboutCard";
+import ProfileDetailsCards from "@/features/profile/ProfileDetailsCards";
 import SkillsCard from "@/features/profile/SkillsCard";
 import ProjectsCard from "@/features/profile/ProjectsCard";
 import { formatProfileData } from "@/features/profile/profileUtils.mjs";
@@ -53,12 +54,29 @@ function PublicPortfolio() {
           {profile ? (
             <>
               <section className="bg-white rounded-2xl border border-gray-100 p-6">
-                {profile.profileIcon && <img src={profile.profileIcon} alt="" className="w-16 h-16 rounded-xl object-cover mb-3" />}
-                <h2 className="text-xl font-bold text-gray-900">{profile.name}</h2>
-                <p className="text-sm text-gray-600">{profile.headline}</p>
-                {profile.college && <p className="text-xs text-gray-500 mt-1">{profile.college}</p>}
+                <div className="flex items-start gap-4">
+                  {profile.profileIcon && (
+                    <img src={profile.profileIcon} alt={profile.name || ""} className="w-16 h-16 rounded-xl object-cover shrink-0 border border-gray-100" />
+                  )}
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h2 className="text-xl font-bold text-gray-900">{profile.name}</h2>
+                      {profile.username && (
+                        <span className="text-xs font-semibold text-[#0D9488] bg-[#CCFBF1]/70 px-2.5 py-0.5 rounded-full">
+                          @{profile.username}
+                        </span>
+                      )}
+                    </div>
+                    {profile.headline && <p className="text-sm text-gray-600 mt-0.5">{profile.headline}</p>}
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 mt-1.5">
+                      {profile.college && <span>{profile.college}</span>}
+                      {profile.location && <span>• {profile.location}</span>}
+                    </div>
+                  </div>
+                </div>
               </section>
               <AboutCard text={profile.aboutText} />
+              <ProfileDetailsCards data={profile} />
               <SkillsCard skills={profile.skillsList} />
               <ProjectsCard projects={profile.projectsList} />
             </>

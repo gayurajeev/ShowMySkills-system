@@ -1,5 +1,5 @@
 import { sanitizeDirectoryUser, userService } from '../services/userService.js';
-import { listCollegesSorted } from '../services/collegeService.js';
+import { ensureCollegeInDatabase, listCollegesSorted, normalizeCollegeName } from '../services/collegeService.js';
 import User from '../models/User.js';
 import VerificationRequest from '../models/VerificationRequest.js';
 
@@ -41,6 +41,21 @@ export const userController = {
     try {
       const colleges = await listCollegesSorted();
       return res.json({ success: true, data: colleges });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  addCollege: async (req, res, next) => {
+    try {
+      const cleanName = normalizeCollegeName(req.body?.name);
+      if (!cleanName || cleanName.length < 2 || cleanName.length > 160) {
+        return res.status(400).json({ success: false, message: 'Enter a valid college name.' });
+      }
+      const shortName = String(req.body?.shortName || '').trim().toUpperCase().slice(0, 20);
+      await ensureCollegeInDatabase(cleanName, shortName);
+      const colleges = await listCollegesSorted();
+      return res.status(201).json({ success: true, data: colleges });
     } catch (error) {
       next(error);
     }

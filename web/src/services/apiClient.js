@@ -644,6 +644,10 @@ export const peopleService = {
   listColleges: async () => {
     return apiFetchWithFallback("/users/colleges", "GET", null, []);
   },
+
+  addCollege: async ({ name, shortName = "" }) => {
+    return apiRequest("/users/colleges", "POST", { name, shortName });
+  },
 };
 
 export const applicationService = {

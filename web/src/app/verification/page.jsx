@@ -76,7 +76,16 @@ export default function VerificationPage() {
     ]);
 
     if (Array.isArray(collegesList)) {
-      setCollegeOptions(collegesList);
+      setCollegeOptions(
+        collegesList.map((item) =>
+          typeof item === "string"
+            ? { value: item, label: item }
+            : {
+                value: item.name,
+                label: item.shortName ? `${item.name} (${item.shortName})` : item.name,
+              }
+        )
+      );
     }
 
     if (currentUser) {
@@ -513,6 +522,7 @@ export default function VerificationPage() {
                             onChange={setInstitution}
                             maxLength={160}
                             placeholder="Select your college / university"
+                            otherLabel="+ Add College"
                             otherPlaceholder="Enter your college / university name"
                             className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-[#4B9C93] focus:outline-none"
                           />

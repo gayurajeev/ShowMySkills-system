@@ -14,6 +14,11 @@ const collegeSchema = new mongoose.Schema(
       lowercase: true,
       trim: true,
     },
+    shortName: {
+      type: String,
+      trim: true,
+      default: '',
+    },
   },
   { timestamps: true }
 );

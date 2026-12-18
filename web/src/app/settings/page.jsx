@@ -111,6 +111,7 @@ export default function SettingsPage() {
   const [customInterestMode, setCustomInterestMode] = useState(false);
   const [customInterestInput, setCustomInterestInput] = useState("");
   const [collegeOptions, setCollegeOptions] = useState([]);
+  const [collegeShortName, setCollegeShortName] = useState("");
 
   // Unified form state across roles (only role-relevant fields are rendered & sent)
   const [profile, setProfile] = useState({
@@ -302,7 +303,16 @@ export default function SettingsPage() {
     loadProfileFromServer(() => isMounted);
     peopleService.listColleges().then((list) => {
       if (isMounted && Array.isArray(list)) {
-        setCollegeOptions(list);
+        setCollegeOptions(
+          list.map((item) =>
+            typeof item === "string"
+              ? { value: item, label: item }
+              : {
+                  value: item.name,
+                  label: item.shortName ? `${item.name} (${item.shortName})` : item.name,
+                }
+          )
+        );
       }
     }).catch(() => {});
     return () => {
@@ -627,13 +637,25 @@ export default function SettingsPage() {
       }
       syncCachedUser(savedUser);
       if (savedUser.college) {
-        setCollegeOptions((prev) => {
-          const clean = String(savedUser.college).trim().replace(/\s+/g, " ");
-          if (!clean) return prev;
-          const exists = prev.some((c) => c.toLowerCase() === clean.toLowerCase());
-          if (exists) return prev;
-          return [...prev, clean].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
-        });
+        const cleanCollege = String(savedUser.college).trim().replace(/\s+/g, " ");
+        const cleanShort = String(collegeShortName || "").trim().toUpperCase();
+        if (cleanCollege) {
+          peopleService.addCollege({ name: cleanCollege, shortName: cleanShort }).then((res) => {
+            if (Array.isArray(res?.data)) {
+              setCollegeOptions(
+                res.data.map((item) =>
+                  typeof item === "string"
+                    ? { value: item, label: item }
+                    : {
+                        value: item.name,
+                        label: item.shortName ? `${item.name} (${item.shortName})` : item.name,
+                      }
+                )
+              );
+            }
+          }).catch(() => {});
+          setCollegeShortName("");
+        }
       }
       setProfile((current) => ({
         ...current,
@@ -1465,7 +1487,18 @@ export default function SettingsPage() {
                             onChange={(val) => setProfile((current) => ({ ...current, college: val }))}
                             maxLength={160}
                             placeholder="Select your college / university"
+                            otherLabel="+ Add College"
                             otherPlaceholder="Enter your college / university name"
+                            otherExtra={
+                              <input
+                                type="text"
+                                maxLength={20}
+                                value={collegeShortName}
+                                onChange={(e) => setCollegeShortName(e.target.value.toUpperCase())}
+                                placeholder="Short name / acronym (optional, e.g. CET)"
+                                className="w-full px-3.5 py-2 rounded-xl border border-gray-200 bg-white text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                              />
+                            }
                             className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
                           />
                         </div>

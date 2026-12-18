@@ -1464,10 +1464,15 @@ export default function SettingsPage() {
                             <input
                               type="checkbox"
                               checked={privacy.showPhoneInPortfolio !== false}
-                              onChange={(e) => {
+                              onChange={async (e) => {
                                 const nextPrivacy = { ...privacy, showPhoneInPortfolio: e.target.checked };
                                 setPrivacy(nextPrivacy);
-                                authService.updateProfile({ privacyPreferences: nextPrivacy }).catch(() => {});
+                                try {
+                                  const res = await apiRequest("/auth/me", "PUT", { privacyPreferences: nextPrivacy });
+                                  if (res?.data) syncCachedUser(res.data);
+                                } catch (err) {
+                                  showBanner(err?.message || "Failed to update portfolio visibility.", "error");
+                                }
                               }}
                               className="rounded border-gray-300 text-[#4B9C93] focus:ring-[#4B9C93]"
                             />
@@ -1691,10 +1696,15 @@ export default function SettingsPage() {
                           <input
                             type="checkbox"
                             checked={privacy.showResumeInPortfolio !== false}
-                            onChange={(e) => {
+                            onChange={async (e) => {
                               const nextPrivacy = { ...privacy, showResumeInPortfolio: e.target.checked };
                               setPrivacy(nextPrivacy);
-                              authService.updateProfile({ privacyPreferences: nextPrivacy }).catch(() => {});
+                              try {
+                                const res = await apiRequest("/auth/me", "PUT", { privacyPreferences: nextPrivacy });
+                                if (res?.data) syncCachedUser(res.data);
+                              } catch (err) {
+                                showBanner(err?.message || "Failed to update portfolio visibility.", "error");
+                              }
                             }}
                             className="rounded border-gray-300 text-[#4B9C93] focus:ring-[#4B9C93]"
                           />

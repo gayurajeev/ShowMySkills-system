@@ -60,3 +60,71 @@ export async function listCollegesSorted() {
     a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
   );
 }
+
+export async function listCollegesForAdmin() {
+  const [savedColleges, userCounts] = await Promise.all([
+    College.find({}).select('name shortName').lean(),
+    User.aggregate([
+      { $match: { college: { $exists: true, $ne: '' } } },
+      { $group: { _id: '$college', count: { $sum: 1 } } },
+    ]),
+  ]);
+
+  const byNormalized = new Map();
+  for (const entry of savedColleges) {
+    const clean = normalizeCollegeName(entry?.name);
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (!byNormalized.has(key)) {
+      byNormalized.set(key, {
+        name: clean,
+        shortName: String(entry?.shortName || '').trim(),
+        studentCount: 0,
+      });
+    }
+  }
+  for (const row of userCounts) {
+    const clean = normalizeCollegeName(row?._id);
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    const existing = byNormalized.get(key);
+    if (existing) {
+      existing.studentCount += Number(row?.count || 0);
+    } else {
+      byNormalized.set(key, {
+        name: clean,
+        shortName: '',
+        studentCount: Number(row?.count || 0),
+      });
+    }
+  }
+
+  return Array.from(byNormalized.values()).sort((a, b) =>
+    a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
+  );
+}
+
+export async function removeCollegeFromDatabase(rawName, rawMergeInto = '') {
+  const cleanName = normalizeCollegeName(rawName);
+  if (!cleanName) return { deleted: false, updatedUsers: 0 };
+
+  const escaped = cleanName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(`^${escaped}$`, 'i');
+  const mergeTarget = normalizeCollegeName(rawMergeInto);
+  const nextCollegeValue = mergeTarget && mergeTarget.toLowerCase() !== cleanName.toLowerCase() ? mergeTarget : '';
+
+  const [collegeDeleteResult, userUpdateResult] = await Promise.all([
+    College.deleteMany({ normalizedName: cleanName.toLowerCase() }),
+    User.updateMany({ college: pattern }, { $set: { college: nextCollegeValue } }),
+  ]);
+
+  if (nextCollegeValue) {
+    await ensureCollegeInDatabase(nextCollegeValue);
+  }
+
+  return {
+    deleted: Boolean(collegeDeleteResult?.deletedCount || userUpdateResult?.modifiedCount),
+    deletedCollegeDocs: Number(collegeDeleteResult?.deletedCount || 0),
+    updatedUsers: Number(userUpdateResult?.modifiedCount || 0),
+  };
+}

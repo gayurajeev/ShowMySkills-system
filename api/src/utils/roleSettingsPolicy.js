@@ -205,6 +205,8 @@ export const ALLOWED_PRIVACY_SUBFIELDS = new Set([
   'showScoresToRecruiters',
   'allowDirectMessages',
   'showPhoneNumber',
+  'showPhoneInPortfolio',
+  'showResumeInPortfolio',
 ]);
 
 function createForbiddenError(message) {

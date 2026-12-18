@@ -738,6 +738,14 @@ export const adminService = {
     return apiFetchWithFallback("/admin/overview", "GET", null, null);
   },
 
+  getColleges: async () => {
+    return apiRequest("/admin/colleges", "GET");
+  },
+
+  deleteCollege: async ({ name, mergeInto = "" }) => {
+    return apiRequest("/admin/colleges", "DELETE", { name, mergeInto });
+  },
+
   getUsers: async (params = {}) => {
     const queryString = new URLSearchParams(params).toString();
     const endpoint = queryString ? `/admin/users?${queryString}` : "/admin/users";

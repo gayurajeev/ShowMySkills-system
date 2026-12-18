@@ -12,6 +12,7 @@ import { parseGraduationYear } from '../utils/studentVerificationPolicy.js';
 import { sanitizeVerificationRequest } from '../utils/verificationSerializer.js';
 import { emailService } from '../services/emailService.js';
 import { classifyRoleChange } from '../emails/roleNormalization.js';
+import { listCollegesForAdmin, removeCollegeFromDatabase } from '../services/collegeService.js';
 
 const buildVerificationNotificationPayload = ({ status, message, confirmedGraduationYear }) => {
   const customMessage = typeof message === 'string' ? message.trim() : '';
@@ -1419,6 +1420,36 @@ export const adminController = {
           funnel,
           collegeLeaderboard,
         },
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  getColleges: async (_req, res, next) => {
+    try {
+      const colleges = await listCollegesForAdmin();
+      return res.json({ success: true, data: colleges });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  deleteCollege: async (req, res, next) => {
+    try {
+      const name = String(req.body?.name || req.query?.name || '').trim();
+      const mergeInto = String(req.body?.mergeInto || '').trim();
+      if (!name) {
+        return res.status(400).json({ success: false, message: 'College name is required.' });
+      }
+      const result = await removeCollegeFromDatabase(name, mergeInto);
+      const colleges = await listCollegesForAdmin();
+      return res.json({
+        success: true,
+        message: mergeInto
+          ? `Merged "${name}" into "${mergeInto}".`
+          : `Removed "${name}" from database.`,
+        data: { ...result, colleges },
       });
     } catch (error) {
       next(error);

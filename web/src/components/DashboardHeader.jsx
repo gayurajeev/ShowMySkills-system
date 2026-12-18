@@ -445,10 +445,6 @@ export default function DashboardHeader({
                     <div className="text-[11px] text-gray-500 truncate">
                       {user?.email || "Account Active"}
                     </div>
-                    <span className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
-                      <ShieldCheck className="w-2.5 h-2.5" />
-                      Admin Node Active
-                    </span>
                   </div>
 
                   {/* Menu Links */}

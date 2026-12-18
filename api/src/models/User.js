@@ -450,6 +450,10 @@ const userSchema = new mongoose.Schema(
       type: Date,
       select: false,
     },
+    otpVerifiedPortals: {
+      type: [String],
+      default: [],
+    },
     refreshTokens: [
       {
         token: { type: String, required: true },

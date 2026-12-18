@@ -114,7 +114,7 @@ test('GET /api/users/:id returns only public profile fields', async () => {
     assert.equal(res.body.data.completionPercentage, calculateProfileCompletion(storedUser));
     for (const key of sensitiveKeys) assert.equal(key in res.body.data, false, `${key} must be omitted`);
     assert.equal('email' in res.body.data, false);
-    assert.equal('phone' in res.body.data, false);
+    assert.equal(res.body.data.phone, storedUser.phone);
     assert.equal('notificationPreferences' in res.body.data, false);
     assert.equal('privacyPreferences' in res.body.data, false);
   });

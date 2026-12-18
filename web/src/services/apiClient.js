@@ -640,6 +640,14 @@ export const peopleService = {
   getById: async (id) => {
     return apiFetchWithFallback(`/users/${id}`, "GET", null, null);
   },
+
+  listColleges: async () => {
+    return apiFetchWithFallback("/users/colleges", "GET", null, []);
+  },
+
+  addCollege: async ({ name, shortName = "" }) => {
+    return apiRequest("/users/colleges", "POST", { name, shortName });
+  },
 };
 
 export const applicationService = {

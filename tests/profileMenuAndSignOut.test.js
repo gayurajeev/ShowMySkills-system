@@ -81,7 +81,7 @@ test('Profile Menu Options: Admin dropdown shows Account Settings & Log Out and 
   // Admin identity/header area preserved
   assert.ok(adminSection.includes('Admin Profile Menu'));
   assert.ok(adminSection.includes('Admin User'));
-  assert.ok(adminSection.includes('Admin Node Active'));
+  assert.ok(!adminSection.includes('Admin Node Active'));
 
   // Admin keeps Account Settings (/settings) and Log Out (handleLogout)
   assert.ok(adminSection.includes('href="/settings"'), 'Admin menu must link Account Settings to /settings');

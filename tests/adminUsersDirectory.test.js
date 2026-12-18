@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { adminController } from "../api/src/controllers/adminController.js";
 import { User } from "../api/src/models/User.js";
+import Bookmark from "../api/src/models/Bookmark.js";
 import adminRoutes from "../api/src/routes/adminRoutes.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -346,6 +347,7 @@ test("Pass-out year filter: Correctly filters by graduationYear or unspecified y
 // 6b. The stored graduationYear is present in the safe admin-only directory response
 test("Pass-out year API response: graduationYear is returned without secrets", async (t) => {
   t.mock.method(RoleApplication,"find",() => ({select:() => ({lean:async () => []})}));
+  t.mock.method(Bookmark, "aggregate", async () => []);
   const origFind = User.find;
   const origCount = User.countDocuments;
 

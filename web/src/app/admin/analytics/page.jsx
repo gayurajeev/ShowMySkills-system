@@ -320,14 +320,13 @@ export default function AdminAnalyticsPage() {
                     <th className="py-3 px-3">Rank & University</th>
                     <th className="py-3 px-3">Verified Talent</th>
                     <th className="py-3 px-3">Total Hires</th>
-                    <th className="py-3 px-3">Skill Index</th>
                     <th className="py-3 px-3 text-right">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-50 text-xs sm:text-sm">
                   {collegeLeaderboard.length === 0 ? (
                     <tr>
-                      <td colSpan="5" className="py-8 text-center text-xs text-gray-400">
+                      <td colSpan="4" className="py-8 text-center text-xs text-gray-400">
                         No institutional placement records found.
                       </td>
                     </tr>
@@ -359,12 +358,6 @@ export default function AdminAnalyticsPage() {
 
                         <td className="py-3.5 px-3 font-semibold text-emerald-600">
                           {col.hires} Offers
-                        </td>
-
-                        <td className="py-3.5 px-3">
-                          <span className="px-2.5 py-1 rounded-full bg-teal-50 text-[#0D9488] font-bold text-xs">
-                            {col.score} / 100
-                          </span>
                         </td>
 
                         <td className="py-3.5 px-3 text-right">

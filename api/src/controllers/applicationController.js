@@ -189,7 +189,7 @@ export const applicationController = {
       const candidateSnapshot = {
         name: submittedName,
         email: submittedEmail,
-        phone: student.privacyPreferences?.showPhoneNumber === false ? '' : (student.phone || ''),
+        phone: student.phone || '',
         college: submittedCollege,
         department: student.branch || student.course || '',
         score: student.reputationScore ?? 0,
@@ -289,10 +289,6 @@ export const applicationController = {
       const safeApplications = applications.map((application) => {
         const data = typeof application.toObject === 'function' ? application.toObject() : { ...application };
         const snapshot = data.candidateSnapshot || {};
-        if (data.student?.privacyPreferences?.showPhoneNumber === false) {
-          data.student.phone = '';
-          snapshot.phone = '';
-        }
         snapshot.resumeAvailable = Boolean(snapshot.resumeUrl);
         delete snapshot.resumeUrl;
         delete snapshot.resumeFileId;

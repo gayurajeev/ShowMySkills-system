@@ -32,6 +32,7 @@ import StudentRoleTag, {
 } from "@/components/StudentRoleTag";
 import { useAuth } from "@/hooks/useAuth";
 import { bookmarkService, peopleService, tokenStorage } from "@/services/apiClient";
+import { formatStarCount } from "@/utils/formatStarCount.mjs";
 
 const portfolioHref = (id) => `/people/profile?id=${encodeURIComponent(id)}`;
 
@@ -96,6 +97,7 @@ export default function StudentPeoplePage({
             college: u.college || "",
             department: u.branch || u.course || "",
             location: u.location || "",
+            starCount: Number(u.starCount ?? 0),
             avatar: u.profileIcon || `https://ui-avatars.com/api/?name=${encodeURIComponent(u.name || "Student")}&background=4B9C93&color=fff&size=180`,
             skills: rawSkills.slice(0, 2),
             allSkills: rawSkills,
@@ -170,6 +172,20 @@ export default function StudentPeoplePage({
       return next;
     });
 
+    const delta = wasStarred ? -1 : 1;
+    setCandidates((prev) =>
+      prev.map((c) =>
+        String(c.id) === candidateId
+          ? { ...c, starCount: Math.max(0, Number(c.starCount || 0) + delta) }
+          : c
+      )
+    );
+    setSelectedCandidate((prev) =>
+      prev && String(prev.id) === candidateId
+        ? { ...prev, starCount: Math.max(0, Number(prev.starCount || 0) + delta) }
+        : prev
+    );
+
     try {
       const result = await bookmarkService.toggleCandidate(id);
       setStarredIds((prev) => {
@@ -182,6 +198,18 @@ export default function StudentPeoplePage({
         return next;
       });
     } catch {
+      setCandidates((prev) =>
+        prev.map((c) =>
+          String(c.id) === candidateId
+            ? { ...c, starCount: Math.max(0, Number(c.starCount || 0) - delta) }
+            : c
+        )
+      );
+      setSelectedCandidate((prev) =>
+        prev && String(prev.id) === candidateId
+          ? { ...prev, starCount: Math.max(0, Number(prev.starCount || 0) - delta) }
+          : prev
+      );
       setStarredIds((prev) => {
         const next = new Set(prev);
         if (wasStarred) next.add(candidateId);
@@ -495,6 +523,12 @@ export default function StudentPeoplePage({
                           }}
                           className="w-14 h-14 sm:w-[90px] sm:h-[90px] rounded-xl object-cover bg-slate-100 border border-slate-100"
                         />
+                        <div className="h-5 px-2 py-0.5 rounded-md bg-[#CCFBF1] flex items-center justify-center gap-1">
+                          <Star className="w-3.5 h-3.5 fill-[#5CA59D] text-[#5CA59D]" />
+                          <span className="text-[10px] font-bold text-[#0D9488] leading-none">
+                            {formatStarCount(candidate.starCount)}
+                          </span>
+                        </div>
                       </div>
 
                       {/* Info Block */}
@@ -659,6 +693,12 @@ export default function StudentPeoplePage({
                     {selectedCandidate.tag && (
                       <StudentRoleTag tag={selectedCandidate.tag} size="sm" />
                     )}
+                    <div className="h-5 px-2 rounded-md bg-[#CCFBF1] flex items-center gap-1">
+                      <Star className="w-3 h-3 fill-[#5CA59D] text-[#5CA59D]" />
+                      <span className="text-[10px] font-bold text-[#0D9488]">
+                        {formatStarCount(selectedCandidate.starCount)}
+                      </span>
+                    </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 mt-0.5">
                     <p className="text-xs font-semibold text-[#4B9C93]">

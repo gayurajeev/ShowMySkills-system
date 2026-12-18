@@ -32,6 +32,22 @@ export const isResumeReferencedByApplication = async (userId, resumeUrl) => {
   return Boolean(match);
 };
 
+const extractStorageFileIdFromUrl = (rawUrl) => {
+  if (!rawUrl || typeof rawUrl !== 'string') return '';
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (!parsed.hostname.toLowerCase().includes('storage.xyphx.com')) return '';
+    const segments = parsed.pathname.split('/').filter(Boolean);
+    // Expected path: /<product>/<userId>/<fileId>/<filename>
+    if (segments.length >= 4 && segments[2]) {
+      return decodeURIComponent(segments[2]).trim();
+    }
+    return '';
+  } catch {
+    return '';
+  }
+};
+
 const deleteFromStorageAllowingMissing = async ({ fileId, userId }) => {
   if (!fileId) return { deleted: false, skipped: true };
   try {
@@ -192,14 +208,15 @@ const deleteUserMedia = async ({
       return res.status(404).json({ success: false, message: notFoundMessage });
     }
 
+    const resolvedFileId = (typeof fileId === 'string' && fileId.trim()) || extractStorageFileIdFromUrl(url);
     let preservedForApplication = false;
-    if (fileId) {
+    if (resolvedFileId) {
       const allowStorageDelete =
         typeof shouldDeleteFromStorage === 'function'
           ? await shouldDeleteFromStorage(user, userId)
           : true;
       if (allowStorageDelete) {
-        await deleteFromStorageAllowingMissing({ fileId, userId });
+        await deleteFromStorageAllowingMissing({ fileId: resolvedFileId, userId });
       } else {
         preservedForApplication = true;
       }
@@ -212,8 +229,8 @@ const deleteUserMedia = async ({
       success: true,
       message: successMessage,
       data: {
-        deletedFileId: preservedForApplication ? null : fileId || null,
-        legacyRecordCleared: !fileId && Boolean(url),
+        deletedFileId: preservedForApplication ? null : resolvedFileId || null,
+        legacyRecordCleared: !resolvedFileId && Boolean(url),
         ...(preservedForApplication ? { preservedForSubmittedApplication: true } : {}),
         ...(completionPercentage !== undefined ? { completionPercentage } : {}),
       },

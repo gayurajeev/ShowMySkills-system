@@ -1373,7 +1373,7 @@ export const adminController = {
         ]),
         User.aggregate([
           { $match: { role: 'student', college: { $exists: true, $ne: '' } } },
-          { $group: { _id: '$college', verifiedStudents: { $sum: 1 }, avgScore: { $avg: '$reputationScore' } } },
+          { $group: { _id: '$college', verifiedStudents: { $sum: 1 } } },
           { $sort: { verifiedStudents: -1 } },
           { $limit: 5 },
         ]),
@@ -1394,7 +1394,6 @@ export const adminController = {
         name: c._id,
         verifiedStudents: c.verifiedStudents,
         hires: 0,
-        score: Math.round(c.avgScore || 0),
       }));
 
       const funnel = totalApplications > 0

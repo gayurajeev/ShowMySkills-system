@@ -1,3 +1,6 @@
+import skillOptions from "../data/dropdown/skill.json";
+import interestOptions from "../data/dropdown/interest.json";
+
 export const INDIAN_COLLEGES = [
   "College of Engineering Trivandrum (CET)",
   "NIT Calicut (NITC)",
@@ -149,66 +152,6 @@ export const ACADEMIC_BRANCHES = [
 
 export const GRADUATION_YEARS = Array.from({ length: 13 }, (_, idx) => String(2020 + idx));
 
-export const POPULAR_SKILLS = [
-  "JavaScript",
-  "TypeScript",
-  "Python",
-  "Java",
-  "C++",
-  "C",
-  "Go",
-  "Rust",
-  "React",
-  "Next.js",
-  "Node.js",
-  "Express.js",
-  "HTML / CSS",
-  "Tailwind CSS",
-  "MongoDB",
-  "PostgreSQL",
-  "MySQL",
-  "SQL",
-  "Redis",
-  "Docker",
-  "Kubernetes",
-  "AWS",
-  "Google Cloud",
-  "Git & GitHub",
-  "REST APIs",
-  "GraphQL",
-  "Machine Learning",
-  "Deep Learning",
-  "PyTorch",
-  "TensorFlow",
-  "Data Science",
-  "NLP / LLMs",
-  "UI/UX Design",
-  "Figma",
-  "Flutter",
-  "React Native",
-  "Android (Kotlin)",
-  "Cybersecurity",
-  "System Design",
-  "Linux",
-];
+export const POPULAR_SKILLS = skillOptions;
 
-export const POPULAR_INTERESTS = [
-  "Artificial Intelligence",
-  "Machine Learning",
-  "Full Stack Development",
-  "Frontend Engineering",
-  "Backend Systems",
-  "Distributed Systems",
-  "Cloud Computing & DevOps",
-  "Data Science & Analytics",
-  "Mobile App Development",
-  "Cybersecurity",
-  "Product Design & UI/UX",
-  "Open Source",
-  "Competitive Programming",
-  "Blockchain & Web3",
-  "Embedded Systems & IoT",
-  "Robotics & Automation",
-  "Product Management",
-  "Startups & Entrepreneurship",
-];
+export const POPULAR_INTERESTS = interestOptions;

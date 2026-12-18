@@ -423,7 +423,7 @@ export const userService = {
     const activeRole = role ?? user.role;
     authorize(user, activeRole);
     const firstTimePortalOtp = requiresFirstTimePortalOtp(user, activeRole);
-    const explicitTwoFactor = Boolean(user.twoFactorEnabled && user.twoFactorConfirmedAt);
+    const explicitTwoFactor = activeRole !== 'student' && Boolean(user.twoFactorEnabled && user.twoFactorConfirmedAt);
     const mfa = firstTimePortalOtp || explicitTwoFactor;
     if (mfa) {
       const purpose = activeRole === 'admin' ? 'admin-login' : 'login';

@@ -27,9 +27,9 @@ test('email 2FA requires a confirmed setup code and consumes each sign-in code o
 
   let server;
   try {
-    const user = await User.create({ accountType:"individual", roles:["student"],
+    const user = await User.create({ accountType:"company", roles:["company"],
       _id: userId, name: 'Two Factor Test', email, phone: '+10000000000',
-      role: 'student', password: await bcrypt.hash(password, 4), emailVerified: true,
+      role: 'company', otpVerifiedPortals: ['company'], password: await bcrypt.hash(password, 4), emailVerified: true,
     });
     const token = (await generateTokenPair(user)).accessToken;
     server = app.listen(0, '127.0.0.1');
@@ -51,7 +51,7 @@ test('email 2FA requires a confirmed setup code and consumes each sign-in code o
       enabled: true, challengeId: pending.data.challengeId, code: deliveredCode,
     });
     assert.equal(enabled.data.twoFactorEnabled, true);
-    const credentials = { email, password, role: 'student' };
+    const credentials = { email, password, role: 'company' };
     const login = await request('/login', credentials);
     assert.equal(login.data.requiresTwoFactor, true);
     assert.equal(login.data.accessToken, undefined);

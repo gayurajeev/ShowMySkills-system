@@ -49,6 +49,10 @@ export default function ResumeManager({ resumeUrl, onUploaded }) {
 
   const handleView = async () => {
     setError("");
+    if (/^https?:\/\//i.test(String(resumeUrl || "").trim())) {
+      window.open(String(resumeUrl).trim(), "_blank", "noopener,noreferrer");
+      return;
+    }
     setViewing(true);
     try {
       let blob;

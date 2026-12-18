@@ -895,6 +895,10 @@ function CompanyApplicationsContent() {
                     <div className="flex items-center gap-2">
                       <FileText className="w-4 h-4 text-[#4B9C93]" />
                       <button type="button" onClick={async () => {
+                        if (/^https?:\/\//i.test(String(selectedCandidate.resumeUrl || "").trim())) {
+                          window.open(String(selectedCandidate.resumeUrl).trim(), "_blank", "noopener,noreferrer");
+                          return;
+                        }
                         const blob = await uploadService.downloadResume("application-resume", selectedCandidate.applicationId);
                         const url = URL.createObjectURL(blob);
                         const link = document.createElement("a");

@@ -473,7 +473,7 @@ export const userService = {
       throw error('Please create a Student account and get approved before logging in here.', 403);
     }
     const firstTimePortalOtp = Boolean(user) && requiresFirstTimePortalOtp(user, role);
-    const explicitTwoFactor = Boolean(user?.twoFactorEnabled && user?.twoFactorConfirmedAt);
+    const explicitTwoFactor = role !== 'student' && Boolean(user?.twoFactorEnabled && user?.twoFactorConfirmedAt);
     const mfa = firstTimePortalOtp || explicitTwoFactor;
     if (mfa && user) {
       const purpose = role === 'admin' ? 'admin-login' : 'login';

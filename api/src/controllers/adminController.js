@@ -815,14 +815,6 @@ export const adminController = {
           hasGradYearInput &&
           parsedGradYear !== parseGraduationYear(reqDoc.graduationYear ?? reqDoc.user?.graduationYear);
 
-        if (statusChanged && nextStatus === 'approved' && !cleanMessage) {
-          errors.push({
-            id: String(decision.id),
-            message: `${reqDoc.user?.name || 'Applicant'}: a Message to Student is required before approving.`,
-          });
-          continue;
-        }
-
         if (statusChanged && nextStatus === 'on_hold' && !effectiveInternalNote) {
           errors.push({
             id: String(decision.id),
@@ -831,10 +823,10 @@ export const adminController = {
           continue;
         }
 
-        if (statusChanged && nextStatus === 'rejected' && (!effectiveInternalNote || !cleanMessage)) {
+        if (statusChanged && nextStatus === 'rejected' && !cleanMessage) {
           errors.push({
             id: String(decision.id),
-            message: `${reqDoc.user?.name || 'Applicant'}: both an internal admin note and a Message to Student are required to stage Reject / Changes.`,
+            message: `${reqDoc.user?.name || 'Applicant'}: a Message to Student is required to stage Reject / Changes.`,
           });
           continue;
         }

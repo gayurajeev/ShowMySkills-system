@@ -285,10 +285,10 @@ export function validateAdminActionDialog({ action, studentMessage = "", interna
   const cleanMsg = typeof studentMessage === "string" ? studentMessage.trim() : "";
   const cleanInternal = typeof internalNote === "string" ? internalNote.trim() : "";
 
-  if (!cleanInternal) {
+  if (action === "on_hold" && !cleanInternal) {
     return {
       valid: false,
-      error: "Internal Admin Note is required for Hold and Reject actions.",
+      error: "Internal Admin Note is required for Hold actions.",
       studentMessage: cleanMsg,
       internalNote: cleanInternal,
     };
@@ -341,13 +341,10 @@ export function isDraftDecisionValid(originalItem, draft) {
       : "");
 
   const statusChanged = Boolean(draft.status && draft.status !== originalItem.status);
-  if (statusChanged && targetStatus === "approved" && !cleanMessage) {
-    return false;
-  }
   if (statusChanged && targetStatus === "on_hold" && !cleanInternalNote) {
     return false;
   }
-  if (statusChanged && targetStatus === "rejected" && (!cleanInternalNote || !cleanMessage)) {
+  if (statusChanged && targetStatus === "rejected" && !cleanMessage) {
     return false;
   }
 

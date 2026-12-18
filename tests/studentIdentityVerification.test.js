@@ -321,7 +321,7 @@ test('FIFO Ordering, Held Requests, Staged Batch Save, Notifications & Graduatio
   assert.equal(isDraftDecisionValid(studentReqMissingYear, { status: 'approved' }), false);
   assert.equal(
     isDraftDecisionValid(studentReqMissingYear, { status: 'approved', graduationYear: '2027' }),
-    false
+    true
   );
   assert.equal(
     isDraftDecisionValid(studentReqMissingYear, {
@@ -418,12 +418,12 @@ test('FIFO Ordering, Held Requests, Staged Batch Save, Notifications & Graduatio
   assert.equal(failBatchRes.statusCode, 400);
   assert.equal(Object.keys(updatedReqs).length, 0);
 
-  // Attempting batch approve without student notification message fails cleanly without mutating DB
+  // Attempting batch reject without student notification message fails cleanly without mutating DB
   const failNoMsgRes = createMockRes();
   await adminController.batchReviewVerifications(
     {
       user: { id: adminId, role: 'admin' },
-      body: { decisions: [{ id: reqId1, status: 'approved', graduationYear: 2028 }] },
+      body: { decisions: [{ id: reqId1, status: 'rejected', internalNote: 'Unclear photo' }] },
     },
     failNoMsgRes,
     () => {}
@@ -1543,8 +1543,8 @@ test('Roll number optional submission, Hold/Reject dialog validation, admin-only
       studentMessage: 'Back side photo is missing.',
       internalNote: '',
     }).valid,
-    false,
-    'Reject must require Internal Admin Note'
+    true,
+    'Reject only requires Message to Student'
   );
   assert.equal(
     validateAdminActionDialog({
@@ -1774,7 +1774,7 @@ test('Roll number optional submission, Hold/Reject dialog validation, admin-only
   assert(!adminPageSource.includes('Hold Reason / Rejection Note'));
   assert(adminPageSource.includes('College ID Roll Number / Code:'));
   assert(adminPageSource.includes('data-testid="review-message-to-student"'));
-  assert(adminPageSource.includes('disabled={(isStudent && parsedGradYear === null) || !effective.message.trim()}'));
+  assert(adminPageSource.includes('disabled={isStudent && parsedGradYear === null}'));
   assert(adminPageSource.includes('data-testid="hold-reject-confirm-dialog"'));
   assert(adminPageSource.includes('data-testid="dialog-student-message"'));
   assert(adminPageSource.includes('data-testid="dialog-internal-note"'));

@@ -29,6 +29,7 @@ import {
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
 import SelectWithOther from "@/components/SelectWithOther";
+import coursesAndBranches from "@/data/dropdown/courses_and_branch.json";
 import {
   INDIAN_COLLEGES,
   ACADEMIC_BRANCHES,
@@ -36,6 +37,10 @@ import {
   POPULAR_SKILLS,
   POPULAR_INTERESTS,
 } from "@/config/academicOptions";
+
+const COURSE_OPTIONS = coursesAndBranches
+  .map((entry) => entry?.course)
+  .filter(Boolean);
 import ProfileImageEditor from "@/components/ProfileImageEditor";
 import ResumeManager from "@/components/ResumeManager";
 import {
@@ -1457,14 +1462,17 @@ export default function SettingsPage() {
                           <label htmlFor="settings-student-course" className="block text-xs font-semibold text-gray-700 mb-1">
                             Course
                           </label>
-                          <input
+                          <SelectWithOther
                             id="settings-student-course"
-                            type="text"
-                            maxLength={120}
+                            options={COURSE_OPTIONS}
                             value={profile.course}
-                            onChange={(e) => setProfile((current) => ({ ...current, course: e.target.value }))}
-                            placeholder="e.g., B.Tech, BCA, MCA"
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                            onChange={(val) =>
+                              setProfile((current) => ({ ...current, course: val }))
+                            }
+                            maxLength={120}
+                            placeholder="Select your course"
+                            otherPlaceholder="Enter your course (e.g., B.Tech, BCA, MCA)"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
                           />
                         </div>
                         <div>
@@ -1473,7 +1481,10 @@ export default function SettingsPage() {
                           </label>
                           <SelectWithOther
                             id="settings-student-branch"
-                            options={ACADEMIC_BRANCHES}
+                            options={
+                              coursesAndBranches.find((entry) => entry.course === profile.course)?.branches ||
+                              ACADEMIC_BRANCHES
+                            }
                             value={profile.branch}
                             onChange={(val) =>
                               setProfile((current) => ({ ...current, branch: val, department: val }))

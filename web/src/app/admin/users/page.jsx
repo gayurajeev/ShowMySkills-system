@@ -17,6 +17,7 @@ import {
   Phone,
   RefreshCw,
   Calendar,
+  Trash2,
 } from "lucide-react";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
@@ -88,6 +89,11 @@ function AdminUsersContent() {
   const [searchQuery, setSearchQuery] = useState("");
   const [toastMessage, setToastMessage] = useState("");
   const [updatingTag, setUpdatingTag] = useState(null);
+  const [showCollegesModal, setShowCollegesModal] = useState(false);
+  const [collegesList, setCollegesList] = useState([]);
+  const [loadingColleges, setLoadingColleges] = useState(false);
+  const [removingCollege, setRemovingCollege] = useState("");
+  const [mergeTargets, setMergeTargets] = useState({});
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(20);
   const [pagination, setPagination] = useState({
@@ -324,16 +330,37 @@ function AdminUsersContent() {
               })}
             </div>
 
-            <button
-              type="button"
-              onClick={fetchUsers}
-              disabled={loading}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-xl transition-colors cursor-pointer ml-auto"
-              title="Refresh directory"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin text-[#4B9C93]" : ""}`} />
-              <span className="hidden sm:inline">Refresh</span>
-            </button>
+            <div className="flex items-center gap-2 ml-auto">
+              <button
+                type="button"
+                onClick={async () => {
+                  setShowCollegesModal(true);
+                  setLoadingColleges(true);
+                  try {
+                    const res = await adminService.getColleges();
+                    setCollegesList(Array.isArray(res?.data) ? res.data : []);
+                  } catch {
+                    setCollegesList([]);
+                  } finally {
+                    setLoadingColleges(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#0D9488] bg-[#E6F7F3] hover:bg-[#d2f2ea] rounded-xl transition-colors cursor-pointer"
+              >
+                <GraduationCap className="w-3.5 h-3.5" />
+                <span>Manage Colleges</span>
+              </button>
+              <button
+                type="button"
+                onClick={fetchUsers}
+                disabled={loading}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-gray-600 hover:text-gray-900 hover:bg-gray-50 rounded-xl transition-colors cursor-pointer"
+                title="Refresh directory"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin text-[#4B9C93]" : ""}`} />
+                <span className="hidden sm:inline">Refresh</span>
+              </button>
+            </div>
           </div>
 
           {/* Directory Panel */}
@@ -777,6 +804,105 @@ function AdminUsersContent() {
               </div>
             </div>
           </div>
+
+          {showCollegesModal && (
+            <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+              <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl border border-gray-100">
+                <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
+                  <div>
+                    <h3 className="text-base font-bold text-gray-900">Manage Colleges</h3>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      Remove duplicate/invalid colleges (e.g. CET) or merge them into another college.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowCollegesModal(false)}
+                    className="p-1.5 text-gray-400 hover:text-gray-700 rounded-lg cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <div className="p-6 overflow-y-auto space-y-3">
+                  {loadingColleges ? (
+                    <p className="text-xs text-gray-500 py-6 text-center">Loading colleges...</p>
+                  ) : collegesList.length === 0 ? (
+                    <p className="text-xs text-gray-500 py-6 text-center">No colleges stored in database.</p>
+                  ) : (
+                    collegesList.map((col) => {
+                      const mergeInto = mergeTargets[col.name] || "";
+                      const otherChoices = collegesList.filter((other) => other.name !== col.name);
+                      return (
+                        <div
+                          key={col.name}
+                          className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-gray-100 bg-gray-50/70"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-sm font-bold text-gray-900 truncate">
+                              {col.name}
+                              {col.shortName ? (
+                                <span className="ml-2 text-xs font-semibold text-[#0D9488] bg-[#CCFBF1] px-2 py-0.5 rounded-full">
+                                  {col.shortName}
+                                </span>
+                              ) : null}
+                            </p>
+                            <p className="text-[11px] text-gray-500 mt-0.5">
+                              {col.studentCount} {col.studentCount === 1 ? "student" : "students"}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            {otherChoices.length > 0 && (
+                              <select
+                                value={mergeInto}
+                                onChange={(e) =>
+                                  setMergeTargets((prev) => ({ ...prev, [col.name]: e.target.value }))
+                                }
+                                className="text-xs border border-gray-200 rounded-lg px-2 py-1.5 bg-white text-gray-700 max-w-[180px]"
+                              >
+                                <option value="">Delete (clear field)</option>
+                                {otherChoices.map((choice) => (
+                                  <option key={choice.name} value={choice.name}>
+                                    Merge → {choice.name}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                            <button
+                              type="button"
+                              disabled={removingCollege === col.name}
+                              onClick={async () => {
+                                setRemovingCollege(col.name);
+                                try {
+                                  const res = await adminService.deleteCollege({
+                                    name: col.name,
+                                    mergeInto,
+                                  });
+                                  setCollegesList(Array.isArray(res?.data?.colleges) ? res.data.colleges : []);
+                                  setToastMessage(res?.message || `Removed ${col.name}`);
+                                  fetchUsers();
+                                } catch (err) {
+                                  setToastMessage(err?.message || "Failed to remove college.");
+                                } finally {
+                                  setRemovingCollege("");
+                                  setTimeout(() => setToastMessage(""), 3500);
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>{mergeInto ? "Merge" : "Remove"}</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
         </main>
       </div>
     </div>

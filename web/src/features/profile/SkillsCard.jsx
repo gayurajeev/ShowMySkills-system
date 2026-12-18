@@ -41,7 +41,6 @@ export default function SkillsCard({ skills }) {
             key={skill.name}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium bg-gray-50 text-gray-700 border border-gray-200"
           >
-            {skill.name}
             <span
               className="w-2 h-2 rounded-full shrink-0"
               style={{
@@ -49,6 +48,7 @@ export default function SkillsCard({ skills }) {
               }}
               title={skill.level}
             />
+            {skill.name}
           </span>
         ))}
       </div>

@@ -165,16 +165,16 @@ function LoginFormContent() {
   return (
     <div className="w-full max-w-[1240px] bg-[#4B9C93] relative flex flex-col lg:flex-row items-center justify-between gap-8 lg:gap-12">
       {/* ──── Left Side: Illustration Only (hidden on mobile, larger on laptop/desktop) ──── */}
-      <div className="hidden lg:flex lg:w-[500px] xl:w-[560px] items-center justify-center z-10 py-2">
+      <div className="hidden lg:flex lg:w-[480px] xl:w-[540px] items-center justify-center z-10 py-1">
         <img
           src="/auth-illustration.png"
           alt="ShowMySkills portfolio and career growth illustration"
-          className="w-full max-w-[520px] xl:max-w-[560px] h-auto max-h-[620px] object-contain"
+          className="w-full max-w-[480px] xl:max-w-[540px] h-auto max-h-[520px] xl:max-h-[560px] object-contain"
         />
       </div>
 
       {/* ──── Right Side: Floating White Form Card ──── */}
-      <div className="w-full lg:w-[620px] min-h-[590px] sm:min-h-[620px] rounded-[28px] sm:rounded-[36px] bg-white shadow-[16px_20px_50px_rgba(0,0,0,0.18)] p-6 sm:p-8 lg:p-10 relative flex flex-col z-20">
+      <div className="w-full lg:w-[620px] min-h-[540px] lg:min-h-[560px] rounded-[28px] sm:rounded-[36px] bg-white shadow-[16px_20px_50px_rgba(0,0,0,0.18)] p-6 sm:p-7 lg:px-9 lg:py-7 relative flex flex-col z-20">
         {/* Top Header Row with Back Button & Role Switcher */}
         <div className="flex items-center justify-between gap-4 mb-3">
 

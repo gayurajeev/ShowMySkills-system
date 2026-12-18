@@ -27,10 +27,14 @@ test('Google sign-in verifies the audience, preserves roles and requires enabled
     assert.equal((await login()).id, account.id);
     await assert.rejects(login({ role: 'company' }), { statusCode: 403 });
     await User.updateOne({ _id: account.id }, { twoFactorEnabled: true, twoFactorConfirmedAt: new Date() });
-    const challenge = await login();
+    // Student Google sign-in does not require email OTP even when 2FA is enabled
+    assert.ok((await login()).accessToken);
+    // Admin Google sign-in still requires OTP challenge
+    await User.updateOne({ _id: account.id }, { $addToSet: { roles: 'admin' } });
+    const challenge = await login({ role: 'admin' });
     assert.equal(challenge.requiresTwoFactor, true);
     assert.equal(challenge.accessToken, undefined);
-    assert.ok((await login({ challengeId: challenge.challengeId, code })).accessToken);
+    assert.ok((await login({ role: 'admin', challengeId: challenge.challengeId, code })).accessToken);
   } finally {
     await User.deleteOne({ email });
     await mongoose.disconnect();

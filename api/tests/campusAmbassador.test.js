@@ -89,7 +89,10 @@ test('Role lifecycle over HTTP, transactional races, session invalidation and le
   await assert.rejects(userService.authenticate(email,password,'ambassador'));
   const review = id => 'admin/role-applications/'+id;
   await request(review(application._id)+'/approve',first,confirm);
-  const ambassador = await userService.authenticate(email,password,'ambassador');
+  const ambFirst = await userService.authenticate(email,password,'ambassador');
+  assert.ok(ambFirst.requiresTwoFactor && !ambFirst.accessToken);
+  const ambassador = await userService.authenticate(email,password,'ambassador',{challengeId:ambFirst.challengeId,code});
+  assert.ok((await userService.authenticate(email,password,'ambassador')).accessToken);
   await request('admin/users',ambassador,null,403);
   const lp = await request('launchpad',ambassador,{position:'Intern',company:'Company',oneLiner:'Campus',
     applyUrl:'https://example.org'},201);

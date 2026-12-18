@@ -82,6 +82,7 @@ for (const user of Object.values(mockUsers)) {
   user.roles = user.role === 'admin' ? ['student','admin']:[user.role];
   user.emailVerified = true;
   user.accountStatus = 'active';
+  user.otpVerifiedPortals = ['company', 'admin', 'ambassador'];
 }
 const originalUpdate = User.updateOne;
 const originalFindOne = User.findOne;

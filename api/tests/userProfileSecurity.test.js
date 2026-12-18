@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import User from '../src/models/User.js';
+import Bookmark from '../src/models/Bookmark.js';
 import VerificationRequest from '../src/models/VerificationRequest.js';
 import { sanitizeDirectoryUser, userService } from '../src/services/userService.js';
 import { authController } from '../src/controllers/authController.js';
@@ -320,6 +321,7 @@ test('GET /api/users directory returns only allowlisted public fields', async ()
 test('user directory query selects only allowlisted fields and sanitizes stored records', async () => {
   const originalFind = User.find;
   const originalCountDocuments = User.countDocuments;
+  const originalBookmarkAggregate = Bookmark.aggregate;
   let selectedFields = '';
   const directoryRecord = {
     ...storedUser,
@@ -347,6 +349,7 @@ test('user directory query selects only allowlisted fields and sanitizes stored 
     capturedCountFilter = filter;
     return 1;
   };
+  Bookmark.aggregate = async () => [];
 
   try {
     const result = await userService.searchUsers({});
@@ -368,6 +371,7 @@ test('user directory query selects only allowlisted fields and sanitizes stored 
   } finally {
     User.find = originalFind;
     User.countDocuments = originalCountDocuments;
+    Bookmark.aggregate = originalBookmarkAggregate;
   }
 });
 

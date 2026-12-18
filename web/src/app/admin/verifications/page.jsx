@@ -362,9 +362,8 @@ export default function AdminVerificationsPage() {
           : status === "rejected" && typeof draft.rejectionReason === "string"
           ? draft.rejectionReason.trim()
           : "");
-      if (statusChanged && status === "approved" && !cleanMessage) return true;
       if (statusChanged && status === "on_hold" && !cleanInternal) return true;
-      if (statusChanged && status === "rejected" && (!cleanInternal || !cleanMessage)) return true;
+      if (statusChanged && status === "rejected" && !cleanMessage) return true;
       return false;
     });
   }, [draftsById, verifications]);

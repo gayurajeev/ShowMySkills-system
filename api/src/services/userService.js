@@ -31,6 +31,11 @@ const RATE_LIMIT_COOLDOWN_MS = 60 * 1000; // 60 seconds between resends
 const MAX_OTP_ATTEMPTS = 5;
 const MAX_RESENDS_WINDOW = 5;
 const RESEND_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+const FIRST_LOGIN_OTP_PORTALS = new Set(['admin', 'ambassador', 'company']);
+
+const requiresFirstTimePortalOtp = (user, activeRole) =>
+  FIRST_LOGIN_OTP_PORTALS.has(activeRole) &&
+  !(Array.isArray(user?.otpVerifiedPortals) && user.otpVerifiedPortals.includes(activeRole));
 
 const SAFE_USER_SELECT = '-password -emailVerificationOtp -emailVerificationOtpExpires -passwordResetOtp -passwordResetOtpExpires -refreshTokens';
 
@@ -417,12 +422,17 @@ export const userService = {
     await ensureLegacyMultiRoleFields(user);
     const activeRole = role ?? user.role;
     authorize(user, activeRole);
-    const admin = activeRole === 'admin';
-    const mfa = admin || Boolean(user.twoFactorEnabled && user.twoFactorConfirmedAt);
+    const firstTimePortalOtp = requiresFirstTimePortalOtp(user, activeRole);
+    const explicitTwoFactor = Boolean(user.twoFactorEnabled && user.twoFactorConfirmedAt);
+    const mfa = firstTimePortalOtp || explicitTwoFactor;
     if (mfa) {
-      const purpose = admin ? 'admin-login' : 'login';
+      const purpose = activeRole === 'admin' ? 'admin-login' : 'login';
       if (!factor.challengeId) return { requiresTwoFactor: true, ...await issueTwoFactorChallenge(user, purpose) };
       await verifyTwoFactorChallenge(user, purpose, factor.challengeId, factor.code);
+      if (firstTimePortalOtp) {
+        await User.updateOne({ _id: user._id }, { $addToSet: { otpVerifiedPortals: activeRole } });
+        user.otpVerifiedPortals = [...new Set([...(user.otpVerifiedPortals || []), activeRole])];
+      }
     }
     return { ...scoped(user, activeRole), ...await generateTokenPair(user, activeRole, mfa) };
   },
@@ -459,17 +469,22 @@ export const userService = {
       await ensureLegacyMultiRoleFields(user);
       authorize(user, targetAccountRole);
     }
-    const admin = role === 'admin';
-    const mfa = admin || Boolean(user?.twoFactorEnabled && user?.twoFactorConfirmedAt);
     if (!user && ['ambassador', 'admin'].includes(role)) {
       throw error('Please create a Student account and get approved before logging in here.', 403);
     }
+    const firstTimePortalOtp = Boolean(user) && requiresFirstTimePortalOtp(user, role);
+    const explicitTwoFactor = Boolean(user?.twoFactorEnabled && user?.twoFactorConfirmedAt);
+    const mfa = firstTimePortalOtp || explicitTwoFactor;
     if (mfa && user) {
-      const purpose = admin ? 'admin-login' : 'login';
+      const purpose = role === 'admin' ? 'admin-login' : 'login';
       if (!challengeId) {
         return { requiresTwoFactor: true, ...await issueTwoFactorChallenge(user, purpose) };
       }
       await verifyTwoFactorChallenge(user, purpose, challengeId, code);
+      if (firstTimePortalOtp) {
+        await User.updateOne({ _id: user._id }, { $addToSet: { otpVerifiedPortals: role } });
+        user.otpVerifiedPortals = [...new Set([...(user.otpVerifiedPortals || []), role])];
+      }
     }
     const googlePicture =
       typeof identity.picture === 'string' && identity.picture.trim().startsWith('https://')

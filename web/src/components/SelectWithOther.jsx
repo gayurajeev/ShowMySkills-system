@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 
 export default function SelectWithOther({
   id,
@@ -8,7 +8,9 @@ export default function SelectWithOther({
   onChange,
   options = [],
   placeholder = "Select an option",
+  otherLabel = "Other",
   otherPlaceholder = "Enter custom value",
+  otherExtra = null,
   inputType = "text",
   maxLength,
   min,
@@ -16,17 +18,27 @@ export default function SelectWithOther({
   disabled = false,
   className = "",
 }) {
+  const normalizedOptions = useMemo(
+    () =>
+      (Array.isArray(options) ? options : []).map((opt) =>
+        typeof opt === "string"
+          ? { value: opt, label: opt }
+          : { value: String(opt?.value ?? opt?.name ?? ""), label: String(opt?.label ?? opt?.name ?? "") }
+      ).filter((opt) => opt.value),
+    [options]
+  );
+
   const stringValue = value === null || value === undefined ? "" : String(value);
-  const isPreset = options.includes(stringValue);
+  const isPreset = normalizedOptions.some((opt) => opt.value === stringValue);
   const [otherSelected, setOtherSelected] = useState(
     Boolean(stringValue) && !isPreset
   );
 
   useEffect(() => {
-    if (stringValue && !options.includes(stringValue)) {
+    if (stringValue && !normalizedOptions.some((opt) => opt.value === stringValue)) {
       setOtherSelected(true);
     }
-  }, [stringValue, options]);
+  }, [stringValue, normalizedOptions]);
 
   const selectValue = otherSelected
     ? "__other__"
@@ -57,26 +69,29 @@ export default function SelectWithOther({
         className={className}
       >
         <option value="">{placeholder}</option>
-        {options.map((opt) => (
-          <option key={opt} value={opt}>
-            {opt}
+        {normalizedOptions.map((opt) => (
+          <option key={opt.value} value={opt.value}>
+            {opt.label}
           </option>
         ))}
-        <option value="__other__">Other</option>
+        <option value="__other__">{otherLabel}</option>
       </select>
 
       {otherSelected && (
-        <input
-          type={inputType}
-          disabled={disabled}
-          value={stringValue}
-          maxLength={maxLength}
-          min={min}
-          max={max}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder={otherPlaceholder}
-          className={className}
-        />
+        <div className="space-y-2">
+          <input
+            type={inputType}
+            disabled={disabled}
+            value={stringValue}
+            maxLength={maxLength}
+            min={min}
+            max={max}
+            onChange={(e) => onChange(e.target.value)}
+            placeholder={otherPlaceholder}
+            className={className}
+          />
+          {otherExtra}
+        </div>
       )}
     </div>
   );

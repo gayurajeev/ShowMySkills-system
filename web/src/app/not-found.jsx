@@ -1,10 +1,23 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import PublicPortfolioPage from "@/app/people/profile/page";
 
 export default function NotFound() {
   const router = useRouter();
+  const [isHandleRoute, setIsHandleRoute] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.location.pathname.startsWith("/@") && window.location.pathname.length > 2) {
+      setIsHandleRoute(true);
+    }
+  }, []);
+
+  if (isHandleRoute) {
+    return <PublicPortfolioPage />;
+  }
 
   return (
     <main className="min-h-screen bg-[#4B9C93] flex flex-col justify-between items-center p-4 overflow-hidden pb-10 px-6 sm:px-12 font-sans">

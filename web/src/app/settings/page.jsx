@@ -30,8 +30,8 @@ import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
 import SelectWithOther from "@/components/SelectWithOther";
 import {
-  INDIAN_COLLEGES,
-  ACADEMIC_BRANCHES,
+  COURSE_OPTIONS,
+  getBranchesForCourse,
   GRADUATION_YEARS,
   POPULAR_SKILLS,
   POPULAR_INTERESTS,
@@ -41,6 +41,7 @@ import ResumeManager from "@/components/ResumeManager";
 import {
   authService,
   apiRequest,
+  peopleService,
   uploadService,
   verificationService,
 } from "@/services/apiClient";
@@ -109,6 +110,8 @@ export default function SettingsPage() {
   const [studentGradYearError, setStudentGradYearError] = useState("");
   const [customInterestMode, setCustomInterestMode] = useState(false);
   const [customInterestInput, setCustomInterestInput] = useState("");
+  const [collegeOptions, setCollegeOptions] = useState([]);
+  const [collegeShortName, setCollegeShortName] = useState("");
 
   // Unified form state across roles (only role-relevant fields are rendered & sent)
   const [profile, setProfile] = useState({
@@ -298,6 +301,20 @@ export default function SettingsPage() {
   useEffect(() => {
     let isMounted = true;
     loadProfileFromServer(() => isMounted);
+    peopleService.listColleges().then((list) => {
+      if (isMounted && Array.isArray(list)) {
+        setCollegeOptions(
+          list.map((item) =>
+            typeof item === "string"
+              ? { value: item, label: item }
+              : {
+                  value: item.name,
+                  label: item.shortName ? `${item.name} (${item.shortName})` : item.name,
+                }
+          )
+        );
+      }
+    }).catch(() => {});
     return () => {
       isMounted = false;
     };
@@ -619,6 +636,27 @@ export default function SettingsPage() {
         );
       }
       syncCachedUser(savedUser);
+      if (savedUser.college) {
+        const cleanCollege = String(savedUser.college).trim().replace(/\s+/g, " ");
+        const cleanShort = String(collegeShortName || "").trim().toUpperCase();
+        if (cleanCollege) {
+          peopleService.addCollege({ name: cleanCollege, shortName: cleanShort }).then((res) => {
+            if (Array.isArray(res?.data)) {
+              setCollegeOptions(
+                res.data.map((item) =>
+                  typeof item === "string"
+                    ? { value: item, label: item }
+                    : {
+                        value: item.name,
+                        label: item.shortName ? `${item.name} (${item.shortName})` : item.name,
+                      }
+                )
+              );
+            }
+          }).catch(() => {});
+          setCollegeShortName("");
+        }
+      }
       setProfile((current) => ({
         ...current,
         ...mapUserToSettingsProfile(savedUser, parseProfilePhone(savedUser.phone)),
@@ -1423,20 +1461,6 @@ export default function SettingsPage() {
                               {studentPhoneError}
                             </p>
                           )}
-                          <label className="mt-2 inline-flex items-center gap-2 text-xs text-gray-600 cursor-pointer select-none">
-                            <input
-                              type="checkbox"
-                              checked={privacy.showPhoneNumber === false}
-                              onChange={(e) => {
-                                const hidePhone = e.target.checked;
-                                const nextPrivacy = { ...privacy, showPhoneNumber: !hidePhone };
-                                setPrivacy(nextPrivacy);
-                                authService.updateProfile({ privacyPreferences: nextPrivacy }).catch(() => {});
-                              }}
-                              className="rounded border-gray-300 text-[#4B9C93] focus:ring-[#4B9C93]"
-                            />
-                            <span>Hide phone number from recruiters</span>
-                          </label>
                         </div>
                         <div>
                           <label htmlFor="settings-student-location" className="block text-xs font-semibold text-gray-700 mb-1">
@@ -1458,12 +1482,23 @@ export default function SettingsPage() {
                           </label>
                           <SelectWithOther
                             id="settings-student-college"
-                            options={INDIAN_COLLEGES}
+                            options={collegeOptions}
                             value={profile.college}
                             onChange={(val) => setProfile((current) => ({ ...current, college: val }))}
                             maxLength={160}
                             placeholder="Select your college / university"
+                            otherLabel="+ Add College"
                             otherPlaceholder="Enter your college / university name"
+                            otherExtra={
+                              <input
+                                type="text"
+                                maxLength={20}
+                                value={collegeShortName}
+                                onChange={(e) => setCollegeShortName(e.target.value.toUpperCase())}
+                                placeholder="Short name / acronym (optional, e.g. CET)"
+                                className="w-full px-3.5 py-2 rounded-xl border border-gray-200 bg-white text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                              />
+                            }
                             className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
                           />
                         </div>
@@ -1471,14 +1506,17 @@ export default function SettingsPage() {
                           <label htmlFor="settings-student-course" className="block text-xs font-semibold text-gray-700 mb-1">
                             Course
                           </label>
-                          <input
+                          <SelectWithOther
                             id="settings-student-course"
-                            type="text"
-                            maxLength={120}
+                            options={COURSE_OPTIONS}
                             value={profile.course}
-                            onChange={(e) => setProfile((current) => ({ ...current, course: e.target.value }))}
-                            placeholder="e.g., B.Tech, BCA, MCA"
-                            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                            onChange={(val) =>
+                              setProfile((current) => ({ ...current, course: val }))
+                            }
+                            maxLength={120}
+                            placeholder="Select your course"
+                            otherPlaceholder="Enter your course (e.g., B.Tech, BCA, MCA)"
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
                           />
                         </div>
                         <div>
@@ -1487,7 +1525,7 @@ export default function SettingsPage() {
                           </label>
                           <SelectWithOther
                             id="settings-student-branch"
-                            options={ACADEMIC_BRANCHES}
+                            options={getBranchesForCourse(profile.course)}
                             value={profile.branch}
                             onChange={(val) =>
                               setProfile((current) => ({ ...current, branch: val, department: val }))
@@ -2482,11 +2520,6 @@ export default function SettingsPage() {
                       key: "allowDirectMessages",
                       title: "Allow Recruiter Inquiries",
                       desc: "Permit approved tech companies to send interview requests directly.",
-                    },
-                    {
-                      key: "showPhoneNumber",
-                      title: "Show Phone Number to Recruiters",
-                      desc: "Turn off to hide your phone number on internship applications.",
                     },
                   ].map(({ key, title, desc }) => (
                     <div

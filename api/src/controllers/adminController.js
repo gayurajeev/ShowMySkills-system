@@ -4,9 +4,14 @@ import Bookmark from '../models/Bookmark.js';
 import Internship from '../models/Internship.js';
 import Application from '../models/Application.js';
 import VerificationRequest from '../models/VerificationRequest.js';
-import { RoleApplication } from '../models/RoleApplication.js';
+import { RoleApplication, Audit } from '../models/RoleApplication.js';
 import SupportTicket from '../models/SupportTicket.js';
 import Notification from '../models/Notification.js';
+import Conversation from '../models/Conversation.js';
+import Message from '../models/Message.js';
+import { OtpVerification } from '../models/OtpVerification.js';
+import SkillSubmission from '../models/SkillSubmission.js';
+import InternshipAction from '../models/InternshipAction.js';
 import { storageService } from '../services/storageService.js';
 import { parseGraduationYear } from '../utils/studentVerificationPolicy.js';
 import { sanitizeVerificationRequest } from '../utils/verificationSerializer.js';
@@ -1450,6 +1455,123 @@ export const adminController = {
           ? `Merged "${name}" into "${mergeInto}".`
           : `Removed "${name}" from database.`,
         data: { ...result, colleges },
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  deleteUser: async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      if (!mongoose.isValidObjectId(id)) {
+        return res.status(400).json({ success: false, message: 'Invalid user ID.' });
+      }
+      if (String(req.user?.id || req.user?._id) === String(id)) {
+        return res.status(403).json({
+          success: false,
+          message: 'Administrators cannot delete their own account.',
+        });
+      }
+
+      const user = await User.findById(id);
+      if (!user) {
+        return res.status(404).json({ success: false, message: 'User not found.' });
+      }
+
+      const roles = Array.isArray(user.roles) && user.roles.length ? user.roles : [user.role];
+      if (roles.includes('admin') || user.role === 'admin') {
+        return res.status(403).json({
+          success: false,
+          message: 'Remove Admin privileges before deleting this account.',
+        });
+      }
+
+      // Collect all centralized storage fileIds for cleanup
+      const fileIds = new Set();
+      const addFileId = (val) => {
+        if (typeof val === 'string' && val.trim()) fileIds.add(val.trim());
+      };
+      addFileId(user.profileIconFileId);
+      addFileId(user.resumeFileId);
+      addFileId(user.collegeIdDocumentFileId);
+      addFileId(user.companyProfile?.logoFileId);
+      addFileId(user.companyProfile?.backgroundImageFileId);
+      if (Array.isArray(user.applicationResumes)) {
+        user.applicationResumes.forEach((entry) => addFileId(entry?.fileId));
+      }
+
+      const [verifications, companyInternships, userConversations] = await Promise.all([
+        VerificationRequest.find({ user: id }).select('docFileId documents.docFileId').lean(),
+        Internship.find({ company: id }).select('_id posterImageFileId').lean(),
+        Conversation.find({ participants: id }).select('_id').lean(),
+      ]);
+
+      verifications.forEach((v) => {
+        addFileId(v?.docFileId);
+        if (Array.isArray(v?.documents)) {
+          v.documents.forEach((doc) => addFileId(doc?.docFileId));
+        }
+      });
+
+      const companyInternshipIds = companyInternships.map((item) => item._id);
+      companyInternships.forEach((item) => addFileId(item?.posterImageFileId));
+      const conversationIds = userConversations.map((c) => c._id);
+
+      if (fileIds.size > 0 && storageService.isConfigured()) {
+        await Promise.allSettled(
+          Array.from(fileIds).map((fileId) =>
+            storageService.deleteSupersededFile({
+              fileId,
+              userId: String(id),
+              context: 'admin_delete_user',
+            })
+          )
+        );
+      }
+
+      const normalizedEmail = String(user.email || '').trim().toLowerCase();
+      await Promise.all([
+        companyInternshipIds.length
+          ? Application.deleteMany({ internship: { $in: companyInternshipIds } })
+          : Promise.resolve(),
+        companyInternshipIds.length
+          ? Bookmark.deleteMany({ internship: { $in: companyInternshipIds } })
+          : Promise.resolve(),
+        companyInternshipIds.length
+          ? InternshipAction.deleteMany({ internship: { $in: companyInternshipIds } })
+          : Promise.resolve(),
+        Internship.deleteMany({ company: id }),
+        Application.deleteMany({ student: id }),
+        Bookmark.deleteMany({ $or: [{ user: id }, { candidate: id }] }),
+        VerificationRequest.deleteMany({ user: id }),
+        RoleApplication.deleteMany({ userId: id }),
+        Notification.deleteMany({ user: id }),
+        SupportTicket.deleteMany({ user: id }),
+        SkillSubmission.deleteMany({ student: id }),
+        InternshipAction.deleteMany({ student: id }),
+        normalizedEmail ? OtpVerification.deleteMany({ target: normalizedEmail }) : Promise.resolve(),
+        conversationIds.length
+          ? Message.deleteMany({ conversation: { $in: conversationIds } })
+          : Message.deleteMany({ sender: id }),
+        Conversation.deleteMany({ participants: id }),
+      ]);
+
+      await Audit.create({
+        actorId: req.user?.id || req.user?._id,
+        targetUserId: id,
+        action: 'account.admin_delete',
+        reason: `Completely deleted ${user.role || 'user'} (${normalizedEmail || id}) by administrator`,
+        previousRoles: roles,
+        updatedRoles: [],
+        requestId: req.requestId,
+      });
+
+      await User.deleteOne({ _id: id });
+
+      return res.json({
+        success: true,
+        message: `Deleted ${user.name || normalizedEmail || 'account'} completely from the system.`,
       });
     } catch (error) {
       next(error);

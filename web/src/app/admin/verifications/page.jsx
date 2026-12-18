@@ -291,22 +291,11 @@ export default function AdminVerificationsPage() {
       extra.graduationYear !== undefined ? extra.graduationYear : current.graduationYear
     );
     const isStudent = String(item.role || "").toLowerCase() === "student";
-    const resolvedMessage = String(
-      extra.message !== undefined ? extra.message : current.message || ""
-    ).trim();
 
     if (targetStatus === "approved" && isStudent && parsedYear === null) {
       setSelectedId(item.id);
       setErrorMessage(
         `${item.applicantName}: confirm or enter a valid 4-digit graduation year before staging approval.`
-      );
-      return;
-    }
-
-    if (targetStatus === "approved" && !resolvedMessage) {
-      setSelectedId(item.id);
-      setErrorMessage(
-        `${item.applicantName}: enter a non-empty Message to Student before staging approval.`
       );
       return;
     }
@@ -754,8 +743,6 @@ export default function AdminVerificationsPage() {
                                   title={
                                     gradMissingForApprove
                                       ? "Open or enter graduation year to approve"
-                                      : !effective.message.trim()
-                                      ? "Enter a Message to Student before staging approval"
                                       : "Stage Approve"
                                   }
                                   aria-label={`Stage approve for ${item.applicantName}`}
@@ -1013,16 +1000,11 @@ export default function AdminVerificationsPage() {
                       id="review-message-to-student"
                       data-testid="review-message-to-student"
                       type="text"
-                      placeholder="Write message delivered to student notifications (required for Stage Approve)"
+                      placeholder="Write message delivered to student notifications (required for Reject)"
                       value={effective.message}
                       onChange={(e) => updateDraft(selectedVer.id, { message: e.target.value })}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs sm:text-sm focus:outline-none focus:border-[#4B9C93]"
                     />
-                    {!effective.message.trim() && (
-                      <p className="text-[11px] font-medium text-amber-700">
-                        Enter a student notification message to enable Stage Approve. Hold and Reject remain available.
-                      </p>
-                    )}
                   </div>
 
                   {/* Stage Decision Buttons (Staged locally only) */}
@@ -1054,7 +1036,7 @@ export default function AdminVerificationsPage() {
                       <button
                         type="button"
                         data-testid="stage-approve-btn"
-                        disabled={(isStudent && parsedGradYear === null) || !effective.message.trim()}
+                        disabled={isStudent && parsedGradYear === null}
                         onClick={() => {
                           stageDecision(selectedVer, "approved");
                           setSelectedId(null);
@@ -1220,7 +1202,9 @@ export default function AdminVerificationsPage() {
                   >
                     Internal Admin Note{" "}
                     <span className="font-normal text-gray-500">
-                      (Required — admins only, never shown to students)
+                      {actionDialog.action === "on_hold"
+                        ? "(Required — admins only, never shown to students)"
+                        : "(Optional — admins only, never shown to students)"}
                     </span>
                   </label>
                   <textarea

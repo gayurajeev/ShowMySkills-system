@@ -413,19 +413,25 @@ export default function DashboardHeader({
           </>
         ) : role === "admin" ? (
           <>
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-3 py-1">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-              Active Node
-            </span>
             {/* Interactive Admin Avatar & Profile Dropdown */}
             <div className="relative" ref={profileRef}>
               <button
                 onClick={() => setShowProfileMenu((prev) => !prev)}
                 id="header-avatar-btn"
                 aria-label="Admin Profile Menu"
-                className="w-9 h-9 rounded-full bg-[#A10C00] text-white flex items-center justify-center text-xs font-bold cursor-pointer hover:ring-2 hover:ring-red-700/30 transition-all shadow-xs"
+                className="w-9 h-9 rounded-full bg-[#A10C00] text-white flex items-center justify-center text-xs font-bold cursor-pointer hover:ring-2 hover:ring-red-700/30 transition-all shadow-xs overflow-hidden"
               >
-                {user?.name ? user.name.charAt(0).toUpperCase() : "AD"}
+                {user?.profileIcon ? (
+                  <img
+                    src={user.profileIcon}
+                    alt={user?.name || "Admin Avatar"}
+                    className="w-full h-full object-cover"
+                  />
+                ) : user?.name ? (
+                  user.name.charAt(0).toUpperCase()
+                ) : (
+                  "AD"
+                )}
               </button>
 
               {/* Profile Dropdown Menu */}
@@ -439,10 +445,6 @@ export default function DashboardHeader({
                     <div className="text-[11px] text-gray-500 truncate">
                       {user?.email || "Account Active"}
                     </div>
-                    <span className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
-                      <ShieldCheck className="w-2.5 h-2.5" />
-                      Admin Node Active
-                    </span>
                   </div>
 
                   {/* Menu Links */}

@@ -7,6 +7,7 @@ import { authorize, digest, fail, generateTokenPair, refreshAccessToken, scoped 
 import { changeAccount } from './roleService.js';
 export { generateTokenPair };
 import { User } from '../models/User.js';
+import Bookmark from '../models/Bookmark.js';
 import VerificationRequest from '../models/VerificationRequest.js';
 import { OtpVerification } from '../models/OtpVerification.js';
 import {
@@ -1460,8 +1461,20 @@ export const userService = {
       User.countDocuments(filter),
     ]);
 
+    const userIds = users.map((u) => u._id);
+    const starCounts = userIds.length
+      ? await Bookmark.aggregate([
+          { $match: { itemType: 'candidate', candidate: { $in: userIds } } },
+          { $group: { _id: '$candidate', count: { $sum: 1 } } },
+        ])
+      : [];
+    const starMap = new Map(starCounts.map((entry) => [String(entry._id), entry.count]));
+
     return {
-      users: users.map(sanitizeDirectoryUser),
+      users: users.map((u) => ({
+        ...sanitizeDirectoryUser(u),
+        starCount: starMap.get(String(u._id)) || 0,
+      })),
       pagination: {
         page: Number(page),
         limit: Number(limit),

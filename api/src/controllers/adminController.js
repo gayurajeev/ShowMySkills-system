@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import User from '../models/User.js';
+import Bookmark from '../models/Bookmark.js';
 import Internship from '../models/Internship.js';
 import Application from '../models/Application.js';
 import VerificationRequest from '../models/VerificationRequest.js';
@@ -291,12 +292,27 @@ export const adminController = {
         User.countDocuments(filter),
       ]);
 
-      const decisions = !users.length ? [] : await RoleApplication.find({ userId:{ $in:users.map(u => u._id) } })
-        .select('userId requestedRole status').lean();
+      const userIds = users.map((u) => u._id);
+      const [decisions, starCounts] = !users.length
+        ? [[], []]
+        : await Promise.all([
+            RoleApplication.find({ userId: { $in: userIds } })
+              .select('userId requestedRole status')
+              .lean(),
+            Bookmark.aggregate([
+              { $match: { itemType: 'candidate', candidate: { $in: userIds } } },
+              { $group: { _id: '$candidate', count: { $sum: 1 } } },
+            ]),
+          ]);
+      const starMap = new Map(starCounts.map((entry) => [String(entry._id), entry.count]));
+
       res.json({
         success: true,
-        data: users.map(user => ({ ...(user.toObject?.() || user),
-          applications:decisions.filter(d => String(d.userId) === String(user._id)) })),
+        data: users.map((user) => ({
+          ...(user.toObject?.() || user),
+          starCount: starMap.get(String(user._id)) || 0,
+          applications: decisions.filter((d) => String(d.userId) === String(user._id)),
+        })),
         pagination: {
           page: pageNum,
           limit: limitNum,
@@ -815,14 +831,6 @@ export const adminController = {
           hasGradYearInput &&
           parsedGradYear !== parseGraduationYear(reqDoc.graduationYear ?? reqDoc.user?.graduationYear);
 
-        if (statusChanged && nextStatus === 'approved' && !cleanMessage) {
-          errors.push({
-            id: String(decision.id),
-            message: `${reqDoc.user?.name || 'Applicant'}: a Message to Student is required before approving.`,
-          });
-          continue;
-        }
-
         if (statusChanged && nextStatus === 'on_hold' && !effectiveInternalNote) {
           errors.push({
             id: String(decision.id),
@@ -831,10 +839,10 @@ export const adminController = {
           continue;
         }
 
-        if (statusChanged && nextStatus === 'rejected' && (!effectiveInternalNote || !cleanMessage)) {
+        if (statusChanged && nextStatus === 'rejected' && !cleanMessage) {
           errors.push({
             id: String(decision.id),
-            message: `${reqDoc.user?.name || 'Applicant'}: both an internal admin note and a Message to Student are required to stage Reject / Changes.`,
+            message: `${reqDoc.user?.name || 'Applicant'}: a Message to Student is required to stage Reject / Changes.`,
           });
           continue;
         }

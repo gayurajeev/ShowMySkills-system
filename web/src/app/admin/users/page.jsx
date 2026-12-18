@@ -22,6 +22,7 @@ import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
 import StudentRoleTag, { resolveStudentRoleTag } from "@/components/StudentRoleTag";
 import { adminService, apiFetch } from "@/services/apiClient";
+import { formatStarCount } from "@/utils/formatStarCount.mjs";
 
 
 const ROLE_TABS = [
@@ -165,7 +166,7 @@ function AdminUsersContent() {
               )}&background=${
                 isStudent ? "4B9C93" : isCompany ? "2563EB" : isCollege ? "D97706" : "7C3AED"
               }&color=fff&size=180`,
-            score: u.reputationScore ?? u.score ?? 0,
+            starCount: Number(u.starCount ?? 0),
             joined: u.createdAt
               ? new Date(u.createdAt).toLocaleDateString("en-US", {
                   month: "short",
@@ -586,7 +587,7 @@ function AdminUsersContent() {
                               )}
                               <div className="flex items-center gap-2 pt-0.5">
                                 <span className="font-mono font-bold text-[11px] text-[#0D9488] bg-[#CCFBF1] px-2 py-0.5 rounded-md">
-                                  ★ {st.score}
+                                  ★ {formatStarCount(st.starCount)}
                                 </span>
                                 {st.collegeIdVerified ? (
                                   <span className="text-[10px] font-semibold text-[#0F5A51] bg-[#E6F7F3] px-2 py-0.5 rounded-md">

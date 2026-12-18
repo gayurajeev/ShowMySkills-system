@@ -401,12 +401,6 @@ export default function DashboardHeader({
                       <Building2 className="w-2.5 h-2.5" />
                       Company Account
                     </span>
-                    <span
-                      className="mt-1.5 ml-1.5 inline-flex items-center gap-1 text-[10px] font-bold text-[#4B9C93] bg-[#E6F7F3] px-2 py-0.5 rounded-full"
-                    >
-                      <Rocket className="w-2.5 h-2.5" />
-                      Free Plan Active
-                    </span>
                   </div>
 
                   {/* Menu Links */}
@@ -641,12 +635,6 @@ export default function DashboardHeader({
                     <div className="text-[11px] text-gray-500 truncate">
                       {user?.email || "Account Active"}
                     </div>
-                    <span
-                      className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-bold text-[#4B9C93] bg-[#E6F7F3] px-2 py-0.5 rounded-full"
-                    >
-                      <Rocket className="w-2.5 h-2.5" />
-                      Free Plan Active
-                    </span>
                   </div>
 
                   {/* Menu Links */}

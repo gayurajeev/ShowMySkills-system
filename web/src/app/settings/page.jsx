@@ -206,6 +206,8 @@ export default function SettingsPage() {
     showScoresToRecruiters: true,
     allowDirectMessages: true,
     showPhoneNumber: true,
+    showPhoneInPortfolio: true,
+    showResumeInPortfolio: true,
   });
 
   const showBanner = (text, type = "success") => {
@@ -1458,6 +1460,19 @@ export default function SettingsPage() {
                               {studentPhoneError}
                             </p>
                           )}
+                          <label className="mt-2 inline-flex items-center gap-2 text-xs text-gray-600 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={privacy.showPhoneInPortfolio !== false}
+                              onChange={(e) => {
+                                const nextPrivacy = { ...privacy, showPhoneInPortfolio: e.target.checked };
+                                setPrivacy(nextPrivacy);
+                                authService.updateProfile({ privacyPreferences: nextPrivacy }).catch(() => {});
+                              }}
+                              className="rounded border-gray-300 text-[#4B9C93] focus:ring-[#4B9C93]"
+                            />
+                            <span>Show in portfolio</span>
+                          </label>
                         </div>
                         <div>
                           <label htmlFor="settings-student-location" className="block text-xs font-semibold text-gray-700 mb-1">
@@ -1672,6 +1687,19 @@ export default function SettingsPage() {
                             });
                           }}
                         />
+                        <label className="inline-flex items-center gap-2 text-xs text-gray-600 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={privacy.showResumeInPortfolio !== false}
+                            onChange={(e) => {
+                              const nextPrivacy = { ...privacy, showResumeInPortfolio: e.target.checked };
+                              setPrivacy(nextPrivacy);
+                              authService.updateProfile({ privacyPreferences: nextPrivacy }).catch(() => {});
+                            }}
+                            className="rounded border-gray-300 text-[#4B9C93] focus:ring-[#4B9C93]"
+                          />
+                          <span>Show in portfolio</span>
+                        </label>
                       </div>
 
                       {/* Skills */}

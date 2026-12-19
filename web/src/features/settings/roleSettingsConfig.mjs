@@ -11,6 +11,7 @@ export const SETTINGS_TAB_DEFS = [
 ];
 
 export const STUDENT_EXPERIENCE_LEVELS = [
+  "Student",
   "Fresher",
   "Freelancer",
   "Personal Projects",

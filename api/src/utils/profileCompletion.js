@@ -5,6 +5,8 @@ const hasItems = (value, predicate = (item) => Boolean(item)) =>
   Array.isArray(value) && value.some(predicate);
 const hasNamedItem = (value, field) => hasItems(value, (item) => hasText(item?.[field]));
 const hasValidPdfResume = (profile = {}) => isPdfResumeCandidate(profile.resumeUrl);
+const hasVerifiedProfilePhoto = (profile = {}) =>
+  hasText(profile.profileIcon) && profile.profilePhotoFaceVerified !== false;
 
 const weightedCompletion = (criteria) => {
   const total = criteria.reduce((score, [weight, complete]) => score + (complete ? weight : 0), 0);
@@ -13,9 +15,8 @@ const weightedCompletion = (criteria) => {
 
 /**
  * Return student profile criteria labels that are currently missing for 100% completion.
- * Optional fields (projects, certifications, achievements, bio, openToWorkMessage,
- * portfolioUrl, githubUrl, linkedinUrl, interests) do not prevent a student from reaching 100%.
- * At least one skill and a valid PDF resume are required.
+ * Optional fields (projects, certifications, achievements, openToWorkMessage,
+ * portfolioUrl, githubUrl, linkedinUrl) do not prevent a student from reaching 100%.
  */
 export function getMissingStudentProfileFields(profile = {}) {
   const missing = [];
@@ -24,17 +25,23 @@ export function getMissingStudentProfileFields(profile = {}) {
   };
 
   requireField(hasText(profile.name), 'Full name');
+  requireField(hasText(profile.username), 'Username');
   requireField(hasText(profile.headline), 'Professional headline');
+  requireField(hasText(profile.email), 'Email address');
+  requireField(hasText(profile.phone), 'Phone number');
   requireField(hasText(profile.location), 'Location');
-  requireField(hasText(profile.profileIcon), 'Profile photo');
   requireField(hasText(profile.college), 'College or university');
   requireField(hasText(profile.course), 'Course');
   requireField(hasText(profile.branch), 'Branch');
   requireField(Number(profile.graduationYear) > 0, 'Graduation year');
+  requireField(hasText(profile.experienceLevel), 'Experience level');
+  requireField(hasText(profile.bio), 'Bio & Career Statement');
   requireField(
     hasNamedItem(profile.skills, 'name') || hasItems(profile.primarySkills, hasText),
     'At least one skill'
   );
+  requireField(hasItems(profile.interests, hasText), 'At least one interest');
+  requireField(hasVerifiedProfilePhoto(profile), 'Profile photo');
   requireField(hasValidPdfResume(profile), 'Resume');
 
   return missing;
@@ -83,15 +90,21 @@ export const calculateProfileCompletion = (profile = {}) => {
   }
 
   return weightedCompletion([
-    [10, hasText(profile.name)],
-    [10, hasText(profile.headline)],
+    [5, hasText(profile.name)],
+    [5, hasText(profile.username)],
+    [5, hasText(profile.headline)],
+    [5, hasText(profile.email)],
+    [5, hasText(profile.phone)],
     [5, hasText(profile.location)],
-    [5, hasText(profile.profileIcon)],
-    [10, hasText(profile.college)],
+    [5, hasText(profile.college)],
     [5, hasText(profile.course)],
     [5, hasText(profile.branch)],
     [5, Number(profile.graduationYear) > 0],
-    [20, hasNamedItem(profile.skills, 'name') || hasItems(profile.primarySkills, hasText)],
-    [25, hasValidPdfResume(profile)],
+    [5, hasText(profile.experienceLevel)],
+    [5, hasText(profile.bio)],
+    [10, hasNamedItem(profile.skills, 'name') || hasItems(profile.primarySkills, hasText)],
+    [5, hasItems(profile.interests, hasText)],
+    [10, hasVerifiedProfilePhoto(profile)],
+    [15, hasValidPdfResume(profile)],
   ]);
 };

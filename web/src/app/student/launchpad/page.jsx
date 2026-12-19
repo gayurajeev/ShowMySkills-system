@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
+import Link from "next/link";
 import {
   Search,
   SlidersHorizontal,
@@ -19,11 +20,14 @@ import {
   Globe,
   Briefcase,
   Clock,
+  Lock,
 } from "lucide-react";
 
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
 import { launchpadService } from "@/services/apiClient";
+import { useAuth } from "@/hooks/useAuth";
+import { calculateStudentProfileCompletion } from "@/features/profile/profileUtils.mjs";
 
 // Reusable Company Logo Component
 function CompanyLogo({ logoType, companyName = "" }) {
@@ -211,6 +215,22 @@ export default function StudentLaunchpadPage() {
       return next;
     });
   };
+
+  const { user, authResolved } = useAuth();
+
+  const isLaunchpadUnlocked = useMemo(() => {
+    if (!authResolved) return true;
+    if (!user) return false;
+    const role = String(user.role || "").trim().toLowerCase();
+    if (role !== "student") return true;
+    const hasProfileDetails = Boolean(
+      "name" in user || "college" in user || "course" in user || "skills" in user || "resumeUrl" in user
+    );
+    const pct = hasProfileDetails
+      ? calculateStudentProfileCompletion(user)
+      : Number(user.completionPercentage || 0);
+    return pct >= 100;
+  }, [authResolved, user]);
 
   // Filter internships based on search query & filters
   const filteredInternships = useMemo(() => {
@@ -435,8 +455,12 @@ export default function StudentLaunchpadPage() {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 lg:gap-6">
-              {filteredInternships.slice(0, visibleCount).map((item) => {
+            <>
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 lg:gap-6">
+                {(isLaunchpadUnlocked
+                  ? filteredInternships.slice(0, visibleCount)
+                  : filteredInternships.slice(0, 3)
+                ).map((item) => {
                 const isBookmarked = bookmarkedIds.has(item.id);
 
                 return (
@@ -540,11 +564,64 @@ export default function StudentLaunchpadPage() {
                   </div>
                 );
               })}
-            </div>
+              </div>
+
+              {!isLaunchpadUnlocked && filteredInternships.length > 3 && (
+                <div className="relative mt-6">
+                  <div
+                    aria-hidden="true"
+                    className="grid grid-cols-1 xl:grid-cols-2 gap-5 lg:gap-6 blur-sm pointer-events-none select-none opacity-65"
+                  >
+                    {filteredInternships.slice(3, 7).map((item) => (
+                      <div
+                        key={`locked-${item.id}`}
+                        className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-6 flex flex-col justify-between"
+                      >
+                        <div className="flex items-start gap-4">
+                          <CompanyLogo logoType={item.logoType} companyName={item.company} />
+                          <div className="flex-1 min-w-0 space-y-1.5">
+                            <h3 className="text-base sm:text-[18px] font-semibold text-[#0F172A] truncate">
+                              {item.position}
+                            </h3>
+                            <p className="text-xs font-semibold text-[#4B9C93]">{item.company}</p>
+                            <p className="text-xs text-[#202121] line-clamp-1">{item.oneLiner}</p>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="absolute inset-0 flex items-center justify-center p-4">
+                    <div className="max-w-md w-full rounded-3xl bg-white/95 backdrop-blur-xs border border-[#E2E8F0] shadow-xl p-6 sm:p-7 text-center space-y-3.5">
+                      <div className="w-12 h-12 rounded-2xl bg-[#E6F7F3] text-[#4B9C93] mx-auto flex items-center justify-center border border-[#4B9C93]/20">
+                        <Lock className="w-5 h-5" />
+                      </div>
+                      <h3 className="text-base sm:text-lg font-bold text-slate-900">
+                        {user
+                          ? "Complete 100% Profile to Unlock All"
+                          : "Sign In & Complete Profile to Unlock All"}
+                      </h3>
+                      <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                        {user
+                          ? "Only the latest 3 Launchpad opportunities are shown until your student profile reaches 100% completion."
+                          : "Sign in and complete 100% of your student profile to view all Launchpad opportunities."}
+                      </p>
+                      <Link
+                        href={user ? "/settings" : "/login"}
+                        className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#4B9C93] hover:bg-[#3d867e] text-white text-xs sm:text-sm font-semibold transition-colors shadow-xs"
+                      >
+                        <span>{user ? "Complete Profile in Settings" : "Sign In"}</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </>
           )}
 
           {/* ──── Lazy Loading Indicator ──── */}
-          {visibleCount < filteredInternships.length && (
+          {isLaunchpadUnlocked && visibleCount < filteredInternships.length && (
             <div className="flex justify-center items-center py-8">
               <button
                 type="button"

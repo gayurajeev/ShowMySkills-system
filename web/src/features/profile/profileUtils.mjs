@@ -7,6 +7,10 @@ const hasNamedItem = (items, field) =>
 const hasStudentSkill = (profile = {}) =>
   hasNamedItem(profile.skills, "name") ||
   (Array.isArray(profile.primarySkills) && profile.primarySkills.some(hasText));
+const hasInterests = (profile = {}) =>
+  Array.isArray(profile.interests) && profile.interests.some(hasText);
+const hasVerifiedProfilePhoto = (profile = {}) =>
+  hasText(profile.profileIcon) && profile.profilePhotoFaceVerified !== false;
 
 /**
  * Compute SVG circular progress ring geometry and clamped percentage.
@@ -143,16 +147,22 @@ export function getProfileDisplayDetails(profile = {}) {
 /** Calculate student profile completion percentage using required profile criteria only. */
 export function calculateStudentProfileCompletion(profile = {}) {
   const criteria = [
-    [10, hasText(profile.name)],
-    [10, hasText(profile.headline)],
+    [5, hasText(profile.name)],
+    [5, hasText(profile.username)],
+    [5, hasText(profile.headline)],
+    [5, hasText(profile.email)],
+    [5, hasText(profile.phone)],
     [5, hasText(profile.location)],
-    [5, hasText(profile.profileIcon)],
-    [10, hasText(profile.college)],
+    [5, hasText(profile.college)],
     [5, hasText(profile.course)],
     [5, hasText(profile.branch)],
     [5, Number(profile.graduationYear) > 0],
-    [20, hasStudentSkill(profile)],
-    [25, isPdfResumeCandidate(profile.resumeUrl)],
+    [5, hasText(profile.experienceLevel)],
+    [5, hasText(profile.bio)],
+    [10, hasStudentSkill(profile)],
+    [5, hasInterests(profile)],
+    [10, hasVerifiedProfilePhoto(profile)],
+    [15, isPdfResumeCandidate(profile.resumeUrl)],
   ];
   const total = criteria.reduce((score, [weight, complete]) => score + (complete ? weight : 0), 0);
   return Math.max(0, Math.min(100, Math.round(total)));
@@ -219,14 +229,20 @@ export function getMissingStudentProfileFields(profile = {}) {
   };
 
   requireField(hasText(profile.name), "Full name");
+  requireField(hasText(profile.username), "Username");
   requireField(hasText(profile.headline), "Professional headline");
+  requireField(hasText(profile.email), "Email address");
+  requireField(hasText(profile.phone), "Phone number");
   requireField(hasText(profile.location), "Location");
-  requireField(hasText(profile.profileIcon), "Profile photo");
   requireField(hasText(profile.college), "College or university");
   requireField(hasText(profile.course), "Course");
   requireField(hasText(profile.branch), "Branch");
   requireField(Number(profile.graduationYear) > 0, "Graduation year");
+  requireField(hasText(profile.experienceLevel), "Experience level");
+  requireField(hasText(profile.bio), "Bio & Career Statement");
   requireField(hasStudentSkill(profile), "At least one skill");
+  requireField(hasInterests(profile), "At least one interest");
+  requireField(hasVerifiedProfilePhoto(profile), "Profile photo");
   requireField(isPdfResumeCandidate(profile.resumeUrl), "Resume");
 
   return missing;

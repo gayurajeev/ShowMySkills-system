@@ -32,7 +32,7 @@ export const launchpadController = {
 
       const [items, total] = await Promise.all([
         LaunchpadItem.find(filter)
-          .sort({ displayOrder: 1, createdAt: 1 })
+          .sort({ createdAt: -1, _id: -1 })
           .skip(skip)
           .limit(safeLimit)
           .lean(),

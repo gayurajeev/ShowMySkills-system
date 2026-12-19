@@ -123,6 +123,9 @@ export const sanitizeDirectoryUser = (user) => {
   if ('achievements' in source) {
     sanitized.achievements = sanitizeDirectoryItems(source.achievements, DIRECTORY_ACHIEVEMENT_FIELDS);
   }
+  if (typeof source.starCount === 'number' && Number.isFinite(source.starCount)) {
+    sanitized.starCount = source.starCount;
+  }
   return sanitized;
 };
 

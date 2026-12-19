@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 
 import { sanitizeDirectoryUser, userService } from "../api/src/services/userService.js";
 import { userController } from "../api/src/controllers/userController.js";
+import { bookmarkService } from "../api/src/services/bookmarkService.js";
+import Bookmark from "../api/src/models/Bookmark.js";
+import User from "../api/src/models/User.js";
 
 test("sanitizeDirectoryUser preserves numeric starCount while stripping private fields", () => {
   const sanitized = sanitizeDirectoryUser({
@@ -50,5 +53,36 @@ test("userController.getUsers returns starCount computed by userService.searchUs
     assert.equal(payload.data[0].starCount, 3);
   } finally {
     userService.searchUsers = originalSearchUsers;
+  }
+});
+
+test("bookmarkService.toggleCandidate persists starCount to User in DB", async () => {
+  const originalFindOne = Bookmark.findOne;
+  const originalCreate = Bookmark.create;
+  const originalCount = Bookmark.countDocuments;
+  const originalUpdateOne = User.updateOne;
+
+  let persistedStarUpdate = null;
+  Bookmark.findOne = async () => null;
+  Bookmark.create = async (doc) => doc;
+  Bookmark.countDocuments = async () => 4;
+  User.updateOne = async (filter, update) => {
+    persistedStarUpdate = { filter, update };
+    return { modifiedCount: 1 };
+  };
+
+  try {
+    const result = await bookmarkService.toggleCandidate("user-1", "candidate-2");
+    assert.equal(result.saved, true);
+    assert.equal(result.starCount, 4);
+    assert.deepEqual(persistedStarUpdate, {
+      filter: { _id: "candidate-2" },
+      update: { $set: { starCount: 4 } },
+    });
+  } finally {
+    Bookmark.findOne = originalFindOne;
+    Bookmark.create = originalCreate;
+    Bookmark.countDocuments = originalCount;
+    User.updateOne = originalUpdateOne;
   }
 });

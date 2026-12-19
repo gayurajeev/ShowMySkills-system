@@ -746,6 +746,10 @@ export const adminService = {
     return apiRequest("/admin/colleges", "DELETE", { name, mergeInto });
   },
 
+  deleteUser: async (userId) => {
+    return apiRequest(`/admin/users/${encodeURIComponent(userId)}`, "DELETE");
+  },
+
   getUsers: async (params = {}) => {
     const queryString = new URLSearchParams(params).toString();
     const endpoint = queryString ? `/admin/users?${queryString}` : "/admin/users";

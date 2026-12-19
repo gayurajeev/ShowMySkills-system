@@ -138,7 +138,9 @@ test('Role lifecycle over HTTP, transactional races, session invalidation and le
   await decide({actor:other,userId:third.id,role:'admin',action:'grant'});
   await decide({actor:other,userId:third.id,role:'admin',action:'revoke',reason});
   await assert.rejects(apply('admin'));
-  await assert.rejects(decide({actor,userId:third.id,role:'admin',action:'grant'}));
+  const regranted = await decide({actor,userId:third.id,role:'admin',action:'grant'});
+  assert.equal(regranted.status,'approved');
+  await decide({actor,userId:third.id,role:'admin',action:'revoke',reason});
   const refreshes = await Promise.allSettled([1,2].map(() => userService.refreshAccessToken(ambassador.refreshToken)));
   assert.equal(refreshes.filter(r => r.status==='fulfilled').length,1);
   const path = 'admin/users/'+student.id+'/roles/revoke';

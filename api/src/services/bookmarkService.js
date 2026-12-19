@@ -1,4 +1,5 @@
 import Bookmark from '../models/Bookmark.js';
+import User from '../models/User.js';
 
 export const bookmarkService = {
   // Toggle saving an internship
@@ -38,7 +39,9 @@ export const bookmarkService = {
 
     if (existing) {
       await Bookmark.findByIdAndDelete(existing._id);
-      return { saved: false, message: 'Candidate removed from starred talent' };
+      const starCount = await Bookmark.countDocuments({ itemType: 'candidate', candidate: candidateId });
+      await User.updateOne({ _id: candidateId }, { $set: { starCount } });
+      return { saved: false, starCount, message: 'Candidate removed from starred talent' };
     }
 
     await Bookmark.create({
@@ -46,7 +49,9 @@ export const bookmarkService = {
       itemType: 'candidate',
       candidate: candidateId,
     });
-    return { saved: true, message: 'Candidate added to starred talent' };
+    const starCount = await Bookmark.countDocuments({ itemType: 'candidate', candidate: candidateId });
+    await User.updateOne({ _id: candidateId }, { $set: { starCount } });
+    return { saved: true, starCount, message: 'Candidate added to starred talent' };
   },
 
   // Get current user's saved items

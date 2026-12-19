@@ -70,7 +70,7 @@ const PUBLIC_PROFILE_FIELDS = [
 export const DIRECTORY_PROFILE_FIELDS = [
   '_id name username role roleTag headline bio location profileIcon',
   'college course branch graduationYear experienceLevel skills primarySkills interests projects certifications',
-  'achievements metrics reputationScore topPercentile completionPercentage portfolioUrl githubUrl linkedinUrl',
+  'achievements metrics reputationScore starCount topPercentile completionPercentage portfolioUrl githubUrl linkedinUrl',
   'openToWorkMessage createdAt updatedAt',
   'companyProfile.companyName companyProfile.tagline companyProfile.industryType companyProfile.companySize',
   'companyProfile.website companyProfile.logo collegeProfile.collegeName collegeProfile.collegeType',

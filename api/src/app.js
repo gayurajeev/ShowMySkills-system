@@ -1,4 +1,5 @@
 import express from 'express';
+import crypto from 'node:crypto';
 import cors from 'cors';
 import swaggerUi from 'swagger-ui-express';
 import path from 'node:path';
@@ -38,6 +39,7 @@ import healthRoutes from './routes/healthRoutes.js';
 import { requestLogger } from './middleware/logger.js';
 import { authMiddleware } from './middleware/authMiddleware.js';
 import monitoringService from './services/monitoringService.js';
+import { runDatabaseBackup } from './services/backupService.js';
 
 const app = express();
 
@@ -227,6 +229,32 @@ apiRouter.use('/support', supportRoutes);
 
 // Subscription & Tier Plans: /api/plans/*
 apiRouter.use('/plans', planRoutes);
+
+// Secret-protected internal database backup trigger: POST /api/system/backup
+apiRouter.post('/system/backup', async (req, res, next) => {
+  try {
+    const expected = String(process.env.BACKUP_CRON_SECRET || '');
+    if (!expected) {
+      return res.status(503).json({ success: false, message: 'BACKUP_CRON_SECRET is not configured.' });
+    }
+    const authHeader = String(req.get('authorization') || '');
+    const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const provided = String(req.get('x-backup-secret') || bearer || '');
+    const expectedBuf = Buffer.from(expected, 'utf8');
+    const providedBuf = Buffer.from(provided, 'utf8');
+    if (
+      expectedBuf.length !== providedBuf.length ||
+      !crypto.timingSafeEqual(expectedBuf, providedBuf)
+    ) {
+      return res.status(401).json({ success: false, message: 'Invalid backup secret.' });
+    }
+
+    const result = await runDatabaseBackup();
+    return res.json({ success: true, data: result });
+  } catch (error) {
+    return next(error);
+  }
+});
 
 // Real-Time System Monitoring & Telemetry: /api/monitoring/*
 apiRouter.use('/monitoring', monitoringRoutes);

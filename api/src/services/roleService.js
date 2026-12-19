@@ -103,8 +103,14 @@ export async function decide({ actor, action, userId, applicationId, role, reaso
     const now = new Date();
     const revoked = action === 'revoke';
     const reject = action === 'reject';
+    const grant = !submit && !reject && !revoked;
     if (submit || reject || revoked) reason = meaningful(reason);
-    if (application && (submit || application.status !== (revoked ? 'approved' : 'pending')))
+    if (
+      application &&
+      (submit ||
+        (application.status !== (revoked ? 'approved' : 'pending') &&
+          !(grant && application.status === 'revoked')))
+    )
       fail('APPLICATION_' + application.status.toUpperCase(),'This application is already ' + application.status + '.',409);
     if (!application) {
       // Preserve decisions for deleted/re-registered identities and unmapped legacy applications.

@@ -13,7 +13,6 @@ import {
   Settings,
   HelpCircle,
   LogOut,
-  Rocket,
   Star,
   CheckCircle2,
   ExternalLink,
@@ -293,14 +292,6 @@ export default function DashboardHeader({
         ) : role === "company" ? (
           <>
             <GitHubStarPill count={githubStarCount} />
-            {/* Free Plan Badge */}
-            <span
-              id="header-company-plan-badge"
-              className="inline-flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-semibold text-[#4B9C93] bg-[#E6F7F3] border border-[#4B9C93]/20 rounded-full px-2.5 sm:px-3.5 py-1 sm:py-1.5 shrink-0"
-            >
-              <Rocket className="w-3 h-3 text-[#4B9C93]" />
-              <span>Free Plan</span>
-            </span>
 
             {/* Notification Bell */}
             <div className="relative" ref={notifRef}>
@@ -513,14 +504,6 @@ export default function DashboardHeader({
           /* Default: Student Role */
           <>
             <GitHubStarPill count={githubStarCount} />
-            {/* Free Plan Badge */}
-            <span
-              id="header-plan-badge"
-              className="inline-flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-semibold text-[#4B9C93] bg-[#E6F7F3] border border-[#4B9C93]/20 rounded-full px-2.5 sm:px-3.5 py-1 sm:py-1.5 shrink-0"
-            >
-              <Rocket className="w-3 h-3 text-[#4B9C93]" />
-              <span>Free Plan</span>
-            </span>
 
             {/* Wishlist Button */}
             <Link

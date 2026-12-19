@@ -1580,7 +1580,7 @@ export const userService = {
     const [users, total] = await Promise.all([
       User.find(filter)
         .select(DIRECTORY_PROFILE_FIELDS)
-        .sort({ displayOrder: 1, createdAt: 1 })
+        .sort({ starCount: -1, displayOrder: 1, createdAt: 1 })
         .skip(skip)
         .limit(Number(limit)),
       User.countDocuments(filter),
@@ -1597,10 +1597,12 @@ export const userService = {
     const starMap = new Map(starCounts.map((entry) => [String(entry._id), entry.count]));
 
     return {
-      users: users.map((u) => ({
-        ...sanitizeDirectoryUser(u),
-        starCount: starMap.get(String(u._id)) || 0,
-      })),
+      users: users
+        .map((u) => ({
+          ...sanitizeDirectoryUser(u),
+          starCount: starMap.get(String(u._id)) ?? Number(u.starCount || 0),
+        }))
+        .sort((a, b) => Number(b.starCount || 0) - Number(a.starCount || 0)),
       pagination: {
         page: Number(page),
         limit: Number(limit),

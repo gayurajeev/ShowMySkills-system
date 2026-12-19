@@ -248,7 +248,7 @@ export default function StudentPeoplePage({
         c.tag?.toLowerCase().includes(q) ||
         c.allSkills.some((s) => s.toLowerCase().includes(q))
       );
-    });
+    }).sort((a, b) => Number(b.starCount || 0) - Number(a.starCount || 0));
   }, [candidates, searchQuery, selectedRole]);
 
   const pageCount = Math.max(1, Math.ceil(filteredCandidates.length / 6));

@@ -6,6 +6,7 @@ import { userController } from "../api/src/controllers/userController.js";
 import { bookmarkService } from "../api/src/services/bookmarkService.js";
 import Bookmark from "../api/src/models/Bookmark.js";
 import User from "../api/src/models/User.js";
+import { formatStarCount } from "../web/src/utils/formatStarCount.mjs";
 
 test("sanitizeDirectoryUser preserves numeric starCount while stripping private fields", () => {
   const sanitized = sanitizeDirectoryUser({
@@ -85,4 +86,19 @@ test("bookmarkService.toggleCandidate persists starCount to User in DB", async (
     Bookmark.countDocuments = originalCount;
     User.updateOne = originalUpdateOne;
   }
+});
+
+test("formatStarCount formats 0-999, 1k-999k, and 1M+ thresholds", () => {
+  assert.equal(formatStarCount(0), "0");
+  assert.equal(formatStarCount(500), "500");
+  assert.equal(formatStarCount(999), "999");
+  assert.equal(formatStarCount(1000), "1k");
+  assert.equal(formatStarCount(1999), "1k");
+  assert.equal(formatStarCount(2000), "2k");
+  assert.equal(formatStarCount(10_000), "10k");
+  assert.equal(formatStarCount(11_000), "11k");
+  assert.equal(formatStarCount(100_000), "100k");
+  assert.equal(formatStarCount(999_999), "999k");
+  assert.equal(formatStarCount(1_000_000), "1M");
+  assert.equal(formatStarCount(2_500_000), "2M");
 });

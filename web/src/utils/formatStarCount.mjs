@@ -3,6 +3,8 @@ export function formatStarCount(value) {
   if (count < 1000) {
     return String(count);
   }
-  const tenths = Math.floor(count / 100) / 10;
-  return `${Number.isInteger(tenths) ? tenths.toFixed(0) : tenths.toFixed(1)}k`;
+  if (count < 1_000_000) {
+    return `${Math.floor(count / 1000)}k`;
+  }
+  return `${Math.floor(count / 1_000_000)}M`;
 }

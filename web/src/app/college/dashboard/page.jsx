@@ -22,9 +22,11 @@ import {
 
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
+import { useDialog } from "@/context/DialogContext";
 import { authService, peopleService, internshipService } from "@/services/apiClient";
 
 export default function CollegeDashboardPage() {
+  const dialog = useDialog();
   const [selectedDept, setSelectedDept] = useState("All");
   const [collegeName, setCollegeName] = useState("");
   const [students, setStudents] = useState([]);
@@ -156,7 +158,7 @@ export default function CollegeDashboardPage() {
                   View Student Roster
                 </Link>
                 <button
-                  onClick={() => alert("Placement Telemetry exported as NAAC / NIRF compliant PDF!")}
+                  onClick={() => dialog.alert({ title: "Export Complete", message: "Placement Telemetry exported as NAAC / NIRF compliant PDF!", tone: "success" })}
                   className="px-4 py-2.5 bg-white/15 hover:bg-white/25 border border-white/30 text-white font-semibold rounded-xl text-xs transition-colors inline-flex items-center gap-2"
                 >
                   <FileSpreadsheet className="w-4 h-4" />

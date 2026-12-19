@@ -20,10 +20,12 @@ import {
 
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
+import { useDialog } from "@/context/DialogContext";
 import { resolveStudentRoleTag } from "@/components/StudentRoleTag";
 import { collegeService } from "@/services/apiClient";
 
 export default function CollegeStudentsPage() {
+  const dialog = useDialog();
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -118,7 +120,7 @@ export default function CollegeStudentsPage() {
 
             <div className="flex items-center gap-3">
               <button
-                onClick={() => alert("Student roster exported as CSV!")}
+                onClick={() => dialog.alert({ title: "Export Complete", message: "Student roster exported as CSV!", tone: "success" })}
                 className="px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl transition-colors shadow-2xs inline-flex items-center gap-1.5"
               >
                 <Download className="w-3.5 h-3.5" />

@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
+import { useDialog } from "@/context/DialogContext";
 import { useAuth } from "@/hooks/useAuth";
 import { switchPortal, launchpadService, internshipService } from "@/services/apiClient";
 
@@ -50,6 +51,7 @@ const EMPTY_INTERNSHIP_FORM = {
 };
 
 export default function AmbassadorLaunchpadPage() {
+  const dialog = useDialog();
   const { user, authResolved } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("external"); // "external" | "site"
@@ -160,7 +162,7 @@ export default function AmbassadorLaunchpadPage() {
   };
 
   const handleDeleteLaunchpad = async (id) => {
-    if (!window.confirm("Remove this opportunity from Launchpad?")) return;
+    if (!(await dialog.confirm({ title: "Remove Opportunity", message: "Remove this opportunity from Launchpad?", confirmLabel: "Remove", tone: "danger" }))) return;
     try {
       await launchpadService.remove(id);
       showMessage("success", "Launchpad opportunity removed.");

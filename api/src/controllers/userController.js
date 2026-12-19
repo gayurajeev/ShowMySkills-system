@@ -29,7 +29,7 @@ export const userController = {
 
       res.json({
         success: true,
-        data: result.users.map(sanitizeDirectoryUser),
+        data: result.users,
         pagination: result.pagination,
       });
     } catch (error) {

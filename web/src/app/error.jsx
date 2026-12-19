@@ -3,12 +3,25 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { AlertTriangle, RefreshCw, Home, Activity } from "lucide-react";
+import {
+  attemptChunkReload,
+  isChunkLoadError,
+} from "@/lib/chunkErrorRecovery.mjs";
 
 export default function GlobalError({ error, reset }) {
+  const chunkError = isChunkLoadError(error);
+
   useEffect(() => {
     // Log uncaught error for telemetry
     console.error("ShowMySkills Global Error Boundary Caught:", error);
-  }, [error]);
+
+    if (chunkError && typeof window !== "undefined") {
+      attemptChunkReload({
+        storage: window.sessionStorage,
+        reload: () => window.location.reload(),
+      });
+    }
+  }, [error, chunkError]);
 
   const is503OrNetwork =
     error?.message?.includes("503") ||
@@ -24,18 +37,26 @@ export default function GlobalError({ error, reset }) {
 
         <div className="space-y-2">
           <div className="inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-rose-50 text-rose-700 border border-rose-200">
-            {is503OrNetwork ? "Service Unavailable (503)" : "Application Error"}
+            {is503OrNetwork
+              ? "Service Unavailable (503)"
+              : chunkError
+                ? "Update Available"
+                : "Application Error"}
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
             {is503OrNetwork
               ? "Backend or Database Unavailable"
-              : "Something Went Wrong"}
+              : chunkError
+                ? "Page Failed to Load"
+                : "Something Went Wrong"}
           </h1>
           <p className="text-sm text-slate-600 leading-relaxed max-w-sm mx-auto">
             {is503OrNetwork
               ? "The backend API or MongoDB database is currently offline or unreachable."
-              : error?.message ||
-                "An unexpected application error occurred while processing your request."}
+              : chunkError
+                ? "A newer version of ShowMySkills may have been deployed, or a page resource could not be loaded. Reloading the page usually fixes this."
+                : error?.message ||
+                  "An unexpected application error occurred while processing your request."}
           </p>
         </div>
 
@@ -49,11 +70,17 @@ export default function GlobalError({ error, reset }) {
           </Link>
 
           <button
-            onClick={() => reset()}
+            onClick={() => {
+              if (chunkError && typeof window !== "undefined") {
+                window.location.reload();
+                return;
+              }
+              reset();
+            }}
             className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 font-semibold text-sm transition-all cursor-pointer"
           >
             <RefreshCw className="w-4 h-4" />
-            <span>Try Again</span>
+            <span>{chunkError ? "Reload Page" : "Try Again"}</span>
           </button>
         </div>
 

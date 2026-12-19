@@ -38,9 +38,14 @@ function pair(user, session) {
 function current(user, role) {
   return { _id: user._id, roles: role, authVersion: user.authVersion, accountStatus: 'active', emailVerified: true };
 }
+const hasAdminPortalVerification = (user) =>
+  Array.isArray(user?.otpVerifiedPortals) && user.otpVerifiedPortals.includes('admin');
+
 export async function generateTokenPair(user, activeRole = user.role, mfa = false, previous = null) {
   authorize(user, activeRole);
-  if (activeRole === 'admin' && !mfa) fail('MFA_REQUIRED', 'Complete administrator verification.');
+  if (activeRole === 'admin' && !mfa && !hasAdminPortalVerification(user)) {
+    fail('MFA_REQUIRED', 'Complete administrator verification.');
+  }
   const session = { _id: new mongoose.Types.ObjectId(), activeRole, mfa,
     authenticatedAt: previous?.authenticatedAt || new Date(), expiresAt: new Date(Date.now() + 7*86400000) };
   const tokens = pair(user, session);
@@ -68,7 +73,7 @@ export async function refreshAccessToken(token) {
   if (!session || session.expiresAt <= new Date()) revoked();
   const { activeRole } = session;
   authorize(user, activeRole);
-  if (activeRole === 'admin' && !session.mfa) revoked();
+  if (activeRole === 'admin' && !session.mfa && !hasAdminPortalVerification(user)) revoked();
   const tokens = pair(user, session);
   // Compare-and-swap prevents two concurrent refreshes from redeeming the same secret.
   const result = await User.updateOne({ ...current(user, activeRole),
@@ -83,12 +88,12 @@ export async function resolveSession(token) {
   if (!sessionId || !sub || !Number.isInteger(authVersion)) revoked();
   const user = await User.findOne({ _id: sub, authVersion, roles: activeRole,
     refreshTokens: { $elemMatch: { _id: sessionId, activeRole, expiresAt: { $gt: new Date() } } }
-  }).select('accountType roles accountStatus emailVerified email roleTag refreshTokens').lean();
+  }).select('accountType roles accountStatus emailVerified email roleTag otpVerifiedPortals refreshTokens').lean();
   if (!user) revoked();
   authorize(user, activeRole);
   const session = user.refreshTokens.find(entry => String(entry._id) === sessionId);
   if (!session) revoked();
-  if (activeRole === 'admin' && !session.mfa) revoked();
+  if (activeRole === 'admin' && !session.mfa && !hasAdminPortalVerification(user)) revoked();
   return { id: sub, email: user.email, role: activeRole, activeRole, sessionId,
     roleTag: user.roleTag, authenticatedAt: session.authenticatedAt, mfa: session.mfa };
 }

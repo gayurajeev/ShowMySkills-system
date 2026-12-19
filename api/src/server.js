@@ -21,6 +21,7 @@ for (const envPath of envCandidates) {
 const { default: app } = await import('./app.js');
 const { connectDB } = await import('./config/db.js');
 const { resolveJwtSecret } = await import('./middleware/authMiddleware.js');
+const { startDailyBackupScheduler } = await import('./services/backupService.js');
 
 if (process.env.NODE_ENV === 'production') {
   resolveJwtSecret();
@@ -51,9 +52,15 @@ const startServer = async () => {
     console.log(`🛡️  Security layers initialized: Helmet, RateLimiting, CORS, NoSQL/XSS Sanitizer`);
   });
 
+  const backupScheduler = startDailyBackupScheduler({ hour: 4, minute: 0 });
+  if (backupScheduler.active) {
+    console.log('🗄️  Daily database backup scheduler armed for 04:00 AM IST');
+  }
+
   // Handle unhandled Promise rejections
   process.on('unhandledRejection', (reason, promise) => {
     console.error('CRITICAL: Unhandled Rejection at:', promise, 'reason:', reason);
+    backupScheduler.stop();
     server.close(() => {
       process.exit(1);
     });
@@ -62,6 +69,7 @@ const startServer = async () => {
   // Graceful shutdown on SIGTERM / SIGINT
   const handleShutdown = (signal) => {
     console.log(`Received ${signal}. Gracefully closing HTTP server...`);
+    backupScheduler.stop();
     server.close(() => {
       console.log('HTTP server closed.');
       process.exit(0);

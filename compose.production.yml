@@ -44,6 +44,9 @@ services:
       STORAGE_PRODUCT_SECRET: ${STORAGE_PRODUCT_SECRET:?required}
       RESEND_API_KEY: ${RESEND_API_KEY:?required}
       EMAIL_FROM: ${EMAIL_FROM:?required}
+      BACKUP_EMAIL_TO: ${BACKUP_EMAIL_TO:-info@xyphx.com}
+      BACKUP_CRON_ENABLED: ${BACKUP_CRON_ENABLED:-true}
+      BACKUP_CRON_SECRET: ${BACKUP_CRON_SECRET:-}
     depends_on:
       mongodb:
         condition: service_healthy

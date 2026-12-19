@@ -618,7 +618,7 @@ test('Internship Access Policy: Guest, Unverified, Pending (5-action cap), Appro
   );
   assert.equal(verifiedSaveRes.statusCode, 200);
 
-  // 5. Verified student whose graduation year has passed is blocked with GRADUATION_EXPIRED
+  // 5. Verified pass-out student (past graduation year) remains eligible
   currentMockStudent = {
     ...currentMockStudent,
     graduationYear: currentYear - 1,
@@ -630,8 +630,7 @@ test('Internship Access Policy: Guest, Unverified, Pending (5-action cap), Appro
     expiredDetailRes,
     () => {}
   );
-  assert.equal(expiredDetailRes.statusCode, 403);
-  assert.equal(expiredDetailRes.body.code, 'GRADUATION_EXPIRED');
+  assert.equal(expiredDetailRes.statusCode, 200);
 
   const expiredActionRes = createMockRes();
   await updateInternshipAction(
@@ -639,8 +638,7 @@ test('Internship Access Policy: Guest, Unverified, Pending (5-action cap), Appro
     expiredActionRes,
     () => {}
   );
-  assert.equal(expiredActionRes.statusCode, 403);
-  assert.equal(expiredActionRes.body.code, 'GRADUATION_EXPIRED');
+  assert.equal(expiredActionRes.statusCode, 200);
 
   // 6. Company and Admin retain unrestricted access to details
   for (const role of ['company', 'admin']) {
@@ -839,8 +837,7 @@ test('Controller Integration: submit upload, resubmission guard, FIFO getVerific
     expiredApplyRes,
     (err) => { throw err; }
   );
-  assert.equal(expiredApplyRes.statusCode, 403);
-  assert.equal(expiredApplyRes.body.code, 'GRADUATION_EXPIRED');
+  assert.notEqual(expiredApplyRes.body?.code, 'GRADUATION_EXPIRED');
 });
 
 test('Student Settings Layout: single Resume section after Bio & Career Statement and reachable verification with camera/upload choices', async () => {
@@ -1838,14 +1835,14 @@ test('Post-login Skip/Accept prompt and unverified student browsing, saved-list,
   {
     const apiElig = evaluateStudentEligibility(expiredStudent);
     const webElig = deriveStudentEligibilityFromUser(expiredStudent);
-    assert.equal(apiElig.canSaveInternships, false);
-    assert.equal(apiElig.canOpenDetails, false);
-    assert.equal(apiElig.canViewSavedInternships, false);
-    assert.equal(apiElig.canUseChats, false);
-    assert.equal(webElig.canSaveInternships, false);
-    assert.equal(webElig.canOpenDetails, false);
-    assert.equal(webElig.canViewSavedInternships, false);
-    assert.equal(webElig.canUseChats, false);
+    assert.equal(apiElig.canSaveInternships, true);
+    assert.equal(apiElig.canOpenDetails, true);
+    assert.equal(apiElig.canViewSavedInternships, true);
+    assert.equal(apiElig.canUseChats, true);
+    assert.equal(webElig.canSaveInternships, true);
+    assert.equal(webElig.canOpenDetails, true);
+    assert.equal(webElig.canViewSavedInternships, true);
+    assert.equal(webElig.canUseChats, true);
   }
 
   for (const allowed of [legacyVerifiedStudent, companyAccount]) {
@@ -1889,8 +1886,8 @@ test('Post-login Skip/Accept prompt and unverified student browsing, saved-list,
     InternshipAction.find = origActionFind;
   });
 
-  // Unverified / pending / expired students are blocked (403) from viewing internship bookmarks
-  for (const restricted of [unverifiedStudent, pendingStudent, expiredStudent]) {
+  // Unverified / pending students are blocked (403) from viewing internship bookmarks
+  for (const restricted of [unverifiedStudent, pendingStudent]) {
     const res = createMockRes();
     await bookmarkController.getMyBookmarks(
       { user: { id: restricted._id, role: 'student' }, query: { type: 'internship' } },
@@ -1901,8 +1898,8 @@ test('Post-login Skip/Accept prompt and unverified student browsing, saved-list,
     assert.equal(res.body.success, false);
   }
 
-  // Verified student & company receive bookmarks (200)
-  for (const allowed of [legacyVerifiedStudent, companyAccount]) {
+  // Verified student (including pass-out) & company receive bookmarks (200)
+  for (const allowed of [expiredStudent, legacyVerifiedStudent, companyAccount]) {
     const res = createMockRes();
     await bookmarkController.getMyBookmarks(
       { user: { id: allowed._id, role: allowed.role }, query: { type: 'internship' } },
@@ -1943,11 +1940,10 @@ test('Post-login Skip/Accept prompt and unverified student browsing, saved-list,
   assert.equal(verifiedActionsRes.statusCode, 200);
   assert.equal(verifiedActionsRes.body.data.length, 2);
 
-  // Chat middleware blocks unverified, pending, and expired students (403) and allows verified & non-students
+  // Chat middleware blocks unverified and pending students (403) and allows verified (including pass-out) & non-students
   for (const [restricted, expectedCode] of [
     [unverifiedStudent, 'VERIFICATION_REQUIRED'],
     [pendingStudent, 'VERIFICATION_REQUIRED'],
-    [expiredStudent, 'GRADUATION_EXPIRED'],
   ]) {
     const res = createMockRes();
     let nextCalled = false;
@@ -1961,7 +1957,7 @@ test('Post-login Skip/Accept prompt and unverified student browsing, saved-list,
     assert.equal(res.body.code, expectedCode);
   }
 
-  for (const allowed of [legacyVerifiedStudent, companyAccount, { _id: 'adm-1', role: 'admin' }]) {
+  for (const allowed of [expiredStudent, legacyVerifiedStudent, companyAccount, { _id: 'adm-1', role: 'admin' }]) {
     const res = createMockRes();
     let nextCalled = false;
     await requireVerifiedStudentChatAccess(
@@ -2066,8 +2062,8 @@ test('Saved internships header navigation, /student/saved access guard, and save
       graduationYearVerified: true,
     },
   });
-  assert.equal(expiredAccess.status, 'blocked');
-  assert.equal(expiredAccess.expired, true);
+  assert.equal(expiredAccess.status, 'allowed');
+  assert.equal(expiredAccess.expired, false);
 
   // Server 403 gateError blocks access even if local cached user appeared verified
   const serverBlocked = resolveSavedPageAccess({

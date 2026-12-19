@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { X, Plus, Trash2, Upload } from "lucide-react";
 import { uploadService } from "@/services/apiClient";
+import { useDialog } from "@/context/DialogContext";
 import {
   PHONE_COUNTRY_CODES,
   parseProfilePhone,
@@ -67,6 +68,7 @@ const makeForm = (user) => {
 const cleanRows = (items, field) => items.filter((item) => item[field]?.trim());
 
 export default function ProfileEditor({ user, onClose, onSaved, onResumeUploaded }) {
+  const dialog = useDialog();
   const isGraduationYearLocked = Boolean(
     user.graduationYearVerified || user.studentVerificationStatus === "approved"
   );
@@ -81,8 +83,8 @@ export default function ProfileEditor({ user, onClose, onSaved, onResumeUploaded
   const initialValue = useRef(JSON.stringify(makeForm(user)));
   const dirty = JSON.stringify(form) !== initialValue.current;
 
-  const requestClose = () => {
-    if (dirty && !window.confirm("Discard your unsaved profile changes?")) return;
+  const requestClose = async () => {
+    if (dirty && !(await dialog.confirm({ title: "Unsaved Changes", message: "Discard your unsaved profile changes?", confirmLabel: "Discard", tone: "danger" }))) return;
     onClose();
   };
 

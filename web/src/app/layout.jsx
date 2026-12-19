@@ -23,6 +23,7 @@ export const viewport = {
 };
 
 import { SidebarProvider } from "@/context/SidebarContext";
+import { DialogProvider } from "@/context/DialogContext";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import PageMotion from "@/components/PageMotion";
 
@@ -37,9 +38,11 @@ export default function RootLayout({ children }) {
       </head>
       <body className="antialiased text-[#000000] bg-[#F7F9F9] selection:bg-[#4B9C93]/20 selection:text-[#4B9C93]">
         <ServiceWorkerRegister />
-        <SidebarProvider>
-          <PageMotion>{children}</PageMotion>
-        </SidebarProvider>
+        <DialogProvider>
+          <SidebarProvider>
+            <PageMotion>{children}</PageMotion>
+          </SidebarProvider>
+        </DialogProvider>
       </body>
     </html>
   );

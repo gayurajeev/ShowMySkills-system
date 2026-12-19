@@ -23,6 +23,7 @@ import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
 import StudentRoleTag, { resolveStudentRoleTag } from "@/components/StudentRoleTag";
 import { adminService, apiFetch } from "@/services/apiClient";
+import { useDialog } from "@/context/DialogContext";
 import { formatStarCount } from "@/utils/formatStarCount.mjs";
 
 
@@ -262,14 +263,30 @@ function AdminUsersContent() {
   };
 
   async function manage(user, action, value) {
-    const reason = action === 'grant' ? undefined : window.prompt('Reason (10 to 1000 characters)');
-    if (reason === null || !window.confirm(action + ' ' + value + ' for ' + user.email + '?')) return;
+    const reason = action === 'grant'
+      ? undefined
+      : await dialog.prompt({
+          title: 'Reason Required',
+          message: `Provide a reason to ${action} ${value} for ${user.email}.`,
+          placeholder: 'Reason (10 to 1000 characters)',
+          minLength: 10,
+          maxLength: 1000,
+          tone: 'danger',
+        });
+    if (reason === null) return;
+    const confirmed = await dialog.confirm({
+      title: 'Confirm Access Change',
+      message: `${action[0].toUpperCase()}${action.slice(1)} ${value} for ${user.email}?`,
+      confirmLabel: action === 'grant' ? 'Grant Access' : 'Confirm',
+      tone: action === 'grant' ? 'brand' : 'danger',
+    });
+    if (!confirmed) return;
     const status = action === 'set status';
     try {
       await apiFetch('/admin/users/' + user.id + (status ? '/status' : '/roles/' + action),
         'POST',{ confirmed:true, reason, [status ? 'status' : 'role']:value });
       await fetchUsers();
-    } catch (e) { window.alert(e.message); }
+    } catch (e) { await dialog.alert({ title: 'Action Failed', message: e.message, tone: 'danger' }); }
   }
 
   const isStudentTab = activeRole === "student";
@@ -986,6 +1003,7 @@ function AdminUsersContent() {
 }
 
 export default function AdminUsersPage() {
+  const dialog = useDialog();
   return (
     <Suspense
       fallback={

@@ -220,17 +220,8 @@ export function deriveStudentEligibilityFromUser(user, referenceDate = new Date(
   const rawStatus = String(user.studentVerificationStatus || "").trim().toLowerCase();
   const isApproved = user.collegeIdVerified === true || rawStatus === "approved";
   const verificationStatus = isApproved ? "approved" : rawStatus || "not_submitted";
-  const parsedGradYear = Number(user.graduationYear);
-  const hasGradYear =
-    user.graduationYear !== undefined &&
-    user.graduationYear !== null &&
-    user.graduationYear !== "" &&
-    Number.isInteger(parsedGradYear);
-  const graduationExpired =
-    isApproved &&
-    Boolean(user.graduationYearVerified) &&
-    hasGradYear &&
-    parsedGradYear < referenceDate.getFullYear();
+  // All pass-out years remain eligible once verified.
+  const graduationExpired = false;
 
   if (graduationExpired) {
     return {

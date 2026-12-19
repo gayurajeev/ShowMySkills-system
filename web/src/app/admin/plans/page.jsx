@@ -18,10 +18,12 @@ import {
 } from "lucide-react";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
+import { useDialog } from "@/context/DialogContext";
 import { planService, DEFAULT_PLANS } from "@/services/apiClient";
 import { useAuth, getUserRole } from "@/hooks/useAuth";
 
 export default function AdminPlansPage() {
+  const dialog = useDialog();
   const { user, authResolved } = useAuth();
   const [activeAudience, setActiveAudience] = useState("student"); // "student" | "company"
   const [selectedPlanKey, setSelectedPlanKey] = useState("free"); // "free" | "plus" | "pro"
@@ -88,12 +90,14 @@ export default function AdminPlansPage() {
   }, [isDirty]);
 
   // Tab switch handler with unsaved changes prompt
-  const handleAudienceChange = (newAudience) => {
+  const handleAudienceChange = async (newAudience) => {
     if (newAudience === activeAudience) return;
     if (isDirty) {
-      const confirmLeave = window.confirm(
-        "You have unsaved changes on the current plan. Are you sure you want to switch audience without saving?"
-      );
+      const confirmLeave = await dialog.confirm({
+        title: "Unsaved Changes",
+        message: "You have unsaved changes on the current plan. Are you sure you want to switch audience without saving?",
+        confirmLabel: "Switch Audience",
+      });
       if (!confirmLeave) return;
     }
     setActiveAudience(newAudience);
@@ -103,12 +107,14 @@ export default function AdminPlansPage() {
   };
 
   // Plan switch handler with unsaved changes prompt
-  const handlePlanSelect = (newPlanKey) => {
+  const handlePlanSelect = async (newPlanKey) => {
     if (newPlanKey === selectedPlanKey) return;
     if (isDirty) {
-      const confirmLeave = window.confirm(
-        "You have unsaved changes on the current plan. Are you sure you want to switch plan without saving?"
-      );
+      const confirmLeave = await dialog.confirm({
+        title: "Unsaved Changes",
+        message: "You have unsaved changes on the current plan. Are you sure you want to switch plan without saving?",
+        confirmLabel: "Switch Plan",
+      });
       if (!confirmLeave) return;
     }
     setSelectedPlanKey(newPlanKey);
@@ -299,7 +305,7 @@ export default function AdminPlansPage() {
 
   // Reset all plans to defaults handler
   const handleResetDefaults = async () => {
-    if (!window.confirm("Are you sure you want to reset all Student and Company plans to system defaults?")) {
+    if (!(await dialog.confirm({ title: "Reset Plans", message: "Are you sure you want to reset all Student and Company plans to system defaults?", confirmLabel: "Reset Plans", tone: "danger" }))) {
       return;
     }
     setIsLoading(true);

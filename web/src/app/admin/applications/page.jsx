@@ -3,12 +3,14 @@
 import { useState, useEffect } from 'react';
 import DashboardSidebar from '@/components/DashboardSidebar';
 import DashboardHeader from '@/components/DashboardHeader';
+import { useDialog } from '@/context/DialogContext';
 import { apiFetch } from '@/services/apiClient';
 
 const tabs = { ambassador:'Campus Ambassador Applications', admin:'Admin Applications', audit:'Audit Log' };
 const date = value => value ? new Date(value).toLocaleString() : '—';
 const button = 'rounded-xl bg-teal-600 px-4 py-2 font-semibold text-sm text-white hover:bg-teal-700 disabled:opacity-50';
 export default function RoleApplications() {
+  const dialog = useDialog();
   const [role,setRole] = useState('admin');
   const [status,setStatus] = useState('pending');
   const [page,setPage] = useState(1);
@@ -28,8 +30,24 @@ export default function RoleApplications() {
   },[role,status,page,revision,audit]);
 
   async function decide(row,action) {
-    const reason = action === 'reject' ? window.prompt('Reason for rejection (10 to 1000 characters)') : undefined;
-    if (reason === null || !window.confirm(action + ' ' + row.requestedRole + ' access for ' + row.userId.email + '?')) return;
+    const reason = action === 'reject'
+      ? await dialog.prompt({
+          title: 'Rejection Reason',
+          message: `Provide a reason for rejecting ${row.requestedRole} access for ${row.userId.email}.`,
+          placeholder: 'Reason for rejection (10 to 1000 characters)',
+          minLength: 10,
+          maxLength: 1000,
+          tone: 'danger',
+        })
+      : undefined;
+    if (reason === null) return;
+    const confirmed = await dialog.confirm({
+      title: `${action[0].toUpperCase()}${action.slice(1)} Role Application`,
+      message: `${action[0].toUpperCase()}${action.slice(1)} ${row.requestedRole} access for ${row.userId.email}?`,
+      confirmLabel: action[0].toUpperCase() + action.slice(1),
+      tone: action === 'reject' ? 'danger' : 'brand',
+    });
+    if (!confirmed) return;
     setBusy(true);
     try {
       await apiFetch('/admin/role-applications/' + row._id + '/' + action,'POST',{confirmed:true,reason});

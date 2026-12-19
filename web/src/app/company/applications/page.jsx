@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
+import { useDialog } from "@/context/DialogContext";
 import { apiRequest, applicationService, internshipService, authService, uploadService } from "@/services/apiClient";
 import { formatStipend } from "@/lib/internshipDeck";
 
@@ -75,6 +76,7 @@ const DEPARTMENT_TRACK_MAP = {
 };
 
 function CompanyApplicationsContent() {
+  const dialog = useDialog();
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -295,12 +297,12 @@ function CompanyApplicationsContent() {
     if (!file) return;
 
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      alert("Invalid format. Please upload JPEG, PNG, or WebP.");
+      await dialog.alert({ title: "Unsupported File", message: "Invalid format. Please upload JPEG, PNG, or WebP.", tone: "danger" });
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      alert("File exceeds maximum size of 5MB.");
+      await dialog.alert({ title: "File Too Large", message: "File exceeds maximum size of 5MB.", tone: "danger" });
       return;
     }
 
@@ -320,7 +322,7 @@ function CompanyApplicationsContent() {
         throw new Error("No URL returned from upload");
       }
     } catch (err) {
-      alert(err?.message || "Failed to upload image");
+      await dialog.alert({ title: "Upload Failed", message: err?.message || "Failed to upload image", tone: "danger" });
       setPostForm((prev) => ({ ...prev, posterUploading: false }));
     }
   };
@@ -478,7 +480,7 @@ function CompanyApplicationsContent() {
       setSuccessToast(`"${savedInternship.role || payload.role}" posted successfully!`);
       setTimeout(() => setSuccessToast(""), 4000);
     } catch (err) {
-      alert(err.message || "Failed to post internship to database. Please try again.");
+      await dialog.alert({ title: "Failed to Post Internship", message: err.message || "Failed to post internship to database. Please try again.", tone: "danger" });
     } finally {
       setPostingLoading(false);
     }

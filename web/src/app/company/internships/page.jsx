@@ -44,6 +44,7 @@ import {
   validateQuestionEditorList,
   sanitizeQuestionsForSave,
 } from "@/features/applications/applicationQuestionsHelper.mjs";
+import { useDialog } from "@/context/DialogContext";
 
 const PREDEFINED_DEPARTMENTS = [
   "Engineering",
@@ -86,6 +87,7 @@ const parseDuration = (rawDuration) => {
 };
 
 export default function CompanyInternshipsPage() {
+  const dialog = useDialog();
   const [currentUser, setCurrentUser] = useState(null);
   const [internships, setInternships] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -271,7 +273,7 @@ export default function CompanyInternshipsPage() {
   const handleOpenConfirm = (internship, type) => {
     // Prevent opening delete confirmation for an Open/Active posting
     if (type === "delete" && resolveEffectiveInternshipStatus(internship) === "active") {
-      alert("Cannot delete an active internship posting. Please close the posting first.");
+      dialog.alert({ title: "Posting Active", message: "Cannot delete an active internship posting. Please close the posting first.", tone: "danger" });
       return;
     }
 
@@ -315,7 +317,7 @@ export default function CompanyInternshipsPage() {
         deleteConfirmed: false,
       });
     } catch (err) {
-      alert(err?.message || "Failed to update posting status");
+      await dialog.alert({ title: "Update Failed", message: err?.message || "Failed to update posting status", tone: "danger" });
       setConfirmModal((prev) => ({ ...prev, processing: false }));
     }
   };
@@ -326,12 +328,12 @@ export default function CompanyInternshipsPage() {
     if (!internship) return;
 
     if (resolveEffectiveInternshipStatus(internship) === "active") {
-      alert("Cannot delete an active internship posting. Please close the posting first.");
+      await dialog.alert({ title: "Posting Active", message: "Cannot delete an active internship posting. Please close the posting first.", tone: "danger" });
       return;
     }
 
     if (!deleteConfirmed) {
-      alert("Please confirm that you understand candidate application details will be deleted.");
+      await dialog.alert({ title: "Confirmation Required", message: "Please confirm that you understand candidate application details will be deleted.", tone: "info" });
       return;
     }
 
@@ -350,7 +352,7 @@ export default function CompanyInternshipsPage() {
         deleteConfirmed: false,
       });
     } catch (err) {
-      alert(err?.message || "Failed to delete internship posting");
+      await dialog.alert({ title: "Delete Failed", message: err?.message || "Failed to delete internship posting", tone: "danger" });
       setConfirmModal((prev) => ({ ...prev, processing: false }));
     }
   };
@@ -582,12 +584,12 @@ export default function CompanyInternshipsPage() {
     if (!file) return;
 
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      alert("Invalid format. Please upload JPEG, PNG, or WebP.");
+      await dialog.alert({ title: "Unsupported File", message: "Invalid format. Please upload JPEG, PNG, or WebP.", tone: "danger" });
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      alert("File exceeds maximum size of 5MB.");
+      await dialog.alert({ title: "File Too Large", message: "File exceeds maximum size of 5MB.", tone: "danger" });
       return;
     }
 

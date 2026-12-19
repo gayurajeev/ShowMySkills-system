@@ -21,9 +21,11 @@ import {
 } from "lucide-react";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
+import { useDialog } from "@/context/DialogContext";
 import { adminService } from "@/services/apiClient";
 
 export default function AdminDashboardPage() {
+  const dialog = useDialog();
   // Overview metrics state
   const [metrics, setMetrics] = useState({
     activeStudents: 0,
@@ -152,7 +154,7 @@ export default function AdminDashboardPage() {
 
   // Actions: Quick Moderation from Dashboard
   const handleApproveAdminApp = async (appId) => {
-    if (!window.confirm("Approve this Admin application?")) return;
+    if (!(await dialog.confirm({ title: "Approve Admin Application", message: "Approve this Admin application?", confirmLabel: "Approve" }))) return;
     const target = adminApplications.find((a) => (a._id || a.id) === appId);
     setAdminApplications((prev) => prev.filter((a) => (a._id || a.id) !== appId));
     try {
@@ -169,8 +171,15 @@ export default function AdminDashboardPage() {
   };
 
   const handleRejectAdminApp = async (appId) => {
-    const reason = window.prompt("Rejection reason (at least 10 characters)");
-    if (!reason || !window.confirm("Permanently reject this Admin application?")) return;
+    const reason = await dialog.prompt({
+      title: "Reject Admin Application",
+      message: "Enter a reason for rejecting this Admin application.",
+      placeholder: "Rejection reason (at least 10 characters)",
+      minLength: 10,
+      tone: "danger",
+      confirmLabel: "Continue",
+    });
+    if (!reason || !(await dialog.confirm({ title: "Confirm Rejection", message: "Permanently reject this Admin application?", confirmLabel: "Reject", tone: "danger" }))) return;
     const target = adminApplications.find((a) => (a._id || a.id) === appId);
     setAdminApplications((prev) => prev.filter((a) => (a._id || a.id) !== appId));
     try {

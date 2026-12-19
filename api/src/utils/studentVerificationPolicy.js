@@ -163,11 +163,8 @@ export function evaluateStudentEligibility(
   const graduationYearVerified = Boolean(
     user.graduationYearVerified || (verificationStatus === 'approved' && graduationYear !== null)
   );
-  const graduationExpired =
-    verificationStatus === 'approved' &&
-    graduationYearVerified &&
-    graduationYear !== null &&
-    hasGraduationYearPassed(graduationYear, referenceDate);
+  // All pass-out years (e.g. 2020, 2025) remain eligible once verified.
+  const graduationExpired = false;
 
   const effectivePendingActions = Math.max(
     0,

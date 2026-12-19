@@ -318,6 +318,11 @@ const userSchema = new mongoose.Schema(
       min: 0,
       max: 100,
     },
+    starCount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     topPercentile: {
       type: String,
       default: '',

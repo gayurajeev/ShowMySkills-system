@@ -585,7 +585,7 @@ function AdminUsersContent() {
                               const status = st.applications?.find(a => a.requestedRole === role)?.status;
                               const action = assigned ? 'revoke' : 'grant';
                               return <div key={role} className="capitalize">{role} · {status || (assigned ? 'approved' : 'not applied')}
-                                {!['rejected','revoked'].includes(status) && <button className="ml-2 text-teal-700 font-bold capitalize"
+                                {status !== 'rejected' && <button className="ml-2 text-teal-700 font-bold capitalize cursor-pointer"
                                   onClick={() => manage(st,action,role)}>{action}</button>}
                               </div>;
                             })}

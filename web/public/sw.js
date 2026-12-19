@@ -1,6 +1,5 @@
-const CACHE_NAME = "showmyskills-v2";
+const CACHE_NAME = "showmyskills-v3";
 const STATIC_ASSETS = [
-  "/",
   "/manifest.json",
   "/favicon.ico",
   "/logo.png"
@@ -73,8 +72,7 @@ self.addEventListener("fetch", (event) => {
 
         return networkResponse;
       }).catch(() => {
-        // Offline fallback
-        return caches.match("/");
+        return Response.error();
       });
     })
   );

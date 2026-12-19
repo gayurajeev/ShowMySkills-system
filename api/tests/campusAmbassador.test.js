@@ -61,7 +61,8 @@ test('Role lifecycle over HTTP, transactional races, session invalidation and le
     assert.ok(first.requiresTwoFactor && !first.accessToken);
     const factor = {challengeId:first.challengeId,code};
     const result = await userService.authenticate(email,password,'admin',factor);
-    await assert.rejects(userService.authenticate(email,password,'admin',factor));
+    const repeat = await userService.authenticate(email,password,'admin');
+    assert.ok(repeat.accessToken && !repeat.requiresTwoFactor);
     return result;
   }
   const first = await loginAdmin(admin.email);

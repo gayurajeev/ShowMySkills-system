@@ -132,10 +132,10 @@ function ErrorPageContent() {
   const apiUrl = getApiBaseUrl();
 
   return (
-    <div className="min-h-screen bg-[#F7F9F9] text-[#181E29] flex flex-col font-sans selection:bg-[#4B9C93]/20 selection:text-[#4B9C93]">
+    <div className="min-h-screen bg-[#F7F9F9] text-[#181E29] flex flex-col font-sans selection:bg-[#4B9C93]/20 selection:text-[#4B9C93] overflow-x-hidden">
       {/* Top Navbar */}
-      <header className="border-b border-slate-200/80 bg-white/80 backdrop-blur-md sticky top-0 z-30 px-6 py-3.5 sm:px-10">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
+      <header className="border-b border-slate-200/80 bg-white/80 backdrop-blur-md sticky top-0 z-30 px-4 py-3 sm:px-10 sm:py-3.5">
+        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
           <Link href="/" className="flex items-center gap-3 group">
             <img
               src="/logo.png"
@@ -152,11 +152,11 @@ function ErrorPageContent() {
             </div>
           </Link>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={() => runDiagnostics()}
               disabled={loading}
-              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 border border-slate-300/80 transition-all cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-700 border border-slate-300/80 transition-all cursor-pointer disabled:opacity-60 whitespace-nowrap"
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 text-slate-600 ${
@@ -473,8 +473,8 @@ function ErrorPageContent() {
               </div>
 
               <div className="space-y-2">
-                <div className="relative flex items-center justify-between bg-slate-900 text-slate-100 rounded-xl px-4 py-3 font-mono text-xs shadow-inner">
-                  <span>cd api && npm run dev</span>
+                <div className="relative flex items-center justify-between gap-2 bg-slate-900 text-slate-100 rounded-xl px-3 sm:px-4 py-3 font-mono text-xs shadow-inner">
+                  <span className="min-w-0 overflow-x-auto whitespace-nowrap">cd api &amp;&amp; npm run dev</span>
                   <button
                     onClick={() => copyToClipboard("cd api && npm run dev", "start_backend")}
                     className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-sans font-semibold cursor-pointer transition-colors"

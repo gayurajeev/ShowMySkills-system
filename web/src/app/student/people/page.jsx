@@ -801,7 +801,7 @@ export default function StudentPeoplePage({
             </div>
 
             {/* Modal Footer */}
-            <div className="pt-4 border-t border-gray-100 flex items-center justify-between gap-3">
+            <div className="pt-4 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
               {!(currentUserId && String(selectedCandidate.id) === currentUserId) ? (
                 <button
                   type="button"

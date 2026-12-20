@@ -726,7 +726,7 @@ export default function StudentLaunchpadPage() {
                     </div>
 
                     {/* Bottom Row: Skills/Tags + Apply Now */}
-                    <div className="mt-3.5 sm:mt-4 pt-3 sm:pt-4 border-t border-slate-100 flex items-center justify-between gap-2 sm:gap-3">
+                    <div className="mt-3.5 sm:mt-4 pt-3 sm:pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
                       {/* Skills/Tags Pill List */}
                       <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                         {item.skills.map((skill) => (
@@ -937,7 +937,7 @@ export default function StudentLaunchpadPage() {
             </div>
 
             {/* Modal Footer */}
-            <div className="pt-4 border-t border-gray-100 flex items-center justify-between gap-3">
+            <div className="pt-4 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
               <button
                 type="button"
                 onClick={() => {

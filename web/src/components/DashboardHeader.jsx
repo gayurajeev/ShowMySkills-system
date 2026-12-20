@@ -309,7 +309,7 @@ export default function DashboardHeader({
 
               {/* Notification Popover */}
               {showNotifications && (
-                <div className="absolute right-0 top-12 w-80 sm:w-88 bg-white rounded-2xl shadow-xl border border-gray-100 p-4 z-50">
+                <div className="fixed inset-x-3 top-16 sm:inset-x-auto sm:absolute sm:right-0 sm:top-12 sm:w-88 bg-white rounded-2xl shadow-xl border border-gray-100 p-4 z-50">
                   <div className="flex items-center justify-between pb-3 border-b border-gray-100">
                     <span className="font-bold text-sm text-gray-900">Notifications</span>
                     {unreadCount > 0 && (
@@ -539,7 +539,7 @@ export default function DashboardHeader({
 
               {/* Notification Dropdown Panel */}
               {showNotifications && (
-                <div className="absolute right-0 top-11 w-80 sm:w-88 bg-white rounded-2xl shadow-xl border border-gray-100 p-4 z-50">
+                <div className="fixed inset-x-3 top-16 sm:inset-x-auto sm:absolute sm:right-0 sm:top-11 sm:w-88 bg-white rounded-2xl shadow-xl border border-gray-100 p-4 z-50">
                   <div className="flex items-center justify-between pb-3 border-b border-gray-100">
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-sm text-gray-900">Notifications</span>

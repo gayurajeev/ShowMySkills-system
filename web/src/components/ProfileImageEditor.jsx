@@ -193,7 +193,7 @@ export default function ProfileImageEditor({ file, onCancel, onApply }) {
         if (event.target === event.currentTarget && !isPreparing) onCancel();
       }}
     >
-      <div className="w-full max-w-lg overflow-hidden rounded-3xl bg-white shadow-2xl">
+      <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
           <div>
             <h2 id="profile-image-editor-title" className="font-bold text-slate-900">

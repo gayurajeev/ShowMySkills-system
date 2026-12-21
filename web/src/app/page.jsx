@@ -189,7 +189,10 @@ export default function LandingPage() {
 
           {/* Main Brand */}
           <StaggerItem>
-            <div className="inline-flex items-baseline justify-center relative mb-2 sm:mb-2.5">
+            <div className="flex flex-col items-center justify-center mb-2 sm:mb-2.5">
+              <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-[#4B9C93]/25 bg-[#E6F7F3] px-3 py-1 text-[11px] sm:text-xs font-semibold text-[#0F5A51]">
+                Open Source • Apache 2.0
+              </span>
               <span className="text-4xl xs:text-5xl sm:text-5xl md:text-5xl lg:text-[4rem] font-extrabold tracking-tight text-[#4B9C93]">
                 ShowMySkills
               </span>
@@ -236,28 +239,6 @@ export default function LandingPage() {
                 className="cursor-pointer bg-[#4B9C93] hover:bg-[#3d867e] active:scale-95 text-white px-5 sm:px-9 py-2.5 sm:py-3 rounded-full text-sm sm:text-lg font-semibold transition-all shadow-xs whitespace-nowrap"
               >
                 {hasSession ? "My Dashboard" : "Get Started"}
-              </Link>
-            </div>
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] sm:text-xs text-gray-500">
-              <a
-                href="https://github.com/xyphx/ShowMySkills-system"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-semibold text-gray-700 hover:text-[#4B9C93] transition-colors"
-              >
-                GitHub Source
-              </a>
-              <span aria-hidden="true">•</span>
-              <Link href="/about" className="hover:text-[#4B9C93] transition-colors">
-                About
-              </Link>
-              <span aria-hidden="true">•</span>
-              <Link href="/privacy" className="hover:text-[#4B9C93] transition-colors">
-                Privacy
-              </Link>
-              <span aria-hidden="true">•</span>
-              <Link href="/terms" className="hover:text-[#4B9C93] transition-colors">
-                Terms
               </Link>
             </div>
           </StaggerItem>

@@ -968,11 +968,11 @@ test('Full HTTP Express Round-Trip: PUT /api/auth/me -> DB -> GET /api/auth/me p
   assert.equal(withoutListsJson.data.completionPercentage, 100);
   assert.deepEqual(getMissingStudentProfileFields(withoutListsJson.data), []);
 
-  // Missing or non-PDF resume prevents 100% completion
-  storedUser.resumeUrl = '/uploads/resumes/legacy.docx';
-  const legacyResumeReload = await userService.getCurrentUserById(storedUser._id);
-  assert.equal(legacyResumeReload.completionPercentage, 85);
-  assert.deepEqual(getMissingStudentProfileFields(legacyResumeReload), ['Resume']);
+  // Missing resume prevents 100% completion
+  storedUser.resumeUrl = '';
+  const missingResumeReload = await userService.getCurrentUserById(storedUser._id);
+  assert.equal(missingResumeReload.completionPercentage, 85);
+  assert.deepEqual(getMissingStudentProfileFields(missingResumeReload), ['Resume']);
   storedUser.resumeUrl = '/uploads/resumes/student-resume.pdf';
 
   // Trying to modify or clear a verified graduation year must still fail with 403

@@ -100,8 +100,8 @@ test('production calculator scores partial and fully complete student profiles',
   const withoutResume = { ...completeStudent, resumeUrl: '' };
   assert.equal(calculateProfileCompletion(withoutResume), 75);
 
-  const withNonPdfResume = { ...completeStudent, resumeUrl: '/uploads/resumes/legacy-resume.docx' };
-  assert.equal(calculateProfileCompletion(withNonPdfResume), 75);
+  const withAnyResume = { ...completeStudent, resumeUrl: '/uploads/resumes/legacy-resume.docx' };
+  assert.equal(calculateProfileCompletion(withAnyResume), 100);
 
   const withoutSkill = { ...completeStudent, skills: [], primarySkills: [] };
   assert.equal(calculateProfileCompletion(withoutSkill), 80);

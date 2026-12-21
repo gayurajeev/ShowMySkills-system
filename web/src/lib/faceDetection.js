@@ -19,7 +19,7 @@ async function getFaceDetector() {
           delegate: "CPU",
         },
         runningMode: "IMAGE",
-        minDetectionConfidence: 0.65,
+        minDetectionConfidence: 0.3,
       });
     })().catch((err) => {
       detectorPromise = null;
@@ -44,7 +44,7 @@ function evaluateDetections(result) {
   const scores = detections.map((d) => Number(d?.categories?.[0]?.score || 0));
   const maxScore = scores.length > 0 ? Math.max(...scores) : 0;
   return {
-    hasFace: detections.length > 0 && maxScore >= 0.65,
+    hasFace: detections.length > 0 && maxScore >= 0.3,
     faceCount: detections.length,
     maxScore,
   };

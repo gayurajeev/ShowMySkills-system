@@ -265,7 +265,7 @@ test("completion helper reports fields missing under the backend student policy"
   });
   assert.deepEqual(missingOnlySkill, ["At least one skill"]);
 
-  const missingNonPdfResume = getMissingStudentProfileFields({
+  const missingResume = getMissingStudentProfileFields({
     name: "Student",
     headline: "Engineer",
     location: "City",
@@ -275,9 +275,9 @@ test("completion helper reports fields missing under the backend student policy"
     branch: "CS",
     graduationYear: 2027,
     skills: [{ name: "JavaScript" }],
-    resumeUrl: "/uploads/resumes/legacy-resume.docx",
+    resumeUrl: "",
   });
-  assert.deepEqual(missingNonPdfResume, ["Resume"]);
+  assert.deepEqual(missingResume, ["Resume"]);
 
   // Projects, certifications, achievements, and optional profile fields (bio, openToWorkMessage, portfolioUrl, githubUrl, linkedinUrl, interests) are not required for 100%
   const requiredOnlyStudent = {

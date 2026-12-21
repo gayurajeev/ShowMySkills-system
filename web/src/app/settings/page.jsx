@@ -350,8 +350,10 @@ export default function SettingsPage() {
   const roleConfig = getSettingsConfigForRole(effectiveRole || "student");
 
   const hasStudentPhone = Boolean(String(profile.phoneNumber || "").trim());
-  const hasStudentResume = /\.pdf(?:$|[?#])/i.test(String(profile.resumeUrl || "").trim());
-  const hasStudentPhoto = Boolean(String(profile.profileIcon || "").trim()) && authUser?.profilePhotoFaceVerified !== false;
+  const hasStudentResume = Boolean(String(profile.resumeUrl || "").trim());
+  const hasStudentPhoto =
+    Boolean(String(profile.profileIcon || "").trim()) &&
+    authUser?.profilePhotoFaceVerified !== false;
   const liveStudentProfile = {
     name: profile.name,
     username: profile.username,
@@ -530,10 +532,14 @@ export default function SettingsPage() {
   };
 
   useEffect(() => {
+    const needsGoogleFaceCheck =
+      authUser?.profilePhotoFaceVerified === false ||
+      (/googleusercontent\.com/i.test(String(profile.profileIcon || "")) &&
+        authUser?.profilePhotoFaceVerified !== true);
     if (
       effectiveRole !== "student" ||
       !authUser ||
-      authUser.profilePhotoFaceVerified !== false ||
+      !needsGoogleFaceCheck ||
       !profile.profileIcon
     ) {
       return;

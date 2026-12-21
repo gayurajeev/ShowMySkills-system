@@ -1009,8 +1009,8 @@ function CompanyApplicationsContent() {
 
           {/* ──── Post New Internship Modal ──── */}
           {showPostModal && (
-            <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-2xs flex items-start sm:items-center justify-center p-4 overflow-y-auto">
-              <div className="bg-white rounded-3xl max-w-xl w-full p-5 sm:p-8 shadow-2xl border border-gray-100 relative my-4 sm:my-8 animate-in fade-in zoom-in-95">
+            <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-2xs flex items-center justify-center p-3 sm:p-4">
+              <div className="bg-white rounded-2xl sm:rounded-3xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-8 shadow-2xl border border-gray-100 relative animate-in fade-in zoom-in-95">
                 <button
                   type="button"
                   onClick={handleClosePostModal}

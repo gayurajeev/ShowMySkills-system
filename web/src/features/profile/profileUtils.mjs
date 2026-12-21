@@ -11,6 +11,8 @@ const hasInterests = (profile = {}) =>
   Array.isArray(profile.interests) && profile.interests.some(hasText);
 const hasVerifiedProfilePhoto = (profile = {}) =>
   hasText(profile.profileIcon) && profile.profilePhotoFaceVerified !== false;
+const hasResume = (profile = {}) =>
+  hasText(profile.resumeUrl) || hasText(profile.resumeFileId);
 
 /**
  * Compute SVG circular progress ring geometry and clamped percentage.
@@ -159,7 +161,7 @@ export function calculateStudentProfileCompletion(profile = {}) {
     [5, Number(profile.graduationYear) > 0],
     [5, hasText(profile.experienceLevel)],
     [15, hasVerifiedProfilePhoto(profile)],
-    [15, isPdfResumeCandidate(profile.resumeUrl)],
+    [15, hasResume(profile)],
   ];
   const total = criteria.reduce((score, [weight, complete]) => score + (complete ? weight : 0), 0);
   return Math.max(0, Math.min(100, Math.round(total)));
@@ -240,7 +242,7 @@ export function getMissingStudentProfileFields(profile = {}) {
   requireField(Number(profile.graduationYear) > 0, "Graduation year");
   requireField(hasText(profile.experienceLevel), "Experience level");
   requireField(hasVerifiedProfilePhoto(profile), "Profile photo");
-  requireField(isPdfResumeCandidate(profile.resumeUrl), "Resume");
+  requireField(hasResume(profile), "Resume");
 
   return missing;
 }

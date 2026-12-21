@@ -889,6 +889,51 @@ export const supportService = {
   },
 };
 
+async function compressPosterIfNeeded(file, maxBytes = 850 * 1024) {
+  if (
+    typeof window === "undefined" ||
+    !(file instanceof File) ||
+    file.size <= maxBytes ||
+    !/^image\/(jpeg|png|webp)$/i.test(file.type)
+  ) {
+    return file;
+  }
+  try {
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = reject;
+        el.src = objectUrl;
+      });
+      const maxDim = 1600;
+      const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round((img.width || 1) * scale));
+      canvas.height = Math.max(1, Math.round((img.height || 1) * scale));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return file;
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+      for (const quality of [0.85, 0.72, 0.6]) {
+        const blob = await new Promise((resolve) =>
+          canvas.toBlob(resolve, "image/webp", quality)
+        );
+        if (blob && (blob.size <= maxBytes || quality === 0.6)) {
+          const baseName = (file.name || "poster").replace(/\.[^.]+$/, "");
+          return new File([blob], `${baseName}.webp`, { type: "image/webp" });
+        }
+      }
+      return file;
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  } catch {
+    return file;
+  }
+}
+
 export const uploadService = {
   uploadAvatar: async (file) => {
     const formData = new FormData();
@@ -914,8 +959,9 @@ export const uploadService = {
   },
 
   uploadInternshipPoster: async (file) => {
+    const uploadable = await compressPosterIfNeeded(file);
     const formData = new FormData();
-    formData.append("file", file);
+    formData.append("file", uploadable);
     return apiRequest("/upload/internship-poster", "POST", formData);
   },
 

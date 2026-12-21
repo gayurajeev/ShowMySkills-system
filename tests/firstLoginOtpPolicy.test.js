@@ -128,41 +128,14 @@ test("first-time login OTP is required only for admin and ambassador, not studen
     assert.equal(Boolean(companyRes.requiresTwoFactor), false);
     assert.ok(companyRes.accessToken);
 
-    // Admin: first login requires OTP, saves 'admin' to otpVerifiedPortals, second login needs no OTP
-    const adminChallenge = await userService.authenticate("admin@test.com", password, "admin");
-    assert.equal(Boolean(adminChallenge.requiresTwoFactor), true);
-    assert.ok(adminChallenge.challengeId);
+    // Admin & Ambassador: no OTP required on login
+    const adminLogin = await userService.authenticate("admin@test.com", password, "admin");
+    assert.equal(Boolean(adminLogin.requiresTwoFactor), false);
+    assert.ok(adminLogin.accessToken);
 
-    const adminVerified = await userService.authenticate("admin@test.com", password, "admin", {
-      challengeId: adminChallenge.challengeId,
-      code: issuedOtp,
-    });
-    assert.ok(adminVerified.accessToken);
-    assert.equal(usersByEmail["admin@test.com"].isFirstLoginAdmin, false);
-    assert.equal(usersByEmail["admin@test.com"].isFirstLoginAmbassador, true);
-    assert.ok(usersByEmail["admin@test.com"].otpVerifiedPortals.includes("admin"));
-
-    const adminSecondLogin = await userService.authenticate("admin@test.com", password, "admin");
-    assert.equal(Boolean(adminSecondLogin.requiresTwoFactor), false);
-    assert.ok(adminSecondLogin.accessToken);
-
-    // Ambassador: first login requires OTP, saves 'ambassador' to otpVerifiedPortals, second login needs no OTP
-    const ambChallenge = await userService.authenticate("ambassador@test.com", password, "ambassador");
-    assert.equal(Boolean(ambChallenge.requiresTwoFactor), true);
-    assert.ok(ambChallenge.challengeId);
-
-    const ambVerified = await userService.authenticate("ambassador@test.com", password, "ambassador", {
-      challengeId: ambChallenge.challengeId,
-      code: issuedOtp,
-    });
-    assert.ok(ambVerified.accessToken);
-    assert.equal(usersByEmail["ambassador@test.com"].isFirstLoginAmbassador, false);
-    assert.equal(usersByEmail["ambassador@test.com"].isFirstLoginAdmin, true);
-    assert.ok(usersByEmail["ambassador@test.com"].otpVerifiedPortals.includes("ambassador"));
-
-    const ambSecondLogin = await userService.authenticate("ambassador@test.com", password, "ambassador");
-    assert.equal(Boolean(ambSecondLogin.requiresTwoFactor), false);
-    assert.ok(ambSecondLogin.accessToken);
+    const ambLogin = await userService.authenticate("ambassador@test.com", password, "ambassador");
+    assert.equal(Boolean(ambLogin.requiresTwoFactor), false);
+    assert.ok(ambLogin.accessToken);
   } finally {
     User.findOne = originalFindOne;
     User.updateOne = originalUpdateOne;

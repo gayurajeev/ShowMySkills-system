@@ -189,9 +189,6 @@ export default function LandingPage() {
 
           {/* Main Brand */}
           <StaggerItem>
-            <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-[#4B9C93]/25 bg-[#E6F7F3] px-3 py-1 text-[11px] sm:text-xs font-semibold text-[#0F5A51]">
-              <span>Open Source • MIT License</span>
-            </div>
             <div className="inline-flex items-baseline justify-center relative mb-2 sm:mb-2.5">
               <span className="text-4xl xs:text-5xl sm:text-5xl md:text-5xl lg:text-[4rem] font-extrabold tracking-tight text-[#4B9C93]">
                 ShowMySkills
@@ -211,7 +208,7 @@ export default function LandingPage() {
           {/* Value Proposition Description */}
           <StaggerItem>
             <p className="text-xs sm:text-sm md:text-[15.5px] text-gray-600 max-w-[700px] mx-auto mb-5 sm:mb-7 leading-relaxed font-normal px-2">
-              Showcase your skills, explore internship opportunities, connect directly with talented people, and get discovered by companies. Free &amp; open source under MIT—contribute or self-host on{" "}
+              Showcase your skills, explore internship opportunities, connect directly with talented people, and get discovered by companies. Free &amp; open source under Apache License 2.0—contribute or self-host on{" "}
               <a
                 href="https://github.com/xyphx/ShowMySkills-system"
                 target="_blank"

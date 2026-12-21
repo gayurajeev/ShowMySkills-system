@@ -1088,7 +1088,13 @@ function AdminUsersContent() {
                           {typeof detailModalUser.completionPercentage === "number"
                             ? ` · Profile ${detailModalUser.completionPercentage}% complete`
                             : ""}
-                          {!detailModalUser.profileIcon ? " · No profile photo" : ""}
+                          {!detailModalUser.profileIcon
+                            ? " · No profile photo"
+                            : detailModalUser.profilePhotoFaceVerified === false ||
+                              (/googleusercontent\.com/i.test(String(detailModalUser.profileIcon)) &&
+                                detailModalUser.profilePhotoFaceVerified !== true)
+                            ? " · Unverified profile photo"
+                            : ""}
                         </p>
                       )}
                       {typeof detailModalUser.completionPercentage === "number" &&

@@ -9,8 +9,17 @@ const hasStudentSkill = (profile = {}) =>
   (Array.isArray(profile.primarySkills) && profile.primarySkills.some(hasText));
 const hasInterests = (profile = {}) =>
   Array.isArray(profile.interests) && profile.interests.some(hasText);
-const hasVerifiedProfilePhoto = (profile = {}) =>
-  hasText(profile.profileIcon) && profile.profilePhotoFaceVerified !== false;
+const isGoogleAvatarUrl = (url = "") =>
+  typeof url === "string" && /googleusercontent\.com/i.test(url);
+
+const hasVerifiedProfilePhoto = (profile = {}) => {
+  if (!hasText(profile.profileIcon)) return false;
+  if (profile.profilePhotoFaceVerified === false) return false;
+  if (isGoogleAvatarUrl(profile.profileIcon) && profile.profilePhotoFaceVerified !== true) {
+    return false;
+  }
+  return true;
+};
 const hasResume = (profile = {}) =>
   hasText(profile.resumeUrl) || hasText(profile.resumeFileId);
 

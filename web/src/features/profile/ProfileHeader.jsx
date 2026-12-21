@@ -1,8 +1,10 @@
 
 "use client";
 
-import { BadgeCheck, Pencil, Download, Upload } from "lucide-react";
+import { useState } from "react";
+import { BadgeCheck, Pencil, Download, Upload, Share2, Check } from "lucide-react";
 import StudentRoleTag from "@/components/StudentRoleTag";
+import { sharePortfolio } from "@/features/profile/profileUtils.mjs";
 
 export default function ProfileHeader({
   data,
@@ -11,6 +13,20 @@ export default function ProfileHeader({
   onDownloadResume,
   downloadingResume = false,
 }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleShare = async () => {
+    const res = await sharePortfolio({
+      username: data?.username,
+      id: data?.id,
+      name: data?.name,
+    });
+    if (res?.shared && res.method === "clipboard") {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    }
+  };
+
   return (
     <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
       <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
@@ -70,6 +86,15 @@ export default function ProfileHeader({
 
         {/* Action Buttons */}
         <div className="flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={handleShare}
+            className="inline-flex items-center gap-2 rounded-lg border border-[#4B9C93]/40 bg-[#E6F7F3] px-4 py-2 text-sm font-medium text-[#0F5A51] hover:bg-[#d2f2ea] cursor-pointer transition-colors"
+          >
+            {copied ? <Check size={16} /> : <Share2 size={16} />}
+            {copied ? "Link Copied!" : "Share Portfolio"}
+          </button>
+
           <button
             type="button"
             onClick={onEdit}

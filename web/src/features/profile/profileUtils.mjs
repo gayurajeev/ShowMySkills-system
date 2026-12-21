@@ -176,6 +176,8 @@ export function formatProfileData(user) {
       : user.completionPercentage ?? 0;
 
   return {
+    id: user._id || user.id || "",
+    username: cleanText(user.username),
     name: user.name || "Student Candidate",
     email: user.email || "",
     role: user.roleTag || user.tag || "Student",
@@ -476,4 +478,46 @@ export function validateAndFormatProfilePhone(countryCode, rawPhoneNumber) {
     value: formatted,
     error: "",
   };
+}
+
+export function getPortfolioShareUrl({ username, id } = {}) {
+  const origin =
+    typeof window !== "undefined" && window.location?.origin
+      ? window.location.origin
+      : "https://showmyskills.xyphx.com";
+  const cleanUsername = String(username || "").trim().replace(/^@+/, "");
+  if (cleanUsername) {
+    return `${origin}/@${encodeURIComponent(cleanUsername)}`;
+  }
+  const cleanId = String(id || "").trim();
+  if (cleanId) {
+    return `${origin}/people/profile?id=${encodeURIComponent(cleanId)}`;
+  }
+  return `${origin}/profile`;
+}
+
+export async function sharePortfolio({ username, id, name } = {}) {
+  const url = getPortfolioShareUrl({ username, id });
+  if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+    try {
+      await navigator.share({
+        title: `${name || "Student"} — ShowMySkills Portfolio`,
+        url,
+      });
+      return { shared: true, method: "native", url };
+    } catch (err) {
+      if (err?.name === "AbortError") {
+        return { shared: false, method: "cancelled", url };
+      }
+    }
+  }
+  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(url);
+      return { shared: true, method: "clipboard", url };
+    } catch {
+      // ignore clipboard failures
+    }
+  }
+  return { shared: false, method: "none", url };
 }

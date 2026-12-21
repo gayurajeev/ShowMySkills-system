@@ -31,6 +31,7 @@ import StudentRoleTag, {
   STUDENT_ROLE_TAGS,
   resolveStudentRoleTag,
 } from "@/components/StudentRoleTag";
+import { sharePortfolio } from "@/features/profile/profileUtils.mjs";
 import { useAuth } from "@/hooks/useAuth";
 import { bookmarkService, peopleService, tokenStorage } from "@/services/apiClient";
 import { formatStarCount } from "@/utils/formatStarCount.mjs";
@@ -632,8 +633,31 @@ export default function StudentPeoplePage({
                         </button>
                       </div>
 
-                      {/* Chat & View Portfolio Buttons */}
+                      {/* Chat, Share & View Portfolio Buttons */}
                       <div className="flex items-center gap-2 self-end sm:self-auto shrink-0 w-full sm:w-auto">
+                        <button
+                          type="button"
+                          aria-label={`Share ${candidate.name} portfolio`}
+                          title="Share Portfolio"
+                          onClick={async (event) => {
+                            event.stopPropagation();
+                            const res = await sharePortfolio({
+                              username: candidate.username,
+                              id: candidate.id,
+                              name: candidate.name,
+                            });
+                            if (res?.shared) {
+                              showToast(
+                                res.method === "clipboard"
+                                  ? `Copied ${candidate.name}'s portfolio link!`
+                                  : `Shared ${candidate.name}'s portfolio!`
+                              );
+                            }
+                          }}
+                          className="p-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 text-gray-600 hover:text-[#0F5A51] transition-colors cursor-pointer shrink-0"
+                        >
+                          <Share2 className="w-3.5 h-3.5" />
+                        </button>
                         {!isOwnProfile && (
                           <Link
                             href={`${chatPath}?user=${candidate.id}&name=${encodeURIComponent(candidate.name)}`}

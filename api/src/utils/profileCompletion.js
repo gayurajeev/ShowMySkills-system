@@ -107,3 +107,27 @@ export const calculateProfileCompletion = (profile = {}) => {
     [15, hasResume(profile)],
   ]);
 };
+
+export async function syncStudentCompletionScores(UserModel) {
+  const students = await UserModel.find({ role: 'student' })
+    .select(
+      'role name username headline email phone location college course branch graduationYear experienceLevel profileIcon profilePhotoFaceVerified resumeUrl resumeFileId completionPercentage'
+    )
+    .lean();
+  const updates = [];
+  for (const student of students) {
+    const score = calculateProfileCompletion(student);
+    if (Number(student.completionPercentage) !== score) {
+      updates.push({
+        updateOne: {
+          filter: { _id: student._id },
+          update: { $set: { completionPercentage: score } },
+        },
+      });
+    }
+  }
+  if (updates.length > 0 && typeof UserModel.bulkWrite === 'function') {
+    await UserModel.bulkWrite(updates);
+  }
+  return updates.length;
+}

@@ -120,9 +120,40 @@ function PublicPortfolio() {
               <section className="bg-white rounded-2xl border border-gray-100 p-6">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex items-start gap-4">
-                    {profile.profileIcon && (
-                      <img src={profile.profileIcon} alt={profile.name || ""} className="w-16 h-16 rounded-xl object-cover shrink-0 border border-gray-100" />
-                    )}
+                    <div className="flex flex-col items-center gap-2 shrink-0">
+                      {profile.profileIcon && (
+                        <img src={profile.profileIcon} alt={profile.name || ""} className="w-16 h-16 rounded-xl object-cover shrink-0 border border-gray-100" />
+                      )}
+                      {isOwnProfile ? (
+                        <span
+                          title="Total stars"
+                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-[#CCFBF1] text-[#0D9488] text-xs font-bold shrink-0"
+                        >
+                          <Star className="w-3.5 h-3.5 fill-[#5CA59D] text-[#5CA59D]" />
+                          <span className="tabular-nums">{formatStarCount(starCount)}</span>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={handleToggleStar}
+                          disabled={starBusy}
+                          aria-label={isStarred ? "Remove star" : "Give star to profile"}
+                          title={isStarred ? "Starred — click to remove" : "Give a star"}
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg border text-xs font-bold shadow-xs transition-all cursor-pointer shrink-0 ${
+                            isStarred
+                              ? "border-amber-400 bg-amber-400 text-white"
+                              : "border-gray-200 bg-white hover:bg-amber-50 hover:border-amber-300 text-gray-800"
+                          }`}
+                        >
+                          <Star
+                            className={`w-3.5 h-3.5 ${
+                              isStarred ? "fill-white text-white" : "fill-amber-400 text-amber-400"
+                            }`}
+                          />
+                          <span className="tabular-nums">{formatStarCount(starCount)}</span>
+                        </button>
+                      )}
+                    </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <h2 className="text-xl font-bold text-gray-900">{profile.name}</h2>
@@ -175,35 +206,6 @@ function PublicPortfolio() {
                         {copied ? <Check className="w-4 h-4 text-gray-900" /> : <Share2 className="w-4 h-4 text-gray-900" />}
                       </button>
                     </div>
-                    {isOwnProfile ? (
-                      <span
-                        title="Total stars"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#CCFBF1] text-[#0D9488] text-xs font-bold shrink-0"
-                      >
-                        <Star className="w-3.5 h-3.5 fill-[#5CA59D] text-[#5CA59D]" />
-                        <span className="tabular-nums">{formatStarCount(starCount)}</span>
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={handleToggleStar}
-                        disabled={starBusy}
-                        aria-label={isStarred ? "Remove star" : "Give star to profile"}
-                        title={isStarred ? "Starred — click to remove" : "Give a star"}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold shadow-xs transition-all cursor-pointer shrink-0 ${
-                          isStarred
-                            ? "border-amber-400 bg-amber-400 text-white"
-                            : "border-gray-200 bg-white hover:bg-amber-50 hover:border-amber-300 text-gray-800"
-                        }`}
-                      >
-                        <Star
-                          className={`w-3.5 h-3.5 ${
-                            isStarred ? "fill-white text-white" : "fill-amber-400 text-amber-400"
-                          }`}
-                        />
-                        <span className="tabular-nums">{formatStarCount(starCount)}</span>
-                      </button>
-                    )}
                   </div>
                 </div>
               </section>

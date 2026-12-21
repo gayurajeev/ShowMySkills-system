@@ -66,13 +66,12 @@ function PublicPortfolio() {
                       <div className="flex items-center gap-2 flex-wrap">
                         <h2 className="text-xl font-bold text-gray-900">{profile.name}</h2>
                         {profile.isIdentityVerified && (
-                          <span
-                            title="Verified Student"
-                            className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-bold text-emerald-700"
-                          >
-                            <BadgeCheck className="w-3.5 h-3.5 text-emerald-600" />
-                            <span>Verified</span>
-                          </span>
+                          <BadgeCheck
+                            size={20}
+                            className="text-blue-600 shrink-0"
+                            aria-label="Verified"
+                            title="Verified"
+                          />
                         )}
                         {profile.username && (
                           <span className="text-xs font-semibold text-[#0D9488] bg-[#CCFBF1]/70 px-2.5 py-0.5 rounded-full">

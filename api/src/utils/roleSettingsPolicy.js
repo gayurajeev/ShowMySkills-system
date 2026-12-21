@@ -101,6 +101,7 @@ export const ROLE_PROFILE_ALLOWED_FIELDS = {
     'achievements',
     'resumeUrl',
     'resumeFileId',
+    'profilePhotoFaceVerified',
     'portfolioUrl',
     'githubUrl',
     'github',

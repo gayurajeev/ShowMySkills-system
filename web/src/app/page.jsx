@@ -69,6 +69,7 @@ export default function LandingPage() {
             <span className="flex items-center gap-1 text-xs font-semibold text-white">
               <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
               <span className="tabular-nums font-bold text-xs">{starCount}</span>
+              <span className="text-[10px] font-semibold text-white/85">OSS</span>
             </span>
           </a>
         </div>
@@ -173,7 +174,7 @@ export default function LandingPage() {
         {/* Hero Center Text Content */}
         <StaggerContainer
           stagger={0.09}
-          className="relative z-20 max-w-3xl mx-auto px-2 sm:px-4 text-center flex flex-col items-center my-auto"
+          className="relative z-20 max-w-3xl mx-auto px-2 sm:px-4 pb-28 sm:pb-0 text-center flex flex-col items-center my-auto"
         >
           {/* Logo above ShowMySkills - visible on mobile only */}
           <StaggerItem>
@@ -188,6 +189,9 @@ export default function LandingPage() {
 
           {/* Main Brand */}
           <StaggerItem>
+            <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-[#4B9C93]/25 bg-[#E6F7F3] px-3 py-1 text-[11px] sm:text-xs font-semibold text-[#0F5A51]">
+              <span>Open Source • MIT License</span>
+            </div>
             <div className="inline-flex items-baseline justify-center relative mb-2 sm:mb-2.5">
               <span className="text-4xl xs:text-5xl sm:text-5xl md:text-5xl lg:text-[4rem] font-extrabold tracking-tight text-[#4B9C93]">
                 ShowMySkills
@@ -207,25 +211,56 @@ export default function LandingPage() {
           {/* Value Proposition Description */}
           <StaggerItem>
             <p className="text-xs sm:text-sm md:text-[15.5px] text-gray-600 max-w-[700px] mx-auto mb-5 sm:mb-7 leading-relaxed font-normal px-2">
-              Showcase your skills, explore internship opportunities, connect directly with talented people, and get discovered by companies. Everything you need to take your career forward, in one open platform.
+              Showcase your skills, explore internship opportunities, connect directly with talented people, and get discovered by companies. Free &amp; open source under MIT—contribute or self-host on{" "}
+              <a
+                href="https://github.com/xyphx/ShowMySkills-system"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-[#4B9C93] hover:underline"
+              >
+                GitHub
+              </a>
+              .
             </p>
           </StaggerItem>
 
           {/* Call to Action Buttons */}
           <StaggerItem>
-            <div className="flex flex-row items-center justify-center gap-3.5 sm:gap-5">
+            <div className="flex flex-row flex-wrap items-center justify-center gap-3 sm:gap-5">
               <Link
                 href="/about"
-                className="cursor-pointer bg-white hover:bg-slate-50 active:scale-95 text-[#181E29] border border-gray-900 px-7 sm:px-11 py-2.5 sm:py-3 rounded-full text-sm sm:text-lg font-semibold transition-all shadow-xs"
+                className="cursor-pointer bg-white hover:bg-slate-50 active:scale-95 text-[#181E29] border border-gray-900 px-5 sm:px-11 py-2.5 sm:py-3 rounded-full text-sm sm:text-lg font-semibold transition-all shadow-xs whitespace-nowrap"
               >
                 More
               </Link>
               <Link
                 href={hasSession ? accountPath : internshipsPath}
                 id="landing-get-started-btn"
-                className="cursor-pointer bg-[#4B9C93] hover:bg-[#3d867e] active:scale-95 text-white px-6 sm:px-9 py-2.5 sm:py-3 rounded-full text-sm sm:text-lg font-semibold transition-all shadow-xs"
+                className="cursor-pointer bg-[#4B9C93] hover:bg-[#3d867e] active:scale-95 text-white px-5 sm:px-9 py-2.5 sm:py-3 rounded-full text-sm sm:text-lg font-semibold transition-all shadow-xs whitespace-nowrap"
               >
                 {hasSession ? "My Dashboard" : "Get Started"}
+              </Link>
+            </div>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] sm:text-xs text-gray-500">
+              <a
+                href="https://github.com/xyphx/ShowMySkills-system"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-gray-700 hover:text-[#4B9C93] transition-colors"
+              >
+                GitHub Source
+              </a>
+              <span aria-hidden="true">•</span>
+              <Link href="/about" className="hover:text-[#4B9C93] transition-colors">
+                About
+              </Link>
+              <span aria-hidden="true">•</span>
+              <Link href="/privacy" className="hover:text-[#4B9C93] transition-colors">
+                Privacy
+              </Link>
+              <span aria-hidden="true">•</span>
+              <Link href="/terms" className="hover:text-[#4B9C93] transition-colors">
+                Terms
               </Link>
             </div>
           </StaggerItem>
@@ -242,7 +277,7 @@ export default function LandingPage() {
             <img
               src="/LandingPage/coder.png"
               alt="Developer coding at desk"
-              className="w-52 xs:w-60 sm:w-64 md:w-72 lg:w-80 object-contain drop-shadow-xs"
+              className="w-32 sm:w-64 md:w-72 lg:w-80 object-contain drop-shadow-xs"
             />
           </ParallaxFloat>
         </motion.div>
@@ -258,7 +293,7 @@ export default function LandingPage() {
             <img
               src="/LandingPage/ideaman.png"
               alt="Creative idea generator"
-              className="h-44 xs:h-52 sm:h-74 md:h-84 lg:h-[390px] xl:h-[420px] max-h-[38vh] sm:max-h-[50vh] w-auto object-contain drop-shadow-xs"
+              className="h-28 sm:h-74 md:h-84 lg:h-[390px] xl:h-[420px] max-h-[30vh] sm:max-h-[50vh] w-auto object-contain drop-shadow-xs"
             />
           </ParallaxFloat>
         </motion.div>

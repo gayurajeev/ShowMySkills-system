@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Cropper from "react-easy-crop";
 import "react-easy-crop/react-easy-crop.css";
 import { RotateCcw, X, ZoomIn } from "lucide-react";
+import { detectHumanFaceInFile } from "@/lib/faceDetection";
 
 function createImage(url) {
   return new Promise((resolve, reject) => {
@@ -165,6 +166,13 @@ export default function ProfileImageEditor({ file, onCancel, onApply }) {
         rotation,
         file
       );
+      const faceCheck = await detectHumanFaceInFile(croppedFile);
+      if (!faceCheck.hasFace) {
+        setError(
+          "Please upload a clear photo of yourself (a human face is required). Non-human or fake images are not allowed."
+        );
+        return;
+      }
       await onApply(croppedFile);
     } catch (applyError) {
       setError(applyError?.message || "Could not prepare the cropped image.");
@@ -185,7 +193,7 @@ export default function ProfileImageEditor({ file, onCancel, onApply }) {
         if (event.target === event.currentTarget && !isPreparing) onCancel();
       }}
     >
-      <div className="w-full max-w-lg overflow-hidden rounded-3xl bg-white shadow-2xl">
+      <div className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
           <div>
             <h2 id="profile-image-editor-title" className="font-bold text-slate-900">

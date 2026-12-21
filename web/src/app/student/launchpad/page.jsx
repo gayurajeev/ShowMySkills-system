@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
+import Link from "next/link";
 import {
   Search,
   SlidersHorizontal,
@@ -19,11 +20,21 @@ import {
   Globe,
   Briefcase,
   Clock,
+  Lock,
 } from "lucide-react";
 
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
 import { launchpadService } from "@/services/apiClient";
+import { useAuth } from "@/hooks/useAuth";
+import { calculateStudentProfileCompletion } from "@/features/profile/profileUtils.mjs";
+import {
+  LAUNCHPAD_DISCIPLINES,
+  LAUNCHPAD_DURATIONS,
+  LAUNCHPAD_STIPEND_TYPES,
+  LAUNCHPAD_WORK_MODES,
+  matchesLaunchpadFilters,
+} from "@/features/launchpad/launchpadFilters.mjs";
 
 // Reusable Company Logo Component
 function CompanyLogo({ logoType, companyName = "" }) {
@@ -124,7 +135,11 @@ export default function StudentLaunchpadPage() {
   const [internships, setInternships] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedRoleType, setSelectedRoleType] = useState("all");
+  const [selectedDisciplines, setSelectedDisciplines] = useState([]);
+  const [selectedWorkModes, setSelectedWorkModes] = useState([]);
+  const [selectedStipends, setSelectedStipends] = useState([]);
+  const [selectedDurations, setSelectedDurations] = useState([]);
+  const [disciplineSearch, setDisciplineSearch] = useState("");
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [bookmarkedIds, setBookmarkedIds] = useState(new Set());
   const [selectedInternship, setSelectedInternship] = useState(null);
@@ -173,7 +188,10 @@ export default function StudentLaunchpadPage() {
           oneLiner: item.oneLiner,
           location: item.location || "",
           stipend: item.stipend || "",
+          stipendType: item.stipendType || "",
           duration: item.duration || "",
+          disciplines: Array.isArray(item.disciplines) ? item.disciplines : [],
+          workMode: item.workMode || "",
           clicks: item.clicks || (item.clickCount != null ? `${item.clickCount} clicks` : ""),
           logoType: item.logoType || "generic",
           applyUrl: item.applyUrl,
@@ -212,24 +230,68 @@ export default function StudentLaunchpadPage() {
     });
   };
 
-  // Filter internships based on search query & filters
+  const { user, authResolved } = useAuth();
+
+  const isLaunchpadUnlocked = useMemo(() => {
+    if (!authResolved) return true;
+    if (!user) return false;
+    const role = String(user.role || "").trim().toLowerCase();
+    if (role !== "student") return true;
+    const hasProfileDetails = Boolean(
+      "name" in user || "college" in user || "course" in user || "skills" in user || "resumeUrl" in user
+    );
+    const pct = hasProfileDetails
+      ? calculateStudentProfileCompletion(user)
+      : Number(user.completionPercentage || 0);
+    return pct >= 100;
+  }, [authResolved, user]);
+
+  const toggleFilterValue = (setter, value) => {
+    setter((prev) =>
+      prev.includes(value) ? prev.filter((item) => item !== value) : [...prev, value]
+    );
+  };
+
+  const resetAllFilters = () => {
+    setSearchQuery("");
+    setSelectedDisciplines([]);
+    setSelectedWorkModes([]);
+    setSelectedStipends([]);
+    setSelectedDurations([]);
+    setDisciplineSearch("");
+  };
+
+  const activeFilterCount =
+    selectedDisciplines.length +
+    selectedWorkModes.length +
+    selectedStipends.length +
+    selectedDurations.length;
+
+  const visibleDisciplines = useMemo(() => {
+    const q = disciplineSearch.trim().toLowerCase();
+    if (!q) return LAUNCHPAD_DISCIPLINES;
+    return LAUNCHPAD_DISCIPLINES.filter((d) => d.toLowerCase().includes(q));
+  }, [disciplineSearch]);
+
+  // Filter internships based on search query & tick-mark filters
   const filteredInternships = useMemo(() => {
-    return internships.filter((item) => {
-      if (selectedRoleType !== "all" && !item.position.toLowerCase().includes(selectedRoleType.toLowerCase())) {
-        return false;
-      }
-      if (!searchQuery.trim()) return true;
-      const q = searchQuery.toLowerCase();
-      return (
-        item.position.toLowerCase().includes(q) ||
-        item.company.toLowerCase().includes(q) ||
-        item.oneLiner.toLowerCase().includes(q) ||
-        item.location.toLowerCase().includes(q) ||
-        item.stipend.toLowerCase().includes(q) ||
-        item.allSkills.some((s) => s.toLowerCase().includes(q))
-      );
-    });
-  }, [internships, searchQuery, selectedRoleType]);
+    return internships.filter((item) =>
+      matchesLaunchpadFilters(item, {
+        searchQuery,
+        disciplines: selectedDisciplines,
+        workModes: selectedWorkModes,
+        stipendTypes: selectedStipends,
+        durations: selectedDurations,
+      })
+    );
+  }, [
+    internships,
+    searchQuery,
+    selectedDisciplines,
+    selectedWorkModes,
+    selectedStipends,
+    selectedDurations,
+  ]);
 
   return (
     <div className="min-h-screen bg-[#F7F9F9] flex">
@@ -283,11 +345,16 @@ export default function StudentLaunchpadPage() {
                 type="button"
                 onClick={() => setShowFilterModal(!showFilterModal)}
                 aria-label="Filter internships"
-                className={`w-11 h-11 sm:w-16 sm:h-16 rounded-full border-2 border-[#E5E6E5] bg-white flex items-center justify-center shrink-0 cursor-pointer shadow-xs hover:border-[#4B9C93] hover:bg-[#F8FAFC] transition-all ${
-                  showFilterModal || selectedRoleType !== "all" ? "border-[#4B9C93] ring-2 ring-[#4B9C93]/20" : ""
+                className={`relative w-11 h-11 sm:w-16 sm:h-16 rounded-full border-2 border-[#E5E6E5] bg-white flex items-center justify-center shrink-0 cursor-pointer shadow-xs hover:border-[#4B9C93] hover:bg-[#F8FAFC] transition-all ${
+                  showFilterModal || activeFilterCount > 0 ? "border-[#4B9C93] ring-2 ring-[#4B9C93]/20" : ""
                 }`}
               >
                 <SlidersHorizontal className="w-4 h-4 sm:w-6 sm:h-6 text-[#292D32]" strokeWidth={2} />
+                {activeFilterCount > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-[#4B9C93] text-white text-[10px] font-bold flex items-center justify-center">
+                    {activeFilterCount}
+                  </span>
+                )}
               </button>
 
               {/* Filter Dropdown Popover / Modal on Mobile */}
@@ -298,7 +365,7 @@ export default function StudentLaunchpadPage() {
                     className="fixed inset-0 bg-black/40 backdrop-blur-xs z-40 sm:hidden"
                     onClick={() => setShowFilterModal(false)}
                   />
-                  <div className="fixed sm:absolute inset-x-4 top-24 sm:inset-x-auto sm:right-0 sm:top-18 w-auto sm:w-80 bg-white rounded-2xl shadow-2xl border border-gray-100 p-5 z-50 animate-in fade-in zoom-in-95">
+                  <div className="fixed sm:absolute inset-x-4 top-20 sm:inset-x-auto sm:right-0 sm:top-18 w-auto sm:w-96 max-h-[80vh] overflow-y-auto bg-white rounded-2xl shadow-2xl border border-gray-100 p-5 z-50 animate-in fade-in zoom-in-95">
                     <div className="flex items-center justify-between pb-3 border-b border-gray-100">
                       <h4 className="text-sm font-bold text-gray-900">Filter Internships</h4>
                       <button
@@ -310,33 +377,146 @@ export default function StudentLaunchpadPage() {
                       </button>
                     </div>
 
-                    <div className="py-4 space-y-4">
-                      {/* Domain Filter */}
+                    <div className="py-4 space-y-5">
+                      {/* Engineering Discipline Tick-Mark Filter (Searchable) */}
                       <div>
-                        <label className="text-xs font-semibold text-gray-700 block mb-1.5">
-                          Domain / Track
+                        <label className="text-xs font-semibold text-gray-700 block mb-2">
+                          Engineering Discipline
                         </label>
-                        <select
-                          value={selectedRoleType}
-                          onChange={(e) => setSelectedRoleType(e.target.value)}
-                          className="w-full text-xs bg-slate-50 border border-gray-200 rounded-xl px-3 py-2 text-gray-800 focus:outline-none focus:border-[#4B9C93]"
-                        >
-                          <option value="all">All Disciplines</option>
-                          <option value="Software">Software Engineering (SWE/SDE)</option>
-                          <option value="Analytics">Consulting & Analytics (VCA)</option>
-                          <option value="Frontend">Frontend & Frameworks</option>
-                          <option value="Database">Database Systems</option>
-                        </select>
+                        <div className="relative mb-2">
+                          <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                          <input
+                            type="text"
+                            value={disciplineSearch}
+                            onChange={(e) => setDisciplineSearch(e.target.value)}
+                            placeholder="Search disciplines..."
+                            className="w-full pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-gray-200 rounded-xl text-gray-800 placeholder:text-gray-400 focus:outline-none focus:border-[#4B9C93]"
+                          />
+                        </div>
+                        <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                          {visibleDisciplines.length === 0 ? (
+                            <p className="text-xs text-gray-400 py-1">No matching disciplines</p>
+                          ) : (
+                            visibleDisciplines.map((discipline) => {
+                              const checked = selectedDisciplines.includes(discipline);
+                              return (
+                                <label
+                                  key={discipline}
+                                  className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl text-xs cursor-pointer transition-colors ${
+                                    checked
+                                      ? "bg-[#E6F7F3] text-[#0F5A51] font-semibold"
+                                      : "hover:bg-slate-50 text-gray-700"
+                                  }`}
+                                >
+                                  <input
+                                    type="checkbox"
+                                    checked={checked}
+                                    onChange={() => toggleFilterValue(setSelectedDisciplines, discipline)}
+                                    className="w-4 h-4 rounded accent-[#4B9C93] cursor-pointer"
+                                  />
+                                  <span>{discipline}</span>
+                                </label>
+                              );
+                            })
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Work Mode */}
+                      <div>
+                        <label className="text-xs font-semibold text-gray-700 block mb-2">
+                          Work Mode
+                        </label>
+                        <div className="flex flex-wrap gap-2">
+                          {LAUNCHPAD_WORK_MODES.map((mode) => {
+                            const checked = selectedWorkModes.includes(mode);
+                            return (
+                              <label
+                                key={mode}
+                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs cursor-pointer transition-colors ${
+                                  checked
+                                    ? "bg-[#E6F7F3] border-[#4B9C93] text-[#0F5A51] font-semibold"
+                                    : "bg-slate-50 border-gray-200 text-gray-700 hover:border-gray-300"
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => toggleFilterValue(setSelectedWorkModes, mode)}
+                                  className="w-3.5 h-3.5 rounded accent-[#4B9C93] cursor-pointer"
+                                />
+                                <span>{mode}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Stipend Type */}
+                      <div>
+                        <label className="text-xs font-semibold text-gray-700 block mb-2">
+                          Stipend
+                        </label>
+                        <div className="flex flex-wrap gap-2">
+                          {LAUNCHPAD_STIPEND_TYPES.map((type) => {
+                            const checked = selectedStipends.includes(type);
+                            return (
+                              <label
+                                key={type}
+                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs cursor-pointer transition-colors ${
+                                  checked
+                                    ? "bg-[#E6F7F3] border-[#4B9C93] text-[#0F5A51] font-semibold"
+                                    : "bg-slate-50 border-gray-200 text-gray-700 hover:border-gray-300"
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => toggleFilterValue(setSelectedStipends, type)}
+                                  className="w-3.5 h-3.5 rounded accent-[#4B9C93] cursor-pointer"
+                                />
+                                <span>{type}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Duration */}
+                      <div>
+                        <label className="text-xs font-semibold text-gray-700 block mb-2">
+                          Duration
+                        </label>
+                        <div className="grid grid-cols-2 gap-2">
+                          {LAUNCHPAD_DURATIONS.map((dur) => {
+                            const checked = selectedDurations.includes(dur);
+                            return (
+                              <label
+                                key={dur}
+                                className={`flex items-center gap-2 px-2.5 py-1.5 rounded-xl border text-xs cursor-pointer transition-colors ${
+                                  checked
+                                    ? "bg-[#E6F7F3] border-[#4B9C93] text-[#0F5A51] font-semibold"
+                                    : "bg-slate-50 border-gray-200 text-gray-700 hover:border-gray-300"
+                                }`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => toggleFilterValue(setSelectedDurations, dur)}
+                                  className="w-3.5 h-3.5 rounded accent-[#4B9C93] cursor-pointer"
+                                />
+                                <span>{dur}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
                       </div>
                     </div>
 
                     <div className="pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
                       <button
                         type="button"
-                        onClick={() => {
-                          setSelectedRoleType("all");
-                          setSearchQuery("");
-                        }}
+                        onClick={resetAllFilters}
                         className="text-xs font-semibold text-gray-500 hover:text-gray-800 px-3 py-1.5 cursor-pointer"
                       >
                         Reset
@@ -356,7 +536,7 @@ export default function StudentLaunchpadPage() {
           </div>
 
           {/* Active filter pills */}
-          {(selectedRoleType !== "all" || searchQuery) && (
+          {(activeFilterCount > 0 || searchQuery) && (
             <div className="flex flex-wrap items-center gap-2 mt-3">
               <span className="text-xs text-gray-500 font-medium">Active filters:</span>
               {searchQuery && (
@@ -367,20 +547,53 @@ export default function StudentLaunchpadPage() {
                   </button>
                 </span>
               )}
-              {selectedRoleType !== "all" && (
-                <span className="inline-flex items-center gap-1 text-xs bg-[#CCFBF1] text-[#0D9488] font-medium px-2.5 py-1 rounded-full">
-                  Domain: {selectedRoleType}
-                  <button onClick={() => setSelectedRoleType("all")} className="hover:text-red-500">
+              {selectedDisciplines.map((d) => (
+                <span
+                  key={`pill-disc-${d}`}
+                  className="inline-flex items-center gap-1 text-xs bg-[#CCFBF1] text-[#0D9488] font-medium px-2.5 py-1 rounded-full"
+                >
+                  {d}
+                  <button onClick={() => toggleFilterValue(setSelectedDisciplines, d)} className="hover:text-red-500">
                     <X className="w-3 h-3" />
                   </button>
                 </span>
-              )}
+              ))}
+              {selectedWorkModes.map((m) => (
+                <span
+                  key={`pill-mode-${m}`}
+                  className="inline-flex items-center gap-1 text-xs bg-[#CCFBF1] text-[#0D9488] font-medium px-2.5 py-1 rounded-full"
+                >
+                  {m}
+                  <button onClick={() => toggleFilterValue(setSelectedWorkModes, m)} className="hover:text-red-500">
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              ))}
+              {selectedStipends.map((s) => (
+                <span
+                  key={`pill-stip-${s}`}
+                  className="inline-flex items-center gap-1 text-xs bg-[#CCFBF1] text-[#0D9488] font-medium px-2.5 py-1 rounded-full"
+                >
+                  {s}
+                  <button onClick={() => toggleFilterValue(setSelectedStipends, s)} className="hover:text-red-500">
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              ))}
+              {selectedDurations.map((dur) => (
+                <span
+                  key={`pill-dur-${dur}`}
+                  className="inline-flex items-center gap-1 text-xs bg-[#CCFBF1] text-[#0D9488] font-medium px-2.5 py-1 rounded-full"
+                >
+                  {dur}
+                  <button onClick={() => toggleFilterValue(setSelectedDurations, dur)} className="hover:text-red-500">
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              ))}
               <button
                 type="button"
-                onClick={() => {
-                  setSearchQuery("");
-                  setSelectedRoleType("all");
-                }}
+                onClick={resetAllFilters}
                 className="text-xs text-[#4B9C93] hover:underline font-semibold ml-2"
               >
                 Clear all
@@ -425,18 +638,19 @@ export default function StudentLaunchpadPage() {
               </p>
               <button
                 type="button"
-                onClick={() => {
-                  setSearchQuery("");
-                  setSelectedRoleType("all");
-                }}
+                onClick={resetAllFilters}
                 className="px-5 py-2.5 bg-[#4B9C93] text-white text-xs font-semibold rounded-xl hover:bg-[#3d837b] transition-colors"
               >
                 Reset Search Filters
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 lg:gap-6">
-              {filteredInternships.slice(0, visibleCount).map((item) => {
+            <>
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-5 lg:gap-6">
+                {(isLaunchpadUnlocked
+                  ? filteredInternships.slice(0, visibleCount)
+                  : filteredInternships.slice(0, 3)
+                ).map((item) => {
                 const isBookmarked = bookmarkedIds.has(item.id);
 
                 return (
@@ -512,7 +726,7 @@ export default function StudentLaunchpadPage() {
                     </div>
 
                     {/* Bottom Row: Skills/Tags + Apply Now */}
-                    <div className="mt-3.5 sm:mt-4 pt-3 sm:pt-4 border-t border-slate-100 flex items-center justify-between gap-2 sm:gap-3">
+                    <div className="mt-3.5 sm:mt-4 pt-3 sm:pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
                       {/* Skills/Tags Pill List */}
                       <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                         {item.skills.map((skill) => (
@@ -540,11 +754,64 @@ export default function StudentLaunchpadPage() {
                   </div>
                 );
               })}
-            </div>
+              </div>
+
+              {!isLaunchpadUnlocked && filteredInternships.length > 3 && (
+                <div className="relative mt-6">
+                  <div
+                    aria-hidden="true"
+                    className="grid grid-cols-1 xl:grid-cols-2 gap-5 lg:gap-6 blur-sm pointer-events-none select-none opacity-65"
+                  >
+                    {filteredInternships.slice(3, 7).map((item) => (
+                      <div
+                        key={`locked-${item.id}`}
+                        className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-6 flex flex-col justify-between"
+                      >
+                        <div className="flex items-start gap-4">
+                          <CompanyLogo logoType={item.logoType} companyName={item.company} />
+                          <div className="flex-1 min-w-0 space-y-1.5">
+                            <h3 className="text-base sm:text-[18px] font-semibold text-[#0F172A] truncate">
+                              {item.position}
+                            </h3>
+                            <p className="text-xs font-semibold text-[#4B9C93]">{item.company}</p>
+                            <p className="text-xs text-[#202121] line-clamp-1">{item.oneLiner}</p>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="absolute inset-0 flex items-center justify-center p-4">
+                    <div className="max-w-md w-full rounded-3xl bg-white/95 backdrop-blur-xs border border-[#E2E8F0] shadow-xl p-6 sm:p-7 text-center space-y-3.5">
+                      <div className="w-12 h-12 rounded-2xl bg-[#E6F7F3] text-[#4B9C93] mx-auto flex items-center justify-center border border-[#4B9C93]/20">
+                        <Lock className="w-5 h-5" />
+                      </div>
+                      <h3 className="text-base sm:text-lg font-bold text-slate-900">
+                        {user
+                          ? "Complete 100% Profile to Unlock All"
+                          : "Sign In & Complete Profile to Unlock All"}
+                      </h3>
+                      <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                        {user
+                          ? "Only the latest 3 Launchpad opportunities are shown until your student profile reaches 100% completion."
+                          : "Sign in and complete 100% of your student profile to view all Launchpad opportunities."}
+                      </p>
+                      <Link
+                        href={user ? "/settings" : "/login"}
+                        className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#4B9C93] hover:bg-[#3d867e] text-white text-xs sm:text-sm font-semibold transition-colors shadow-xs"
+                      >
+                        <span>{user ? "Complete Profile in Settings" : "Sign In"}</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </>
           )}
 
           {/* ──── Lazy Loading Indicator ──── */}
-          {visibleCount < filteredInternships.length && (
+          {isLaunchpadUnlocked && visibleCount < filteredInternships.length && (
             <div className="flex justify-center items-center py-8">
               <button
                 type="button"
@@ -670,7 +937,7 @@ export default function StudentLaunchpadPage() {
             </div>
 
             {/* Modal Footer */}
-            <div className="pt-4 border-t border-gray-100 flex items-center justify-between gap-3">
+            <div className="pt-4 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
               <button
                 type="button"
                 onClick={() => {

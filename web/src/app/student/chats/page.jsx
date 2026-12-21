@@ -207,6 +207,9 @@ function ChatsContent() {
     (authResolved && authUser?.role === "student" && !studentEligibility?.canUseChats);
 
   if (isChatRestricted) {
+    const profileIncomplete =
+      chatGateError?.code === "PROFILE_INCOMPLETE" ||
+      studentEligibility?.blockCode === "PROFILE_INCOMPLETE";
     const expired = chatGateError?.code === "GRADUATION_EXPIRED" || Boolean(studentEligibility?.graduationExpired);
     return (
       <div className="flex-1 flex items-center justify-center p-6 sm:p-10">
@@ -221,20 +224,24 @@ function ChatsContent() {
           </div>
           <div className="space-y-1.5">
             <h2 className="text-lg sm:text-xl font-bold text-gray-900">
-              {expired ? "Graduation Eligibility Expired" : "Verification Required for Student Chats"}
+              {profileIncomplete
+                ? "Complete 100% Profile for Student Chats"
+                : expired
+                ? "Graduation Eligibility Expired"
+                : "Verification Required for Student Chats"}
             </h2>
             <p className="text-xs sm:text-sm text-gray-600 leading-relaxed">
-              {expired
-                ? chatGateError?.message || studentEligibility?.blockMessage || "Your student graduation eligibility period has ended."
+              {profileIncomplete || expired
+                ? chatGateError?.message || studentEligibility?.blockMessage
                 : "Student profile verification is required before opening direct chats or messaging recruiters and peers. Meanwhile, you can continue browsing all open internships."}
             </p>
           </div>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-2">
             <Link
-              href="/verification"
+              href={profileIncomplete ? "/settings" : "/verification"}
               className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F4C45] hover:bg-[#135D54] px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-xs transition-colors"
             >
-              <span>Verify Profile</span>
+              <span>{profileIncomplete ? "Complete Profile" : "Verify Profile"}</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
             <Link

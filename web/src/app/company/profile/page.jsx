@@ -332,7 +332,7 @@ export default function CompanyProfilePage() {
     <div className="min-h-screen bg-[#F7F9F9] flex">
       <DashboardSidebar />
 
-      <div className="flex-1 md:ml-[220px] ml-0 flex flex-col min-h-screen relative">
+      <div className="flex-1 md:ml-[220px] ml-0 flex flex-col min-h-screen relative min-w-0 overflow-x-hidden">
         <DashboardHeader
           title="Company Profile"
           subtitle="Manage your public organization persona, culture showcase, and internship offerings"

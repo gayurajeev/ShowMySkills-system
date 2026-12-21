@@ -214,7 +214,7 @@ export default function ForgotPasswordPage() {
           {/* Step 2: OTP Verification Form */}
           {step === 2 && (
             <form onSubmit={handleVerifyOtp} className="space-y-5">
-              <div className="flex justify-center gap-2 sm:gap-3" onPaste={handleOtpPaste}>
+              <div className="flex justify-center gap-1.5 sm:gap-3" onPaste={handleOtpPaste}>
                 {otp.map((digit, idx) => (
                   <input
                     key={idx}
@@ -225,7 +225,7 @@ export default function ForgotPasswordPage() {
                     value={digit}
                     onChange={(e) => handleOtpChange(idx, e.target.value)}
                     onKeyDown={(e) => handleOtpKeyDown(idx, e)}
-                    className="w-11 h-12 sm:w-12 sm:h-13 text-center font-mono text-lg font-bold rounded-lg border border-[#DADADA] bg-[#F9FAFB] text-[#1F2937] focus:border-[#4B9C93] focus:bg-white focus:outline-none transition-all"
+                    className="w-9 h-11 sm:w-12 sm:h-13 text-center font-mono text-base sm:text-lg font-bold rounded-lg border border-[#DADADA] bg-[#F9FAFB] text-[#1F2937] focus:border-[#4B9C93] focus:bg-white focus:outline-none transition-all"
                   />
                 ))}
               </div>

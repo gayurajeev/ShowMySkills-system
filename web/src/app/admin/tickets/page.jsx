@@ -339,7 +339,7 @@ export default function AdminTicketsPage() {
             {/* Split View Layout: Ticket List & Ticket Details */}
             <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[580px]">
               {/* Left Column: Ticket List (5 cols) */}
-              <div className="lg:col-span-5 border-r border-gray-100 overflow-y-auto max-h-[750px]">
+              <div className="lg:col-span-5 border-b lg:border-b-0 lg:border-r border-gray-100 overflow-y-auto max-h-[300px] lg:max-h-[750px]">
                 {loading ? (
                   <div className="p-8 text-center text-xs text-gray-400">Loading tickets...</div>
                 ) : filteredTickets.length === 0 ? (

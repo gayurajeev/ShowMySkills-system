@@ -331,7 +331,7 @@ export default function VerificationPage() {
     <div className="min-h-screen bg-[#F7F9F9] flex">
       <DashboardSidebar />
 
-      <div className="flex-1 md:ml-[220px] ml-0 flex flex-col min-h-screen">
+      <div className="flex-1 md:ml-[220px] ml-0 flex flex-col min-h-screen min-w-0 overflow-x-hidden">
         <DashboardHeader
           title="Verification Centre"
           subtitle="Verify your student identity card to unlock full internship discovery and applications"

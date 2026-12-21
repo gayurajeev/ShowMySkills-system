@@ -677,7 +677,9 @@ test('Student Profile Save & Reload: skills, projects, certifications, achieveme
   let storedUser = {
     _id: 'stu-persist-1',
     name: 'Dev Student',
+    username: 'devstudent',
     email: 'dev@uni.edu',
+    phone: '+91 9876543210',
     role: 'student',
     profileIcon: '/uploads/avatars/dev.png',
     resumeUrl: '/uploads/resumes/dev.pdf',
@@ -729,7 +731,7 @@ test('Student Profile Save & Reload: skills, projects, certifications, achieveme
     gradYear: '2027',
     experienceLevel: 'Internship Experience',
     phone: '+91 9876543210',
-    bio: '',
+    bio: 'Passionate backend student developer',
     openToWorkMessage: '',
     portfolioUrl: '',
     github: '',
@@ -793,7 +795,9 @@ test('Full HTTP Express Round-Trip: PUT /api/auth/me -> DB -> GET /api/auth/me p
   const storedUser = new User({ accountType:'individual',roles:['student'],
     role: 'student',
     name: 'Initial Student',
+    username: 'initialstudent',
     email: 'roundtrip.student@example.com',
+    phone: '+91 9876543210',
     password: 'HashedPassword123!',
     college: 'Model Engineering College',
     graduationYear: 2027,
@@ -940,15 +944,13 @@ test('Full HTTP Express Round-Trip: PUT /api/auth/me -> DB -> GET /api/auth/me p
   });
   assert.deepEqual(reloaded, afterSave);
 
-  // Student with valid PDF resume + at least one skill reaches 100% WITHOUT projects, certifications, or achievements
+  // Student with all required fields + valid PDF resume + at least one skill reaches 100% WITHOUT projects, certifications, or achievements
   const withoutOptionalListsPayload = buildProfileUpdatePayload('student', {
     ...formState,
-    bio: '',
     openToWorkMessage: '',
     portfolioUrl: '',
     github: '',
     linkedin: '',
-    interests: '',
     projects: [],
     certifications: [],
     achievements: [],
@@ -966,7 +968,7 @@ test('Full HTTP Express Round-Trip: PUT /api/auth/me -> DB -> GET /api/auth/me p
   // Missing or non-PDF resume prevents 100% completion
   storedUser.resumeUrl = '/uploads/resumes/legacy.docx';
   const legacyResumeReload = await userService.getCurrentUserById(storedUser._id);
-  assert.equal(legacyResumeReload.completionPercentage, 75);
+  assert.equal(legacyResumeReload.completionPercentage, 85);
   assert.deepEqual(getMissingStudentProfileFields(legacyResumeReload), ['Resume']);
   storedUser.resumeUrl = '/uploads/resumes/student-resume.pdf';
 

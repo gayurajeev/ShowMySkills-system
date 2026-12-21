@@ -31,7 +31,7 @@ export default function AboutPage() {
   return (
     <div className="min-h-screen bg-[#4B9C93] flex flex-col font-sans selection:text-white">
       {/* ──── Top Public Header Bar ──── */}
-      <header className="w-full px-4 sm:px-8 md:px-12 py-4 sm:py-5 flex items-center justify-between z-20">
+      <header className="w-full px-3 sm:px-8 md:px-12 py-4 sm:py-5 flex flex-wrap items-center justify-between gap-2 z-20">
         <Link href="/" className="flex items-center gap-2.5">
           <img
             src="/logo.png"

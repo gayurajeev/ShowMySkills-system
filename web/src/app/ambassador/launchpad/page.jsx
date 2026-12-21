@@ -20,6 +20,12 @@ import DashboardHeader from "@/components/DashboardHeader";
 import { useDialog } from "@/context/DialogContext";
 import { useAuth } from "@/hooks/useAuth";
 import { switchPortal, launchpadService, internshipService } from "@/services/apiClient";
+import {
+  LAUNCHPAD_DISCIPLINES,
+  LAUNCHPAD_DURATIONS,
+  LAUNCHPAD_STIPEND_TYPES,
+  LAUNCHPAD_WORK_MODES,
+} from "@/features/launchpad/launchpadFilters.mjs";
 
 const EMPTY_LAUNCHPAD_FORM = {
   position: "",
@@ -28,6 +34,9 @@ const EMPTY_LAUNCHPAD_FORM = {
   location: "",
   stipend: "",
   duration: "",
+  disciplines: [],
+  workMode: "Remote",
+  stipendType: "Paid",
   batchYear: "",
   applyUrl: "",
   skills: "",
@@ -120,6 +129,9 @@ export default function AmbassadorLaunchpadPage() {
       location: item.location || "",
       stipend: item.stipend || "",
       duration: item.duration || "",
+      disciplines: Array.isArray(item.disciplines) ? item.disciplines : [],
+      workMode: item.workMode || "Remote",
+      stipendType: item.stipendType || "Paid",
       batchYear: item.batchYear || "",
       applyUrl: item.applyUrl || "",
       skills: Array.isArray(item.skills) ? item.skills.join(", ") : "",
@@ -552,6 +564,78 @@ export default function AmbassadorLaunchpadPage() {
                     placeholder="2026, 2027"
                     className="w-full h-10 px-3 rounded-xl border border-gray-200 text-sm"
                   />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">Work Mode</label>
+                  <select
+                    value={launchpadForm.workMode}
+                    onChange={(e) => setLaunchpadForm({ ...launchpadForm, workMode: e.target.value })}
+                    className="w-full h-10 px-3 rounded-xl border border-gray-200 text-sm bg-white"
+                  >
+                    {LAUNCHPAD_WORK_MODES.map((mode) => (
+                      <option key={mode} value={mode}>{mode}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">Stipend Type</label>
+                  <select
+                    value={launchpadForm.stipendType}
+                    onChange={(e) => setLaunchpadForm({ ...launchpadForm, stipendType: e.target.value })}
+                    className="w-full h-10 px-3 rounded-xl border border-gray-200 text-sm bg-white"
+                  >
+                    {LAUNCHPAD_STIPEND_TYPES.map((type) => (
+                      <option key={type} value={type}>{type}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">Duration</label>
+                  <select
+                    value={launchpadForm.duration}
+                    onChange={(e) => setLaunchpadForm({ ...launchpadForm, duration: e.target.value })}
+                    className="w-full h-10 px-3 rounded-xl border border-gray-200 text-sm bg-white"
+                  >
+                    <option value="">Select duration</option>
+                    {LAUNCHPAD_DURATIONS.map((dur) => (
+                      <option key={dur} value={dur}>{dur}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                  Engineering Disciplines (tick all that apply)
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 rounded-xl border border-gray-200 p-3 bg-slate-50">
+                  {LAUNCHPAD_DISCIPLINES.map((discipline) => {
+                    const checked = launchpadForm.disciplines.includes(discipline);
+                    return (
+                      <label
+                        key={discipline}
+                        className="flex items-center gap-2 text-xs font-medium text-gray-700 cursor-pointer"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => {
+                            setLaunchpadForm((prev) => ({
+                              ...prev,
+                              disciplines: checked
+                                ? prev.disciplines.filter((d) => d !== discipline)
+                                : [...prev.disciplines, discipline],
+                            }));
+                          }}
+                          className="w-4 h-4 rounded accent-[#4B9C93] cursor-pointer"
+                        />
+                        <span>{discipline}</span>
+                      </label>
+                    );
+                  })}
                 </div>
               </div>
 

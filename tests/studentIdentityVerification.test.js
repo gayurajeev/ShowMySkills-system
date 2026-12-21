@@ -2016,7 +2016,7 @@ test('Post-login Skip/Accept prompt and unverified student browsing, saved-list,
   assert(!chatsSource.includes('studentEligibility.canUseChats'));
   assert.equal(deriveStudentEligibilityFromUser(null), null);
   assert(chatsSource.includes('data-testid="student-chats-verification-gate"'));
-  assert(chatsSource.includes('href="/verification"'));
+  assert(chatsSource.includes('"/verification"'));
   assert(chatsSource.includes('href="/student/internships"'));
 });
 

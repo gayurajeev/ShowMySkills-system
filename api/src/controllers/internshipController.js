@@ -12,7 +12,10 @@ import Application from '../models/Application.js';
 import Notification from '../models/Notification.js';
 import User from '../models/User.js';
 import { isVerifiedCampusAmbassador } from '../utils/ambassadorAuth.js';
-import { evaluateStudentEligibility } from '../utils/studentVerificationPolicy.js';
+import {
+  STUDENT_ELIGIBILITY_USER_SELECT,
+  evaluateStudentEligibility,
+} from '../utils/studentVerificationPolicy.js';
 import mongoose from 'mongoose';
 import {
   applyEffectiveInternshipStatus,
@@ -50,9 +53,7 @@ export const internshipDetails = async (req, res, next) => {
 
     const actorRole = String(req.user.role || '').trim().toLowerCase();
     if (actorRole === 'student') {
-      const student = await User.findById(req.user.id).select(
-        'role graduationYear graduationYearVerified collegeIdVerified studentVerificationStatus pendingVerificationActionCount collegeIdDocument collegeIdDocumentFileId'
-      );
+      const student = await User.findById(req.user.id).select(STUDENT_ELIGIBILITY_USER_SELECT);
       if (!student) {
         return res.status(404).json({ success: false, message: 'Student account not found' });
       }

@@ -1,4 +1,8 @@
 import { VERIFICATION_REMINDER_DESCRIPTION } from "../verification/reminderModalUtils.mjs";
+import {
+  calculateStudentProfileCompletion,
+  getMissingStudentProfileFields,
+} from "../profile/profileUtils.mjs";
 
 export function getDiscoveryViewState({
   loading,
@@ -238,6 +242,42 @@ export function deriveStudentEligibilityFromUser(user, referenceDate = new Date(
       discoveryBlockCode: "GRADUATION_EXPIRED",
       blockMessage:
         "Your confirmed graduation year has passed. Contact support or request an admin review to update it.",
+    };
+  }
+
+  const hasProfileDetails = Boolean(
+    "name" in user ||
+      "college" in user ||
+      "course" in user ||
+      "branch" in user ||
+      "skills" in user ||
+      "resumeUrl" in user
+  );
+  const completionPercentage = hasProfileDetails
+    ? calculateStudentProfileCompletion(user)
+    : typeof user.completionPercentage === "number"
+    ? user.completionPercentage
+    : 100;
+  const missingFields = hasProfileDetails ? getMissingStudentProfileFields(user) : [];
+  const profileComplete = completionPercentage >= 100 && missingFields.length === 0;
+
+  if (isApproved && !profileComplete) {
+    const preview = missingFields.slice(0, 4).join(", ");
+    const suffix = missingFields.length > 4 ? ", and more" : "";
+    const missingText = preview ? ` Missing: ${preview}${suffix}.` : "";
+    return {
+      role: "student",
+      verificationStatus,
+      isVerified: true,
+      graduationExpired: false,
+      canOpenDetails: false,
+      canSaveInternships: false,
+      canViewSavedInternships: false,
+      canUseChats: false,
+      canSwipeDiscover: true,
+      blockCode: "PROFILE_INCOMPLETE",
+      discoveryBlockCode: "PROFILE_INCOMPLETE",
+      blockMessage: `Complete your student profile to 100% in Settings to unlock full internship details, applying, and chat (currently ${completionPercentage}%).${missingText}`,
     };
   }
 

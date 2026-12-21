@@ -29,6 +29,18 @@ const launchpadItemSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    disciplines: {
+      type: [String],
+      default: [],
+    },
+    workMode: {
+      type: String,
+      default: '',
+    },
+    stipendType: {
+      type: String,
+      default: '',
+    },
     clicks: {
       type: String,
       default: '0 clicks',

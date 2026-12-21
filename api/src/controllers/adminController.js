@@ -1753,7 +1753,7 @@ export const adminController = {
         }
       }
 
-      for (const boolField of ['emailVerified', 'collegeIdVerified', 'graduationYearVerified']) {
+      for (const boolField of ['emailVerified', 'collegeIdVerified', 'graduationYearVerified', 'profilePhotoFaceVerified']) {
         if (boolField in body && typeof body[boolField] === 'boolean') {
           user[boolField] = body[boolField];
         }

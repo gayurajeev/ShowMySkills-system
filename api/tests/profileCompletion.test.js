@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import User from '../src/models/User.js';
 import { OtpVerification } from '../src/models/OtpVerification.js';
 import { userService, calculateProfileCompletion } from '../src/services/userService.js';
+import { getMissingCompanyProfileFields } from '../src/utils/profileCompletion.js';
 import { uploadController } from '../src/controllers/uploadController.js';
 import { emailService } from '../src/services/emailService.js';
 
@@ -110,16 +111,35 @@ test('production calculator scores partial and fully complete student profiles',
 test('production calculator uses role-specific company and college profile fields', () => {
   const companyProfile = {
     role: 'company',
-    name: 'Acme',
-    location: 'Bengaluru',
+    name: 'XyphX',
+    email: 'admin@xyphx.com',
+    phone: '+91 9876543210',
+    location: 'Bengaluru, India',
     companyProfile: {
-      companyName: 'Acme', tagline: 'Build better', aboutCompany: 'We build tools.',
-      logo: 'https://example.com/logo.png', establishedYear: 2015, industryType: 'Software',
-      companySize: '51-200', website: 'https://example.com', linkedin: 'https://linkedin.com/acme',
-      awards: [{ name: 'Best Product' }],
+      companyName: 'XyphX',
+      tagline: 'Building products that move people forward.',
+      aboutCompany: 'XyphX builds innovative digital products and engineering solutions.',
+      logo: 'https://example.com/logo.png',
+      website: 'https://xyphx.com',
     },
   };
   assert.equal(calculateProfileCompletion(companyProfile), 100);
+  assert.deepEqual(getMissingCompanyProfileFields(companyProfile), []);
+
+  const incompleteCompany = {
+    role: 'company',
+    name: 'XyphX',
+    email: 'admin@xyphx.com',
+    companyProfile: { companyName: 'XyphX', logo: 'https://example.com/logo.png' },
+  };
+  assert.equal(calculateProfileCompletion(incompleteCompany), 40);
+  assert.deepEqual(getMissingCompanyProfileFields(incompleteCompany), [
+    'Tagline / Mission',
+    'Location',
+    'Website',
+    'Contact Phone',
+    'About Company',
+  ]);
 
   const collegeProfile = {
     role: 'college',

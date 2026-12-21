@@ -23,7 +23,10 @@ const { connectDB } = await import('./config/db.js');
 const { resolveJwtSecret } = await import('./middleware/authMiddleware.js');
 const { startDailyBackupScheduler } = await import('./services/backupService.js');
 const { default: User } = await import('./models/User.js');
-const { syncStudentCompletionScores } = await import('./utils/profileCompletion.js');
+const {
+  syncStudentCompletionScores,
+  syncCompanyCompletionScores,
+} = await import('./utils/profileCompletion.js');
 
 if (process.env.NODE_ENV === 'production') {
   resolveJwtSecret();
@@ -50,6 +53,13 @@ const startServer = async () => {
       })
       .catch((err) => {
         console.warn('Student completionPercentage sync skipped:', err.message);
+      });
+    syncCompanyCompletionScores(User)
+      .then((count) => {
+        if (count > 0) console.log(`✅ Synced completionPercentage for ${count} company account(s)`);
+      })
+      .catch((err) => {
+        console.warn('Company completionPercentage sync skipped:', err.message);
       });
   } catch (err) {
     console.error('Initial MongoDB connection error (server running in degraded mode):', err.message);

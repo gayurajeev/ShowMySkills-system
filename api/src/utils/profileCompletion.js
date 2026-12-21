@@ -40,6 +40,30 @@ export function getMissingStudentProfileFields(profile = {}) {
   return missing;
 }
 
+/**
+ * Return company profile criteria labels that are currently missing for 100% completion.
+ * Core 8 fields: Company Name, Tagline / Mission, Location, Website,
+ * Recruitment Email, Contact Phone, About Company, and Logo.
+ */
+export function getMissingCompanyProfileFields(profile = {}) {
+  const company = profile.companyProfile || {};
+  const missing = [];
+  const requireField = (isComplete, label) => {
+    if (!isComplete) missing.push(label);
+  };
+
+  requireField(hasText(company.companyName) || hasText(profile.name), 'Company Name');
+  requireField(hasText(company.tagline), 'Tagline / Mission');
+  requireField(hasText(profile.location), 'Location');
+  requireField(hasText(company.website), 'Website');
+  requireField(hasText(profile.email), 'Recruitment Email');
+  requireField(hasText(profile.phone), 'Contact Phone');
+  requireField(hasText(company.aboutCompany), 'About Company');
+  requireField(hasText(company.logo) || hasText(profile.profileIcon), 'Logo');
+
+  return missing;
+}
+
 /** Calculate a whole-profile completion score using the user's applicable profile fields. */
 export const calculateProfileCompletion = (profile = {}) => {
   const role = String(profile.role || 'student').toLowerCase();
@@ -48,18 +72,14 @@ export const calculateProfileCompletion = (profile = {}) => {
   if (role === 'company') {
     const company = profile.companyProfile || {};
     return weightedCompletion([
-      [10, hasText(profile.name)],
-      [10, hasText(company.companyName)],
+      [15, hasText(company.companyName) || hasText(profile.name)],
       [10, hasText(company.tagline)],
+      [10, hasText(profile.location)],
+      [10, hasText(company.website)],
+      [10, hasText(profile.email)],
+      [10, hasText(profile.phone)],
       [20, hasText(company.aboutCompany)],
-      [5, hasText(profile.location)],
-      [5, hasText(company.logo)],
-      [5, Number(company.establishedYear) > 0],
-      [10, hasText(company.industryType)],
-      [10, hasText(company.companySize)],
-      [5, hasText(company.website)],
-      [5, hasText(company.linkedin)],
-      [5, hasNamedItem(company.awards, 'name') || hasNamedItem(company.certifications, 'name')],
+      [15, hasText(company.logo) || hasText(profile.profileIcon)],
     ]);
   }
 
@@ -112,6 +132,28 @@ export async function syncStudentCompletionScores(UserModel) {
       updates.push({
         updateOne: {
           filter: { _id: student._id },
+          update: { $set: { completionPercentage: score } },
+        },
+      });
+    }
+  }
+  if (updates.length > 0 && typeof UserModel.bulkWrite === 'function') {
+    await UserModel.bulkWrite(updates);
+  }
+  return updates.length;
+}
+
+export async function syncCompanyCompletionScores(UserModel) {
+  const companies = await UserModel.find({ role: 'company' })
+    .select('role name email phone location profileIcon companyProfile completionPercentage')
+    .lean();
+  const updates = [];
+  for (const company of companies) {
+    const score = calculateProfileCompletion(company);
+    if (Number(company.completionPercentage) !== score) {
+      updates.push({
+        updateOne: {
+          filter: { _id: company._id },
           update: { $set: { completionPercentage: score } },
         },
       });

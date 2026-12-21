@@ -17,6 +17,7 @@ import { resolveSession } from '../src/services/sessions.js';
 import { migrateRoles } from '../src/scripts/migrateRoles.js';
 
 const profile = { name:'Siddharth', headline:'Developer', location:'Kochi', profileIcon:'/profile.png',
+  phone:'+919876543210', experienceLevel:'Student',
   college:'College', course:'B.Tech', branch:'CS', graduationYear:2028, primarySkills:['JS'],resumeUrl:'/resume.pdf' };
 const password = 'Local-test-password';
 const reason = 'Represent my college community';
@@ -28,7 +29,7 @@ test('Account invariants and eligibility', () => {
     assert.equal(validRoles('individual',roles),false);
   assert.equal(validRoles('company',['company','admin']),false);
   for (const patch of [{emailVerified:false},{accountStatus:'disabled'},{college:''},{resumeUrl:''}])
-    assert.throws(() => eligible({...individual,...patch}));
+    assert.throws(() => eligible({...individual,username:'inv-check',...patch}));
 });
 
 test('Role lifecycle over HTTP, transactional races, session invalidation and legacy migration',async t => {
@@ -52,7 +53,7 @@ test('Role lifecycle over HTTP, transactional races, session invalidation and le
     return json.data;
   }
   const hash = await bcrypt.hash(password,4);
-  const admin = await User.create({...individual,email:'first@example.org',password:hash});
+  const admin = await User.create({...individual,email:'first@example.org',username:'first-admin',password:hash});
   const bootstrap = () => decide({action:'bootstrap',userId:admin.id,role:'admin'});
   await bootstrap();
   assert.equal(await bootstrap(),undefined);
@@ -110,7 +111,7 @@ test('Role lifecycle over HTTP, transactional races, session invalidation and le
   await request('admin/audit-logs',second);
   const actor = await resolveSession(first.accessToken);
   const other = await resolveSession(second.accessToken);
-  const rejected = await User.create({...individual,email:'rejected@example.org',password:hash});
+  const rejected = await User.create({...individual,email:'rejected@example.org',username:'rejected-user',password:hash});
   const rejection = await decide({actor:{id:rejected.id,role:'student'},role:'admin',action:'submit',reason});
   await decide({actor,applicationId:rejection.id,action:'reject',reason});
   await assert.rejects(decide({actor,applicationId:rejection.id,action:'approve'}));
@@ -122,7 +123,7 @@ test('Role lifecycle over HTTP, transactional races, session invalidation and le
   await assert.rejects(userService.authenticate(rejected.email,password,'student'));
   await changeAccount(actor,rejected.id,'active',reason);
   await request('auth/me',stillStudent,null,401);
-  const third = await User.create({...individual,email:'third@example.org',password:hash});
+  const third = await User.create({...individual,email:'third@example.org',username:'third-user',password:hash});
   const apply = role => decide({actor:{id:third.id,role:'student'},role,action:'submit',reason});
   const contested = await apply('ambassador');
   const race = await Promise.allSettled([actor,other].map((who,i) => decide({actor:who,applicationId:contested.id,
@@ -167,7 +168,7 @@ test('Role lifecycle over HTTP, transactional races, session invalidation and le
   await assert.rejects(userService.authenticate(companyEmail,password,'student'));
   await assert.rejects(userService.createUser({...fields,email:companyEmail.toUpperCase()}));
   const old = await User.collection.insertMany(['student','admin','company','college'].map(role => ({
-    ...profile, password:hash, email:role+'@legacy.org',role,emailVerified:true,
+    ...profile, username:'legacy-' + role, password:hash, email:role+'@legacy.org',role,emailVerified:true,
     ambassadorStatus:role === 'student' ? 'approved':'none',
   })));
   await AdminApplication.collection.insertOne({email:'student@legacy.org',status:'rejected',reviewNotes:reason});

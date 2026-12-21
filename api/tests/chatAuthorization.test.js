@@ -25,6 +25,17 @@ const makeUser = (role, suffix, overrides = {}) => ({
   emailVerified: true,
   ...(role === 'student'
     ? {
+        username: `local-chat-${suffix}-${new mongoose.Types.ObjectId()}`,
+        headline: 'Student Engineer',
+        location: 'Kochi',
+        college: 'Example College',
+        course: 'B.Tech',
+        branch: 'CSE',
+        graduationYear: 2027,
+        experienceLevel: 'Student',
+        profileIcon: '/uploads/avatars/student.png',
+        resumeUrl: '/uploads/resumes/student.pdf',
+        completionPercentage: 100,
         collegeIdVerified: true,
         studentVerificationStatus: 'approved',
       }

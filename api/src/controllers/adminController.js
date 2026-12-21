@@ -340,13 +340,30 @@ export const adminController = {
           ]);
       const starMap = new Map(starCounts.map((entry) => [String(entry._id), entry.count]));
 
-      res.json({
-        success: true,
-        data: users.map((user) => ({
-          ...stripSensitiveUserFields(user),
+      const completionUpdates = [];
+      const data = users.map((user) => {
+        const sanitized = stripSensitiveUserFields(user);
+        if (user?._id && Number(user.completionPercentage) !== sanitized.completionPercentage) {
+          completionUpdates.push({
+            updateOne: {
+              filter: { _id: user._id },
+              update: { $set: { completionPercentage: sanitized.completionPercentage } },
+            },
+          });
+        }
+        return {
+          ...sanitized,
           starCount: starMap.get(String(user._id)) || 0,
           applications: decisions.filter((d) => String(d.userId) === String(user._id)),
-        })),
+        };
+      });
+      if (completionUpdates.length > 0 && typeof User.bulkWrite === 'function') {
+        await User.bulkWrite(completionUpdates).catch(() => {});
+      }
+
+      res.json({
+        success: true,
+        data,
         pagination: {
           page: pageNum,
           limit: limitNum,

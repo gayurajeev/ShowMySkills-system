@@ -55,7 +55,7 @@ const AUTHENTICATED_PROFILE_FIELDS = [
 const PUBLIC_PROFILE_FIELDS = [
   '_id name username phone role roleTag headline bio location profileIcon',
   'college course branch graduationYear experienceLevel skills primarySkills interests projects certifications',
-  'achievements metrics reputationScore topPercentile completionPercentage portfolioUrl',
+  'achievements metrics reputationScore starCount topPercentile completionPercentage portfolioUrl',
   'githubUrl linkedinUrl openToWorkMessage createdAt updatedAt',
   'companyProfile.companyName companyProfile.logo companyProfile.tagline companyProfile.aboutCompany',
   'companyProfile.establishedYear companyProfile.industryType companyProfile.companySize',
@@ -126,6 +126,9 @@ export const sanitizeDirectoryUser = (user) => {
   if (typeof source.starCount === 'number' && Number.isFinite(source.starCount)) {
     sanitized.starCount = source.starCount;
   }
+  if (typeof source.starCount === 'number' && Number.isFinite(source.starCount)) {
+    sanitized.starCount = source.starCount;
+  }
   if (
     source.collegeIdVerified ||
     source.studentVerificationStatus === 'approved' ||
@@ -190,6 +193,9 @@ const sanitizePublicProfile = (profile) => {
           ['departments', 'courses'].includes(field) ? sanitizeStringArray(value) : value,
         ])
     );
+  }
+  if (typeof source.starCount === 'number' && Number.isFinite(source.starCount)) {
+    sanitized.starCount = source.starCount;
   }
   if (
     source.collegeIdVerified ||

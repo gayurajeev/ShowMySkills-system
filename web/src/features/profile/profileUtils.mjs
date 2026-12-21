@@ -206,6 +206,7 @@ export function formatProfileData(user) {
       ? user.skills.map((skill) => (typeof skill === "string" ? skill : skill?.name)).filter(Boolean)
       : [],
     completionPercentage,
+    starCount: Number(user.starCount ?? 0),
     reputationScore: user.reputationScore ?? 0,
     reputationMax: 100,
     topPercentile: user.topPercentile || "Student Engineer",

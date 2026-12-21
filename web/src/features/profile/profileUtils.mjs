@@ -149,17 +149,15 @@ export function calculateStudentProfileCompletion(profile = {}) {
   const criteria = [
     [10, hasText(profile.name)],
     [5, hasText(profile.username)],
-    [5, hasText(profile.headline)],
+    [10, hasText(profile.headline)],
     [5, hasText(profile.email)],
     [5, hasText(profile.phone)],
     [5, hasText(profile.location)],
-    [5, hasText(profile.college)],
+    [10, hasText(profile.college)],
     [5, hasText(profile.course)],
     [5, hasText(profile.branch)],
     [5, Number(profile.graduationYear) > 0],
     [5, hasText(profile.experienceLevel)],
-    [5, hasText(profile.bio)],
-    [5, hasInterests(profile)],
     [15, hasVerifiedProfilePhoto(profile)],
     [15, isPdfResumeCandidate(profile.resumeUrl)],
   ];
@@ -238,8 +236,6 @@ export function getMissingStudentProfileFields(profile = {}) {
   requireField(hasText(profile.branch), "Branch");
   requireField(Number(profile.graduationYear) > 0, "Graduation year");
   requireField(hasText(profile.experienceLevel), "Experience level");
-  requireField(hasText(profile.bio), "Bio & Career Statement");
-  requireField(hasInterests(profile), "At least one interest");
   requireField(hasVerifiedProfilePhoto(profile), "Profile photo");
   requireField(isPdfResumeCandidate(profile.resumeUrl), "Resume");
 

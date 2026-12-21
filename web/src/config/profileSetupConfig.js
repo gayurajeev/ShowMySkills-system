@@ -10,7 +10,7 @@ export const profileSetupConfig = {
         fields: [
           { name: "fullName", label: "Full Name", placeholder: "e.g. Asma Naureen" },
           { name: "headline", label: "Headline", placeholder: "e.g. Frontend Developer | React & Next.js" },
-          { name: "bio", label: "Bio", type: "textarea", placeholder: "Describe about yourself", fullWidth: true },
+          { name: "bio", label: "Bio (Optional)", type: "textarea", placeholder: "Describe about yourself", fullWidth: true },
           { name: "email", label: "Email Address", type: "email", placeholder: "you@university.edu" },
           { name: "phone", label: "Phone Number", type: "tel", placeholder: "+1 (555) 000-0000" },
           { name: "dateOfBirth", label: "Date Of Birth", type: "date" },

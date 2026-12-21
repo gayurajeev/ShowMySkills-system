@@ -1700,7 +1700,7 @@ export default function SettingsPage() {
 
                       <div>
                         <label htmlFor="settings-student-bio" className="block text-xs font-semibold text-gray-700 mb-1">
-                          Bio & Career Statement
+                          Bio &amp; Career Statement <span className="font-normal text-gray-400">(Optional)</span>
                         </label>
                         <textarea
                           id="settings-student-bio"
@@ -1807,7 +1807,7 @@ export default function SettingsPage() {
                           htmlFor="settings-student-interests"
                           className="block text-sm font-bold text-gray-900"
                         >
-                          Interests
+                          Interests <span className="font-normal text-gray-400">(Optional)</span>
                         </label>
                         {(() => {
                           const interestList = String(profile.interests || "")

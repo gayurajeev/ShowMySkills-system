@@ -944,9 +944,11 @@ test('Full HTTP Express Round-Trip: PUT /api/auth/me -> DB -> GET /api/auth/me p
   });
   assert.deepEqual(reloaded, afterSave);
 
-  // Student with all required fields + valid PDF resume reaches 100% WITHOUT skills, projects, certifications, or achievements
+  // Student with all required fields + valid PDF resume reaches 100% WITHOUT bio, interests, skills, projects, certifications, or achievements
   const withoutOptionalListsPayload = buildProfileUpdatePayload('student', {
     ...formState,
+    bio: '',
+    interests: '',
     openToWorkMessage: '',
     portfolioUrl: '',
     github: '',

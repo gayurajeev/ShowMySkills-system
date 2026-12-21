@@ -20,6 +20,7 @@ import {
   formatLocation,
   formatStipend,
   formatWorkMode,
+  getCompanyProfileUrl,
   isInternshipDeadlinePassed,
   resolveEffectiveInternshipStatus,
 } from "@/lib/internshipDeck";
@@ -147,15 +148,19 @@ export default function SavedInternshipsView({
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 text-sm font-medium text-gray-600 mb-2">
+                <Link
+                  href={intern.companyProfileUrl || getCompanyProfileUrl(intern.company, intern.companyUsername)}
+                  className="inline-flex items-center gap-2 text-sm font-medium text-gray-600 hover:text-[#4B9C93] hover:underline mb-2 w-fit transition-colors"
+                >
                   <CompanyLogo
                     src={intern.companyLogo}
                     companyName={intern.company || "Company"}
+                    companyUsername={intern.companyUsername}
                     className="w-6 h-6 rounded-md object-contain"
                     fallbackClassName="w-6 h-6 rounded-md bg-teal-50 text-[#2b8a78] grid place-items-center text-[10px]"
                   />
-                  {intern.company || "Company"}
-                </div>
+                  <span>{intern.company || "Company"}</span>
+                </Link>
 
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-gray-500 mb-3">
                   <span className="inline-flex items-center gap-1">

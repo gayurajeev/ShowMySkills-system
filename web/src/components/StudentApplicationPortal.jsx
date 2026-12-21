@@ -39,6 +39,10 @@ import {
   validateResumeFile,
   buildApplyPayload,
 } from "@/features/applications/applicationQuestionsHelper.mjs";
+import {
+  getCompanyProfileUrl,
+  resolveKnownCompanyLogo,
+} from "@/lib/internshipDeck";
 
 const STEP_ICON_MAP = {
   basic: User,
@@ -84,7 +88,15 @@ export default function StudentApplicationPortal({
   const [submitError, setSubmitError] = useState("");
   const [submittedRecord, setSubmittedRecord] = useState(null);
 
-  const companyLogoUrl = resolveCompanyLogoUrl(internship);
+  const companyLogoUrl = resolveKnownCompanyLogo(
+    resolveCompanyLogoUrl(internship),
+    internship?.company,
+    internship?.companyUsername
+  );
+  const companyProfileUrl =
+    internship?.companyProfileUrl ||
+    getCompanyProfileUrl(internship?.company, internship?.companyUsername);
+  const isDarkCompanyLogo = /\/XyphXlogo\.png(\?.*)?$/i.test(companyLogoUrl);
   const showCompanyLogo = shouldShowCompanyLogo(companyLogoUrl, companyLogoError);
 
   const questions = Array.isArray(internship?.applicationQuestions)
@@ -271,19 +283,26 @@ export default function StudentApplicationPortal({
             >
               {internship?.role || "Internship Role"}
             </h2>
-            <div className="flex items-center gap-2 mt-0.5 min-w-0">
+            <Link
+              href={companyProfileUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-2 mt-0.5 min-w-0 w-fit group"
+            >
               {showCompanyLogo && (
                 <img
                   src={companyLogoUrl}
                   alt={getCompanyLogoAltText(internship?.company)}
                   onError={() => setCompanyLogoError(true)}
-                  className="w-5 h-5 rounded-md object-cover border border-slate-200 bg-white shrink-0"
+                  className={`w-5 h-5 rounded-md object-contain border border-slate-200 shrink-0 ${
+                    isDarkCompanyLogo ? "bg-black p-0.5" : "bg-white"
+                  }`}
                 />
               )}
-              <p className="text-xs font-medium text-slate-500 truncate">
+              <p className="text-xs font-medium text-slate-500 group-hover:text-[#4B9C93] group-hover:underline truncate">
                 {internship?.company || "Partner Company"}
               </p>
-            </div>
+            </Link>
           </div>
 
           <button

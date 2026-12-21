@@ -33,7 +33,7 @@ export default function LandingPage() {
   }, []);
 
   return (
-    <main className="min-h-screen bg-[#4B9C93] flex flex-col justify-between items-center p-6 pb-4 sm:pb-10 px-2.5 sm:px-6 md:px-12 overflow-x-hidden">
+    <main className="min-h-dvh sm:h-dvh sm:overflow-hidden bg-[#4B9C93] flex flex-col justify-between items-center p-3 sm:p-5 md:p-6 px-2.5 sm:px-6 md:px-12 overflow-x-hidden">
       {/* Top Navigation */}
       <nav className="flex w-full items-center justify-between px-1 sm:px-2 relative z-20 mb-2 sm:mb-2">
         {/* Left side: Logo on desktop, GitHub Star badge on mobile */}
@@ -129,7 +129,7 @@ export default function LandingPage() {
       </nav>
 
       {/* Main Hero Card Container */}
-      <div className="relative w-full flex-1 bg-[#F7F9F9] border-t border-[#E2E8F0] shadow-[0_4px_25px_rgba(0,0,0,0.03)] rounded-[24px] sm:rounded-[36px] md:rounded-[44px] overflow-hidden flex flex-col justify-center items-center py-6 sm:py-12 md:py-14 px-3 sm:px-8">
+      <div className="relative w-full flex-1 min-h-0 bg-[#F7F9F9] border-t border-[#E2E8F0] shadow-[0_4px_25px_rgba(0,0,0,0.03)] rounded-[24px] sm:rounded-[36px] md:rounded-[44px] overflow-hidden flex flex-col justify-center items-center py-5 sm:py-6 md:py-8 px-3 sm:px-8">
         
         {/* Floating Doodles & Background Elements */}
         <div className="absolute inset-0 overflow-hidden pointer-events-none select-none">

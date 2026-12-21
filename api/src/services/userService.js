@@ -43,7 +43,7 @@ const SAFE_USER_SELECT = '-password -emailVerificationOtp -emailVerificationOtpE
 // Use positive projections for profile reads so newly added account/security
 // fields are never exposed by these APIs by default.
 const AUTHENTICATED_PROFILE_FIELDS = [
-  'name username email phone role roles accountType emailVerified accountStatus roleTag displayOrder headline bio dob location profileIcon',
+  'name username email phone role roles accountType emailVerified accountStatus roleTag displayOrder headline bio dob location profileIcon profilePhotoFaceVerified',
   'college course branch graduationYear graduationYearVerified graduationYearVerifiedAt experienceLevel',
   'studentVerificationStatus pendingVerificationActionCount',
   'ambassadorStatus ambassadorCompanyName ambassadorCompanyEmail ambassadorCompanyEmailVerified',
@@ -571,10 +571,17 @@ export const userService = {
       }
       if (!user.profileIcon && googlePicture) {
         user.profileIcon = googlePicture;
+        user.profilePhotoFaceVerified = false;
         user.completionPercentage = calculateProfileCompletion(user.toObject());
         await User.updateOne(
           { _id: user._id },
-          { $set: { profileIcon: user.profileIcon, completionPercentage: user.completionPercentage } }
+          {
+            $set: {
+              profileIcon: user.profileIcon,
+              profilePhotoFaceVerified: false,
+              completionPercentage: user.completionPercentage,
+            },
+          }
         );
       }
     } else {
@@ -585,7 +592,7 @@ export const userService = {
         password: await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10),
         accountType: role === 'company' ? 'company' : 'individual', roles: [role],
       roleTag: role === 'student' ? 'Student' : null,
-        ...(googlePicture ? { profileIcon: googlePicture } : {}),
+        ...(googlePicture ? { profileIcon: googlePicture, profilePhotoFaceVerified: false } : {}),
         ...(role === 'company' ? { companyProfile: { companyName: name } } : {}),
       };
       try {

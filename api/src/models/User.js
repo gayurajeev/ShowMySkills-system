@@ -68,6 +68,7 @@ const metricSchema = new mongoose.Schema(
 );
 
 export const STUDENT_EXPERIENCE_LEVELS = [
+  'Student',
   'Fresher',
   'Freelancer',
   'Personal Projects',
@@ -185,6 +186,9 @@ const userSchema = new mongoose.Schema(
     profileIcon: {
       type: String,
       default: null,
+    },
+    profilePhotoFaceVerified: {
+      type: Boolean,
     },
     profileIconFileId: {
       type: String,

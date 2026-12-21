@@ -455,7 +455,7 @@ export default function AdminVerificationsPage() {
     <div className="min-h-screen bg-[#F7F9F9] flex">
       <DashboardSidebar />
 
-      <div className="flex-1 md:ml-[220px] ml-0 flex flex-col min-h-screen relative">
+      <div className="flex-1 md:ml-[220px] ml-0 flex flex-col min-h-screen relative min-w-0 overflow-x-hidden">
         <DashboardHeader
           title="Verification Approvals"
           subtitle="Audit student identity cards in FIFO order, confirm graduation years, hold requests, and message applicants"
@@ -1056,7 +1056,7 @@ export default function AdminVerificationsPage() {
             <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
               <form
                 onSubmit={handleStageMessage}
-                className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100 space-y-4"
+                className="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-gray-100 space-y-4"
               >
                 <div className="flex items-center justify-between">
                   <h3 className="text-base font-bold text-gray-900">
@@ -1122,7 +1122,7 @@ export default function AdminVerificationsPage() {
                 aria-labelledby="hold-reject-dialog-title"
                 data-testid="hold-reject-confirm-dialog"
                 onSubmit={handleConfirmActionDialog}
-                className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100 space-y-4"
+                className="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-gray-100 space-y-4"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>

@@ -37,6 +37,7 @@ import {
   POPULAR_INTERESTS,
 } from "@/config/academicOptions";
 import ProfileImageEditor from "@/components/ProfileImageEditor";
+import { detectHumanFaceInImageUrl } from "@/lib/faceDetection";
 import ResumeManager from "@/components/ResumeManager";
 import {
   authService,
@@ -459,6 +460,7 @@ export default function SettingsPage() {
               }
             : {
                 profileIcon: avatarUrl,
+                profilePhotoFaceVerified: true,
                 ...(fileId ? { profileIconFileId: fileId } : {}),
                 ...completionUpdate,
               }
@@ -480,6 +482,42 @@ export default function SettingsPage() {
       if (avatarInput.current) avatarInput.current.value = "";
     }
   };
+
+  useEffect(() => {
+    if (
+      effectiveRole !== "student" ||
+      !user ||
+      user.profilePhotoFaceVerified !== false ||
+      !profile.profileIcon
+    ) {
+      return;
+    }
+    let active = true;
+    detectHumanFaceInImageUrl(profile.profileIcon).then(async (result) => {
+      if (!active) return;
+      if (result.hasFace) {
+        try {
+          const updated = await authService.updateProfile({ profilePhotoFaceVerified: true });
+          const nextUser = updated?.data || updated;
+          if (active && nextUser) {
+            syncCachedUser({
+              profilePhotoFaceVerified: true,
+              ...(nextUser.completionPercentage !== undefined
+                ? { completionPercentage: nextUser.completionPercentage }
+                : {}),
+            });
+          }
+        } catch {}
+      } else {
+        setAvatarError(
+          "Your Google profile photo does not show a clear human face. Please upload a real photo of yourself to reach 100% profile completion."
+        );
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [effectiveRole, user, profile.profileIcon]);
 
   const handleRemoveAvatar = async () => {
     setAvatarError("");
@@ -507,6 +545,7 @@ export default function SettingsPage() {
           : {
               profileIcon: null,
               profileIconFileId: null,
+              profilePhotoFaceVerified: false,
               ...completionUpdate,
             }
       );

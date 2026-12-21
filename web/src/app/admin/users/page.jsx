@@ -295,7 +295,7 @@ function AdminUsersContent() {
     <div className="min-h-screen bg-[#F7F9F9] flex">
       <DashboardSidebar />
 
-      <div className="flex-1 md:ml-[220px] ml-0 flex flex-col min-h-screen relative pb-12">
+      <div className="flex-1 md:ml-[220px] ml-0 flex flex-col min-h-screen relative pb-12 min-w-0 overflow-x-hidden">
         {/* Header with subtitle removed as requested */}
         <DashboardHeader
           title="Users & Handles"
@@ -836,7 +836,7 @@ function AdminUsersContent() {
 
           {deleteTargetUser && (
             <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-              <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100 space-y-4">
+              <div className="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-gray-100 space-y-4">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">

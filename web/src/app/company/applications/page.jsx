@@ -517,7 +517,7 @@ function CompanyApplicationsContent() {
     <div className="min-h-screen bg-[#F7F9F9] flex">
       <DashboardSidebar />
 
-      <div className="flex-1 md:ml-[220px] ml-0 flex flex-col min-h-screen relative">
+      <div className="flex-1 md:ml-[220px] ml-0 flex flex-col min-h-screen relative min-w-0 overflow-x-hidden">
         <DashboardHeader />
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full">
@@ -859,7 +859,7 @@ function CompanyApplicationsContent() {
           {/* ──── Candidate Detail Modal ──── */}
           {selectedCandidate && (
             <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-2xs flex items-center justify-center p-4">
-              <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-gray-100 relative">
+              <div className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-gray-100 relative">
                 <button
                   onClick={() => setSelectedCandidate(null)}
                   className="absolute top-5 right-5 text-gray-400 hover:text-gray-600 cursor-pointer"
@@ -1009,8 +1009,8 @@ function CompanyApplicationsContent() {
 
           {/* ──── Post New Internship Modal ──── */}
           {showPostModal && (
-            <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-2xs flex items-center justify-center p-4 overflow-y-auto">
-              <div className="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl border border-gray-100 relative my-8 animate-in fade-in zoom-in-95">
+            <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-2xs flex items-start sm:items-center justify-center p-4 overflow-y-auto">
+              <div className="bg-white rounded-3xl max-w-xl w-full p-5 sm:p-8 shadow-2xl border border-gray-100 relative my-4 sm:my-8 animate-in fade-in zoom-in-95">
                 <button
                   type="button"
                   onClick={handleClosePostModal}

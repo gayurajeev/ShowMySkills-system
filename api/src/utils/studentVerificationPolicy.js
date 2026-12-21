@@ -94,11 +94,14 @@ export function buildVerificationReminderMessage(blockCode, status = 'not_submit
 }
 
 export const STUDENT_ELIGIBILITY_USER_SELECT =
-  'role graduationYear graduationYearVerified collegeIdVerified studentVerificationStatus pendingVerificationActionCount collegeIdDocument collegeIdDocumentFileId';
+  'role name username headline email phone location profileIcon profilePhotoFaceVerified college course branch graduationYear graduationYearVerified experienceLevel bio skills primarySkills interests resumeUrl completionPercentage collegeIdVerified studentVerificationStatus pendingVerificationActionCount collegeIdDocument collegeIdDocumentFileId';
 
 export function buildRestrictedFeatureMessage(eligibility, featureLabel) {
   if (eligibility?.graduationExpired) {
     return buildVerificationReminderMessage('GRADUATION_EXPIRED', eligibility.verificationStatus);
+  }
+  if (eligibility?.blockCode === 'PROFILE_INCOMPLETE' && eligibility?.blockMessage) {
+    return eligibility.blockMessage;
   }
   return `Student profile verification is required to ${featureLabel}.`;
 }
@@ -205,6 +208,53 @@ export function evaluateStudentEligibility(
   }
 
   if (verificationStatus === 'approved') {
+    const plainUser = typeof user.toObject === 'function' ? user.toObject() : user;
+    const hasProfileDetails = Boolean(
+      'name' in plainUser ||
+        'college' in plainUser ||
+        'course' in plainUser ||
+        'branch' in plainUser ||
+        'skills' in plainUser ||
+        'resumeUrl' in plainUser
+    );
+    const completionPercentage = hasProfileDetails
+      ? calculateProfileCompletion(plainUser)
+      : typeof plainUser.completionPercentage === 'number'
+      ? plainUser.completionPercentage
+      : 100;
+    const missingProfileFields = hasProfileDetails
+      ? getMissingStudentProfileFields(plainUser)
+      : [];
+    const profileComplete = completionPercentage >= 100 && missingProfileFields.length === 0;
+
+    if (!profileComplete) {
+      const preview = missingProfileFields.slice(0, 4).join(', ');
+      const suffix = missingProfileFields.length > 4 ? ', and more' : '';
+      const missingText = preview ? ` Missing: ${preview}${suffix}.` : '';
+      return {
+        authenticated: true,
+        role: 'student',
+        verificationStatus: 'approved',
+        isVerified: true,
+        graduationYear,
+        graduationYearVerified,
+        graduationExpired: false,
+        pendingActionCount: effectivePendingActions,
+        remainingPendingActions: PENDING_DISCOVERY_ACTION_LIMIT,
+        canBrowseListings: true,
+        canOpenDetails: false,
+        canSaveInternships: false,
+        canViewSavedInternships: false,
+        canUseChats: false,
+        canApply: false,
+        canSwipeDiscover: true,
+        canUseRestrictedStudentFeatures: false,
+        blockCode: 'PROFILE_INCOMPLETE',
+        discoveryBlockCode: 'PROFILE_INCOMPLETE',
+        blockMessage: `Complete your student profile to 100% in Settings to unlock full internship details, applying, and chat (currently ${completionPercentage}%).${missingText}`,
+      };
+    }
+
     return {
       authenticated: true,
       role: 'student',

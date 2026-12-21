@@ -9,6 +9,7 @@ import {
   parseProfilePhone,
   validateAndFormatProfilePhone,
 } from "@/features/profile/profileUtils.mjs";
+import { STUDENT_EXPERIENCE_LEVELS } from "@/features/settings/roleSettingsConfig.mjs";
 
 const inputClass = "w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm text-gray-900 focus:border-[#4B9C93] focus:outline-none focus:ring-2 focus:ring-[#4B9C93]/15";
 
@@ -317,7 +318,10 @@ export default function ProfileEditor({ user, onClose, onSaved, onResumeUploaded
                 )}
               </div>
               <Field label="Experience level"><select value={form.experienceLevel} onChange={(e) => update("experienceLevel", e.target.value)} className={inputClass}>
-                <option value="">Select level</option><option>Beginner</option><option>Intermediate</option><option>Experienced</option>
+                <option value="">Select level</option>
+                {STUDENT_EXPERIENCE_LEVELS.map((level) => (
+                  <option key={level} value={level}>{level}</option>
+                ))}
               </select></Field>
               <Field label="Open to work message"><input maxLength={160} value={form.openToWorkMessage} onChange={(e) => update("openToWorkMessage", e.target.value)} className={inputClass} /></Field>
               <Field label="Portfolio URL"><input type="url" value={form.portfolioUrl} onChange={(e) => update("portfolioUrl", e.target.value)} className={inputClass} placeholder="https://" /></Field>

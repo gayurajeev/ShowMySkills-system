@@ -131,10 +131,10 @@ export default function CompanyChatsPage() {
     <div className="min-h-screen bg-[#F7F9F9] flex">
       <DashboardSidebar />
 
-      <div className="flex-1 md:ml-[220px] ml-0 flex flex-col min-h-screen relative">
+      <div className="flex-1 md:ml-[220px] ml-0 flex flex-col min-h-screen relative min-w-0 overflow-x-hidden">
         <DashboardHeader />
 
-        <main className="flex-1 p-6 sm:p-8 max-w-6xl mx-auto w-full flex flex-col h-[calc(100vh-80px)]">
+        <main className="flex-1 p-4 sm:p-8 max-w-6xl mx-auto w-full flex flex-col h-[calc(100vh-80px)]">
           <div className="mb-4">
             <h2 className="text-2xl font-bold text-gray-900">Candidate Messages</h2>
             <p className="text-sm text-gray-500 mt-0.5">
@@ -204,7 +204,7 @@ export default function CompanyChatsPage() {
             {activeConv ? (
               <div className="flex-1 flex flex-col bg-[#FAFBFB]">
                 {/* Chat Header */}
-                <div className="p-4 bg-white border-b border-gray-100 flex items-center justify-between">
+                <div className="p-3 sm:p-4 bg-white border-b border-gray-100 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-3">
                     <img
                       src={activeConv.avatar}

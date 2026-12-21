@@ -89,12 +89,12 @@ export default function StudentProfilePage() {
       <DashboardSidebar />
 
       {/* ──── Main Content Area ──── */}
-      <div className="flex-1 md:ml-[220px] ml-0 flex flex-col min-h-screen">
+      <div className="flex-1 md:ml-[220px] ml-0 flex flex-col min-h-screen min-w-0 overflow-x-hidden">
         {/* ──── Top Header Bar ──── */}
         <DashboardHeader />
 
         {/* ──── Scrollable Content ──── */}
-        <main className="flex-1 overflow-y-auto px-6 sm:px-8 py-6">
+        <main className="flex-1 overflow-y-auto px-4 sm:px-8 py-6">
           <div className="max-w-[900px] mx-auto space-y-5">
             {pageError && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{pageError}</p>}
             {loading ? (

@@ -32,7 +32,7 @@ export const launchpadController = {
 
       const [items, total] = await Promise.all([
         LaunchpadItem.find(filter)
-          .sort({ displayOrder: 1, createdAt: 1 })
+          .sort({ createdAt: -1, _id: -1 })
           .skip(skip)
           .limit(safeLimit)
           .lean(),
@@ -100,6 +100,9 @@ export const launchpadController = {
         location,
         stipend,
         duration,
+        disciplines,
+        workMode,
+        stipendType,
         batchYear,
         skills,
         allSkills,
@@ -120,6 +123,9 @@ export const launchpadController = {
         location,
         stipend: stipend || 'Competitive',
         duration: duration || '',
+        disciplines: Array.isArray(disciplines) ? disciplines : [],
+        workMode: typeof workMode === 'string' ? workMode : '',
+        stipendType: typeof stipendType === 'string' ? stipendType : '',
         batchYear,
         skills: Array.isArray(skills) ? skills : [],
         allSkills: Array.isArray(allSkills) ? allSkills : Array.isArray(skills) ? skills : [],
@@ -155,6 +161,9 @@ export const launchpadController = {
         'location',
         'stipend',
         'duration',
+        'disciplines',
+        'workMode',
+        'stipendType',
         'logoType',
         'displayOrder',
         'applyUrl',

@@ -204,7 +204,7 @@ export default function DashboardSidebar() {
         </Link>
 
         {/* ──── Top Navigation ──── */}
-        <nav className="flex-1 flex flex-col justify-between overflow-hidden">
+        <nav className="flex-1 flex flex-col justify-between overflow-y-auto overflow-x-hidden">
           <ul className="space-y-0.5">
             {topNavItems.map(({ label, href, icon: Icon }) => {
               const active = isActive(href);

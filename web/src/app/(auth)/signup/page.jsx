@@ -143,7 +143,7 @@ function OtpBoxes({ value = "", onChange, disabled = false, idPrefix = "otp" }) 
           value={digits[idx] || ""}
           onChange={(e) => handleChange(idx, e)}
           onKeyDown={(e) => handleKeyDown(idx, e)}
-          className="w-10 h-11 sm:w-11 sm:h-12 text-center text-lg sm:text-xl font-bold rounded-xl border border-[#DADADA] bg-[#F9FAFB] text-gray-900 focus:outline-none focus:border-[#4B9C93] focus:bg-white focus:ring-2 focus:ring-[#4B9C93]/20 disabled:bg-gray-100 disabled:text-gray-400 transition-all shadow-2xs"
+          className="w-8 h-10 sm:w-11 sm:h-12 text-center text-base sm:text-xl font-bold rounded-xl border border-[#DADADA] bg-[#F9FAFB] text-gray-900 focus:outline-none focus:border-[#4B9C93] focus:bg-white focus:ring-2 focus:ring-[#4B9C93]/20 disabled:bg-gray-100 disabled:text-gray-400 transition-all shadow-2xs"
           autoComplete="one-time-code"
         />
       ))}
@@ -569,7 +569,7 @@ function SignupFormContent() {
                           }
                           placeholder="••••••"
                           id="student-otp-input"
-                          className="h-[40px] px-3 rounded-lg border border-[#DADADA] bg-white text-center font-mono font-bold text-base tracking-widest text-[#1F2937] focus:outline-none focus:border-[#4B9C93] flex-1"
+                          className="h-[40px] min-w-0 px-3 rounded-lg border border-[#DADADA] bg-white text-center font-mono font-bold text-base tracking-widest text-[#1F2937] focus:outline-none focus:border-[#4B9C93] flex-1"
                         />
                         <button
                           type="button"

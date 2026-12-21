@@ -31,6 +31,7 @@ import StudentRoleTag, { resolveStudentRoleTag } from "@/components/StudentRoleT
 import { adminService, apiFetch } from "@/services/apiClient";
 import { useDialog } from "@/context/DialogContext";
 import { formatStarCount } from "@/utils/formatStarCount.mjs";
+import { getMissingStudentProfileFields } from "@/features/profile/profileUtils.mjs";
 
 
 const ROLE_TABS = [
@@ -1074,6 +1075,22 @@ function AdminUsersContent() {
                           : ""}
                       </p>
                     )}
+                    {typeof detailModalUser.completionPercentage === "number" &&
+                      detailModalUser.completionPercentage < 100 &&
+                      (() => {
+                        const missing =
+                          Array.isArray(detailModalUser.missingProfileFields) &&
+                          detailModalUser.missingProfileFields.length > 0
+                            ? detailModalUser.missingProfileFields
+                            : String(detailModalUser.role || "student").toLowerCase() === "student"
+                            ? getMissingStudentProfileFields(detailModalUser)
+                            : [];
+                        return missing.length > 0 ? (
+                          <p className="text-[11px] font-medium text-amber-700 mt-0.5">
+                            Missing for 100%: {missing.join(", ")}
+                          </p>
+                        ) : null;
+                      })()}
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     {!loadingDetail && detailForm && (

@@ -472,7 +472,11 @@ const userSchema = new mongoose.Schema(
       type: [String],
       default: [],
     },
-    isFirstLogin: {
+    isFirstLoginAdmin: {
+      type: Boolean,
+      default: true,
+    },
+    isFirstLoginAmbassador: {
       type: Boolean,
       default: true,
     },

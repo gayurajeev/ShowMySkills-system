@@ -33,11 +33,17 @@ const MAX_OTP_ATTEMPTS = 5;
 const MAX_RESENDS_WINDOW = 5;
 const RESEND_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 const FIRST_LOGIN_OTP_PORTALS = new Set(['admin', 'ambassador']);
+const FIRST_LOGIN_FLAG_BY_PORTAL = {
+  admin: 'isFirstLoginAdmin',
+  ambassador: 'isFirstLoginAmbassador',
+};
 
-const requiresFirstTimePortalOtp = (user, activeRole) =>
-  FIRST_LOGIN_OTP_PORTALS.has(activeRole) &&
-  user?.isFirstLogin !== false &&
-  !(Array.isArray(user?.otpVerifiedPortals) && user.otpVerifiedPortals.includes(activeRole));
+const requiresFirstTimePortalOtp = (user, activeRole) => {
+  if (!FIRST_LOGIN_OTP_PORTALS.has(activeRole)) return false;
+  const flagField = FIRST_LOGIN_FLAG_BY_PORTAL[activeRole];
+  if (flagField && user?.[flagField] === false) return false;
+  return !(Array.isArray(user?.otpVerifiedPortals) && user.otpVerifiedPortals.includes(activeRole));
+};
 
 const SAFE_USER_SELECT = '-password -emailVerificationOtp -emailVerificationOtpExpires -passwordResetOtp -passwordResetOtpExpires -refreshTokens';
 
@@ -519,11 +525,15 @@ export const userService = {
       if (!factor.challengeId) return { requiresTwoFactor: true, ...await issueTwoFactorChallenge(user, purpose) };
       await verifyTwoFactorChallenge(user, purpose, factor.challengeId, factor.code);
       if (firstTimePortalOtp) {
+        const flagField = FIRST_LOGIN_FLAG_BY_PORTAL[activeRole];
         await User.updateOne(
           { _id: user._id },
-          { $set: { isFirstLogin: false }, $addToSet: { otpVerifiedPortals: activeRole } }
+          {
+            ...(flagField ? { $set: { [flagField]: false } } : {}),
+            $addToSet: { otpVerifiedPortals: activeRole },
+          }
         );
-        user.isFirstLogin = false;
+        if (flagField) user[flagField] = false;
         user.otpVerifiedPortals = [...new Set([...(user.otpVerifiedPortals || []), activeRole])];
       }
     }
@@ -575,11 +585,15 @@ export const userService = {
       }
       await verifyTwoFactorChallenge(user, purpose, challengeId, code);
       if (firstTimePortalOtp) {
+        const flagField = FIRST_LOGIN_FLAG_BY_PORTAL[role];
         await User.updateOne(
           { _id: user._id },
-          { $set: { isFirstLogin: false }, $addToSet: { otpVerifiedPortals: role } }
+          {
+            ...(flagField ? { $set: { [flagField]: false } } : {}),
+            $addToSet: { otpVerifiedPortals: role },
+          }
         );
-        user.isFirstLogin = false;
+        if (flagField) user[flagField] = false;
         user.otpVerifiedPortals = [...new Set([...(user.otpVerifiedPortals || []), role])];
       }
     }

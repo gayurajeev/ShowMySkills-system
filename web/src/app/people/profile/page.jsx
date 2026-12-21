@@ -85,7 +85,7 @@ function PublicPortfolio() {
         typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "/people";
       setGuestModal({
         title: `Star ${profile.name}'s portfolio`,
-        description: `Log in or create a free ShowMySkills account to star ${profile.name}'s profile.`,
+        message: `Log in or create a free ShowMySkills account to star ${profile.name}'s profile.`,
         loginPath: `/login?redirect=${encodeURIComponent(currentPath)}`,
       });
       return;

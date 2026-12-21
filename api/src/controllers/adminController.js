@@ -343,7 +343,7 @@ export const adminController = {
       res.json({
         success: true,
         data: users.map((user) => ({
-          ...(user.toObject?.() || user),
+          ...stripSensitiveUserFields(user),
           starCount: starMap.get(String(user._id)) || 0,
           applications: decisions.filter((d) => String(d.userId) === String(user._id)),
         })),

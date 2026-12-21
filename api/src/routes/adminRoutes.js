@@ -126,8 +126,11 @@ router.get('/overview', adminController.getOverview);
  *                   $ref: '#/components/schemas/Pagination'
  */
 router.get('/users', adminController.getUsers);
+router.get('/users/:id', adminController.getUserById);
+router.put('/users/:id', adminController.updateUser);
 router.delete('/users/:id', adminController.deleteUser);
 router.get('/colleges', adminController.getColleges);
+router.put('/colleges', adminController.updateCollege);
 router.delete('/colleges', adminController.deleteCollege);
 
 /**

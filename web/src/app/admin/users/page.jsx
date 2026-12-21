@@ -18,6 +18,12 @@ import {
   RefreshCw,
   Calendar,
   Trash2,
+  Eye,
+  Pencil,
+  Save,
+  Loader2,
+  Mail,
+  MapPin,
 } from "lucide-react";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
@@ -94,9 +100,18 @@ function AdminUsersContent() {
   const [collegesList, setCollegesList] = useState([]);
   const [loadingColleges, setLoadingColleges] = useState(false);
   const [removingCollege, setRemovingCollege] = useState("");
+  const [editingCollegeName, setEditingCollegeName] = useState("");
+  const [editingCollegeDraft, setEditingCollegeDraft] = useState("");
+  const [savingCollege, setSavingCollege] = useState("");
   const [mergeTargets, setMergeTargets] = useState({});
   const [deleteTargetUser, setDeleteTargetUser] = useState(null);
   const [deletingUser, setDeletingUser] = useState(false);
+  const [detailModalUser, setDetailModalUser] = useState(null);
+  const [detailModalMode, setDetailModalMode] = useState("view"); // "view" | "edit"
+  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [savingDetail, setSavingDetail] = useState(false);
+  const [detailError, setDetailError] = useState("");
+  const [detailForm, setDetailForm] = useState(null);
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(20);
   const [pagination, setPagination] = useState({
@@ -260,6 +275,132 @@ function AdminUsersContent() {
     setStatusFilter("all");
     setSearchQuery("");
     setPage(1);
+  };
+
+  const mapDetailToForm = (u) => ({
+    name: u.name || "",
+    username: u.username || "",
+    email: u.email || "",
+    phone: u.phone || "",
+    headline: u.headline || "",
+    bio: u.bio || "",
+    location: u.location || "",
+    experienceLevel: u.experienceLevel || "",
+    college: u.college || "",
+    course: u.course || "",
+    branch: u.branch || "",
+    graduationYear: u.graduationYear ? String(u.graduationYear) : "",
+    interests: Array.isArray(u.interests) ? u.interests.join(", ") : "",
+    portfolioUrl: u.portfolioUrl || "",
+    githubUrl: u.githubUrl || "",
+    linkedinUrl: u.linkedinUrl || "",
+    openToWorkMessage: u.openToWorkMessage || "",
+    emailVerified: Boolean(u.emailVerified),
+    collegeIdVerified: Boolean(u.collegeIdVerified),
+    graduationYearVerified: Boolean(u.graduationYearVerified),
+    companyName: u.companyProfile?.companyName || "",
+    companyTagline: u.companyProfile?.tagline || "",
+    companyIndustry: u.companyProfile?.industryType || "",
+    companySize: u.companyProfile?.companySize || "",
+    companyLocation: u.companyProfile?.location || "",
+    companyWebsite: u.companyProfile?.website || "",
+    companyLinkedin: u.companyProfile?.linkedin || "",
+    companyAbout: u.companyProfile?.aboutCompany || "",
+    companyVerified: Boolean(u.companyProfile?.isVerified),
+    collegeProfileName: u.collegeProfile?.collegeName || "",
+    collegeType: u.collegeProfile?.collegeType || "",
+    collegeWebsite: u.collegeProfile?.website || "",
+    collegeLinkedin: u.collegeProfile?.linkedin || "",
+    collegePincode: u.collegeProfile?.pincode || "",
+    collegeAbout: u.collegeProfile?.aboutCollege || "",
+  });
+
+  const openUserDetailModal = async (userId, mode = "view") => {
+    setDetailModalMode(mode);
+    setDetailError("");
+    setLoadingDetail(true);
+    setDetailModalUser({ _id: userId });
+    try {
+      const res = await adminService.getUserById(userId);
+      if (res?.data) {
+        setDetailModalUser(res.data);
+        setDetailForm(mapDetailToForm(res.data));
+      } else {
+        setDetailError("Unable to load user details.");
+      }
+    } catch (err) {
+      setDetailError(err?.message || "Failed to load user details.");
+    } finally {
+      setLoadingDetail(false);
+    }
+  };
+
+  const handleSaveUserDetail = async (e) => {
+    e.preventDefault();
+    if (!detailModalUser?._id || !detailForm) return;
+    setSavingDetail(true);
+    setDetailError("");
+    try {
+      const userRole = String(detailModalUser.role || "student").toLowerCase();
+      const payload = {
+        name: detailForm.name,
+        username: detailForm.username,
+        email: detailForm.email,
+        phone: detailForm.phone,
+        headline: detailForm.headline,
+        bio: detailForm.bio,
+        location: detailForm.location,
+        experienceLevel: detailForm.experienceLevel,
+        college: detailForm.college,
+        course: detailForm.course,
+        branch: detailForm.branch,
+        graduationYear: detailForm.graduationYear ? Number(detailForm.graduationYear) : null,
+        interests: detailForm.interests,
+        portfolioUrl: detailForm.portfolioUrl,
+        githubUrl: detailForm.githubUrl,
+        linkedinUrl: detailForm.linkedinUrl,
+        openToWorkMessage: detailForm.openToWorkMessage,
+        emailVerified: detailForm.emailVerified,
+        collegeIdVerified: detailForm.collegeIdVerified,
+        graduationYearVerified: detailForm.graduationYearVerified,
+      };
+      if (userRole === "company") {
+        payload.companyProfile = {
+          companyName: detailForm.companyName,
+          tagline: detailForm.companyTagline,
+          industryType: detailForm.companyIndustry,
+          companySize: detailForm.companySize,
+          location: detailForm.companyLocation,
+          website: detailForm.companyWebsite,
+          linkedin: detailForm.companyLinkedin,
+          aboutCompany: detailForm.companyAbout,
+          isVerified: detailForm.companyVerified,
+        };
+      }
+      if (userRole === "college") {
+        payload.collegeProfile = {
+          collegeName: detailForm.collegeProfileName,
+          collegeType: detailForm.collegeType,
+          website: detailForm.collegeWebsite,
+          linkedin: detailForm.collegeLinkedin,
+          pincode: detailForm.collegePincode,
+          aboutCollege: detailForm.collegeAbout,
+        };
+      }
+      const res = await adminService.updateUser(detailModalUser._id, payload);
+      if (res?.data) {
+        setDetailModalUser(res.data);
+        setDetailForm(mapDetailToForm(res.data));
+      }
+      setDetailModalMode("view");
+      setToastMessage(res?.message || "User details updated successfully.");
+      setTimeout(() => setToastMessage(""), 4000);
+      await fetchUsers();
+    } catch (err) {
+      setDetailError(err?.message || "Failed to update user details.");
+    } finally {
+      setSavingDetail(false);
+    }
   };
 
   async function manage(user, action, value) {
@@ -768,16 +909,34 @@ function AdminUsersContent() {
                             )}
                           </div>
                           <div className="text-[11px] text-gray-400 mt-1">Joined {st.joined}</div>
-                          {!st.isAdmin && !(st.roles || []).includes("admin") && (
+                          <div className="mt-2 inline-flex flex-wrap items-center justify-end gap-1.5">
                             <button
                               type="button"
-                              onClick={() => setDeleteTargetUser(st)}
-                              className="mt-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-semibold cursor-pointer transition-colors"
+                              onClick={() => openUserDetailModal(st.id, "view")}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#E6F7F3] hover:bg-[#d2f2ea] text-[#0F5A51] border border-[#4B9C93]/30 text-[11px] font-semibold cursor-pointer transition-colors"
                             >
-                              <Trash2 className="w-3 h-3" />
-                              <span>Delete</span>
+                              <Eye className="w-3 h-3" />
+                              <span>View</span>
                             </button>
-                          )}
+                            <button
+                              type="button"
+                              onClick={() => openUserDetailModal(st.id, "edit")}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-[11px] font-semibold cursor-pointer transition-colors"
+                            >
+                              <Pencil className="w-3 h-3" />
+                              <span>Edit</span>
+                            </button>
+                            {!st.isAdmin && !(st.roles || []).includes("admin") && (
+                              <button
+                                type="button"
+                                onClick={() => setDeleteTargetUser(st)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-semibold cursor-pointer transition-colors"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                                <span>Delete</span>
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))
@@ -898,6 +1057,426 @@ function AdminUsersContent() {
             </div>
           )}
 
+          {detailModalUser && (
+            <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4">
+              <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-gray-100 overflow-hidden">
+                <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-gray-100 bg-[#F8FAFC]">
+                  <div className="min-w-0">
+                    <h3 className="text-base font-bold text-gray-900 truncate">
+                      {detailModalMode === "edit" ? "Edit User Details" : "User Details"}
+                      {detailModalUser.name ? ` — ${detailModalUser.name}` : ""}
+                    </h3>
+                    {detailModalUser.email && (
+                      <p className="text-xs text-gray-500 truncate mt-0.5">
+                        {detailModalUser.email}
+                        {typeof detailModalUser.completionPercentage === "number"
+                          ? ` · Profile ${detailModalUser.completionPercentage}% complete`
+                          : ""}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {!loadingDetail && detailForm && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDetailError("");
+                          setDetailModalMode((prev) => (prev === "view" ? "edit" : "view"));
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-gray-200 hover:bg-gray-50 text-xs font-semibold text-gray-700 cursor-pointer"
+                      >
+                        {detailModalMode === "view" ? (
+                          <>
+                            <Pencil className="w-3.5 h-3.5" />
+                            <span>Edit</span>
+                          </>
+                        ) : (
+                          <>
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>View</span>
+                          </>
+                        )}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDetailModalUser(null);
+                        setDetailForm(null);
+                        setDetailError("");
+                      }}
+                      className="p-1.5 text-gray-400 hover:text-gray-700 rounded-lg cursor-pointer"
+                      aria-label="Close user details modal"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="p-6 overflow-y-auto space-y-5">
+                  {detailError && (
+                    <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
+                      {detailError}
+                    </div>
+                  )}
+
+                  {loadingDetail ? (
+                    <div className="py-12 flex items-center justify-center gap-2 text-xs font-semibold text-gray-500">
+                      <Loader2 className="w-4 h-4 animate-spin text-[#4B9C93]" />
+                      <span>Loading user details...</span>
+                    </div>
+                  ) : detailModalMode === "view" && detailModalUser ? (
+                    <div className="space-y-5 text-xs">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-gray-100 bg-gray-50/70 p-4">
+                        <div>
+                          <span className="text-gray-400 font-semibold uppercase text-[10px]">Full Name</span>
+                          <p className="font-bold text-gray-900 mt-0.5">{detailModalUser.name || "—"}</p>
+                        </div>
+                        <div>
+                          <span className="text-gray-400 font-semibold uppercase text-[10px]">Username</span>
+                          <p className="font-semibold text-gray-800 mt-0.5">
+                            {detailModalUser.username ? `@${detailModalUser.username}` : "—"}
+                          </p>
+                        </div>
+                        <div>
+                          <span className="text-gray-400 font-semibold uppercase text-[10px]">Email</span>
+                          <p className="font-semibold text-gray-800 mt-0.5 flex items-center gap-1">
+                            <Mail className="w-3.5 h-3.5 text-gray-400" />
+                            <span>{detailModalUser.email || "—"}</span>
+                          </p>
+                        </div>
+                        <div>
+                          <span className="text-gray-400 font-semibold uppercase text-[10px]">Phone</span>
+                          <p className="font-semibold text-gray-800 mt-0.5">{detailModalUser.phone || "—"}</p>
+                        </div>
+                        <div>
+                          <span className="text-gray-400 font-semibold uppercase text-[10px]">Location</span>
+                          <p className="font-semibold text-gray-800 mt-0.5 flex items-center gap-1">
+                            <MapPin className="w-3.5 h-3.5 text-gray-400" />
+                            <span>{detailModalUser.location || "—"}</span>
+                          </p>
+                        </div>
+                        <div>
+                          <span className="text-gray-400 font-semibold uppercase text-[10px]">Roles &amp; Tag</span>
+                          <p className="font-semibold text-gray-800 mt-0.5">
+                            {(Array.isArray(detailModalUser.roles) && detailModalUser.roles.length
+                              ? detailModalUser.roles
+                              : [detailModalUser.role || "student"]
+                            ).join(", ")}
+                            {detailModalUser.roleTag ? ` · Tag: ${detailModalUser.roleTag}` : ""}
+                          </p>
+                        </div>
+                        <div className="sm:col-span-2">
+                          <span className="text-gray-400 font-semibold uppercase text-[10px]">Headline</span>
+                          <p className="font-semibold text-gray-800 mt-0.5">{detailModalUser.headline || "—"}</p>
+                        </div>
+                        <div className="sm:col-span-2">
+                          <span className="text-gray-400 font-semibold uppercase text-[10px]">Bio</span>
+                          <p className="text-gray-700 mt-0.5 whitespace-pre-wrap">{detailModalUser.bio || "—"}</p>
+                        </div>
+                      </div>
+
+                      {String(detailModalUser.role || "student").toLowerCase() === "student" && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-gray-100 bg-gray-50/70 p-4">
+                          <div>
+                            <span className="text-gray-400 font-semibold uppercase text-[10px]">College</span>
+                            <p className="font-semibold text-gray-900 mt-0.5">{detailModalUser.college || "—"}</p>
+                          </div>
+                          <div>
+                            <span className="text-gray-400 font-semibold uppercase text-[10px]">Course / Branch</span>
+                            <p className="font-semibold text-gray-800 mt-0.5">
+                              {[detailModalUser.course, detailModalUser.branch].filter(Boolean).join(" · ") || "—"}
+                            </p>
+                          </div>
+                          <div>
+                            <span className="text-gray-400 font-semibold uppercase text-[10px]">Graduation Year</span>
+                            <p className="font-semibold text-gray-800 mt-0.5">{detailModalUser.graduationYear || "—"}</p>
+                          </div>
+                          <div>
+                            <span className="text-gray-400 font-semibold uppercase text-[10px]">Experience Level</span>
+                            <p className="font-semibold text-gray-800 mt-0.5">{detailModalUser.experienceLevel || "—"}</p>
+                          </div>
+                          <div>
+                            <span className="text-gray-400 font-semibold uppercase text-[10px]">Verification Flags</span>
+                            <p className="font-semibold text-gray-800 mt-0.5">
+                              Email: {detailModalUser.emailVerified ? "Verified" : "No"} · ID:{" "}
+                              {detailModalUser.collegeIdVerified ? "Verified" : "No"} · Grad Year:{" "}
+                              {detailModalUser.graduationYearVerified ? "Locked" : "Unlocked"}
+                            </p>
+                          </div>
+                          <div>
+                            <span className="text-gray-400 font-semibold uppercase text-[10px]">Resume</span>
+                            <p className="mt-0.5">
+                              {detailModalUser.resumeUrl ? (
+                                <a
+                                  href={detailModalUser.resumeUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-[#4B9C93] font-semibold hover:underline inline-flex items-center gap-1"
+                                >
+                                  <span>View Resume</span>
+                                  <ExternalLink className="w-3 h-3" />
+                                </a>
+                              ) : (
+                                "—"
+                              )}
+                            </p>
+                          </div>
+                          <div className="sm:col-span-2">
+                            <span className="text-gray-400 font-semibold uppercase text-[10px]">Interests</span>
+                            <p className="text-gray-800 mt-0.5">
+                              {Array.isArray(detailModalUser.interests) && detailModalUser.interests.length
+                                ? detailModalUser.interests.join(", ")
+                                : "—"}
+                            </p>
+                          </div>
+                          <div className="sm:col-span-2">
+                            <span className="text-gray-400 font-semibold uppercase text-[10px]">Skills</span>
+                            <p className="text-gray-800 mt-0.5">
+                              {Array.isArray(detailModalUser.skills) && detailModalUser.skills.length
+                                ? detailModalUser.skills.map((s) => (typeof s === "string" ? s : s?.name)).filter(Boolean).join(", ")
+                                : "—"}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
+                      {String(detailModalUser.role || "").toLowerCase() === "company" && detailModalUser.companyProfile && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-gray-100 bg-gray-50/70 p-4">
+                          <div>
+                            <span className="text-gray-400 font-semibold uppercase text-[10px]">Company Name</span>
+                            <p className="font-bold text-gray-900 mt-0.5">{detailModalUser.companyProfile.companyName || "—"}</p>
+                          </div>
+                          <div>
+                            <span className="text-gray-400 font-semibold uppercase text-[10px]">Industry / Size</span>
+                            <p className="font-semibold text-gray-800 mt-0.5">
+                              {[detailModalUser.companyProfile.industryType, detailModalUser.companyProfile.companySize].filter(Boolean).join(" · ") || "—"}
+                            </p>
+                          </div>
+                          <div className="sm:col-span-2">
+                            <span className="text-gray-400 font-semibold uppercase text-[10px]">About Company</span>
+                            <p className="text-gray-700 mt-0.5 whitespace-pre-wrap">{detailModalUser.companyProfile.aboutCompany || "—"}</p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : detailForm ? (
+                    <form onSubmit={handleSaveUserDetail} className="space-y-4 text-xs">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block font-semibold text-gray-700 mb-1">Full Name</label>
+                          <input
+                            type="text"
+                            value={detailForm.name}
+                            onChange={(e) => setDetailForm((f) => ({ ...f, name: e.target.value }))}
+                            className="w-full px-3 py-2 rounded-xl border border-gray-200 text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-semibold text-gray-700 mb-1">Username</label>
+                          <input
+                            type="text"
+                            value={detailForm.username}
+                            onChange={(e) => setDetailForm((f) => ({ ...f, username: e.target.value }))}
+                            className="w-full px-3 py-2 rounded-xl border border-gray-200 text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-semibold text-gray-700 mb-1">Email</label>
+                          <input
+                            type="email"
+                            value={detailForm.email}
+                            onChange={(e) => setDetailForm((f) => ({ ...f, email: e.target.value }))}
+                            className="w-full px-3 py-2 rounded-xl border border-gray-200 text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-semibold text-gray-700 mb-1">Phone</label>
+                          <input
+                            type="text"
+                            value={detailForm.phone}
+                            onChange={(e) => setDetailForm((f) => ({ ...f, phone: e.target.value }))}
+                            className="w-full px-3 py-2 rounded-xl border border-gray-200 text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-semibold text-gray-700 mb-1">Location</label>
+                          <input
+                            type="text"
+                            value={detailForm.location}
+                            onChange={(e) => setDetailForm((f) => ({ ...f, location: e.target.value }))}
+                            className="w-full px-3 py-2 rounded-xl border border-gray-200 text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block font-semibold text-gray-700 mb-1">Headline</label>
+                          <input
+                            type="text"
+                            value={detailForm.headline}
+                            onChange={(e) => setDetailForm((f) => ({ ...f, headline: e.target.value }))}
+                            className="w-full px-3 py-2 rounded-xl border border-gray-200 text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                          />
+                        </div>
+                      </div>
+
+                      {String(detailModalUser?.role || "student").toLowerCase() === "student" && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-gray-100">
+                          <div>
+                            <label className="block font-semibold text-gray-700 mb-1">College</label>
+                            <input
+                              type="text"
+                              value={detailForm.college}
+                              onChange={(e) => setDetailForm((f) => ({ ...f, college: e.target.value }))}
+                              className="w-full px-3 py-2 rounded-xl border border-gray-200 text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-semibold text-gray-700 mb-1">Course</label>
+                            <input
+                              type="text"
+                              value={detailForm.course}
+                              onChange={(e) => setDetailForm((f) => ({ ...f, course: e.target.value }))}
+                              className="w-full px-3 py-2 rounded-xl border border-gray-200 text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-semibold text-gray-700 mb-1">Branch</label>
+                            <input
+                              type="text"
+                              value={detailForm.branch}
+                              onChange={(e) => setDetailForm((f) => ({ ...f, branch: e.target.value }))}
+                              className="w-full px-3 py-2 rounded-xl border border-gray-200 text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-semibold text-gray-700 mb-1">Graduation Year</label>
+                            <input
+                              type="number"
+                              min="1900"
+                              max="2200"
+                              value={detailForm.graduationYear}
+                              onChange={(e) => setDetailForm((f) => ({ ...f, graduationYear: e.target.value }))}
+                              className="w-full px-3 py-2 rounded-xl border border-gray-200 text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-semibold text-gray-700 mb-1">Experience Level</label>
+                            <input
+                              type="text"
+                              value={detailForm.experienceLevel}
+                              onChange={(e) => setDetailForm((f) => ({ ...f, experienceLevel: e.target.value }))}
+                              className="w-full px-3 py-2 rounded-xl border border-gray-200 text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-semibold text-gray-700 mb-1">Interests (comma-separated)</label>
+                            <input
+                              type="text"
+                              value={detailForm.interests}
+                              onChange={(e) => setDetailForm((f) => ({ ...f, interests: e.target.value }))}
+                              className="w-full px-3 py-2 rounded-xl border border-gray-200 text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                            />
+                          </div>
+                          <div className="sm:col-span-2 flex flex-wrap gap-4 pt-1">
+                            <label className="inline-flex items-center gap-2 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={detailForm.emailVerified}
+                                onChange={(e) => setDetailForm((f) => ({ ...f, emailVerified: e.target.checked }))}
+                                className="rounded border-gray-300 text-[#4B9C93]"
+                              />
+                              <span className="font-semibold text-gray-700">Email Verified</span>
+                            </label>
+                            <label className="inline-flex items-center gap-2 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={detailForm.collegeIdVerified}
+                                onChange={(e) => setDetailForm((f) => ({ ...f, collegeIdVerified: e.target.checked }))}
+                                className="rounded border-gray-300 text-[#4B9C93]"
+                              />
+                              <span className="font-semibold text-gray-700">ID Verified</span>
+                            </label>
+                            <label className="inline-flex items-center gap-2 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={detailForm.graduationYearVerified}
+                                onChange={(e) => setDetailForm((f) => ({ ...f, graduationYearVerified: e.target.checked }))}
+                                className="rounded border-gray-300 text-[#4B9C93]"
+                              />
+                              <span className="font-semibold text-gray-700">Lock Graduation Year</span>
+                            </label>
+                          </div>
+                        </div>
+                      )}
+
+                      {String(detailModalUser?.role || "").toLowerCase() === "company" && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-gray-100">
+                          <div>
+                            <label className="block font-semibold text-gray-700 mb-1">Company Name</label>
+                            <input
+                              type="text"
+                              value={detailForm.companyName}
+                              onChange={(e) => setDetailForm((f) => ({ ...f, companyName: e.target.value }))}
+                              className="w-full px-3 py-2 rounded-xl border border-gray-200 text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                            />
+                          </div>
+                          <div>
+                            <label className="block font-semibold text-gray-700 mb-1">Industry Type</label>
+                            <input
+                              type="text"
+                              value={detailForm.companyIndustry}
+                              onChange={(e) => setDetailForm((f) => ({ ...f, companyIndustry: e.target.value }))}
+                              className="w-full px-3 py-2 rounded-xl border border-gray-200 text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                            />
+                          </div>
+                          <div className="sm:col-span-2">
+                            <label className="inline-flex items-center gap-2 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={detailForm.companyVerified}
+                                onChange={(e) => setDetailForm((f) => ({ ...f, companyVerified: e.target.checked }))}
+                                className="rounded border-gray-300 text-[#4B9C93]"
+                              />
+                              <span className="font-semibold text-gray-700">Company Verified</span>
+                            </label>
+                          </div>
+                        </div>
+                      )}
+
+                      <div>
+                        <label className="block font-semibold text-gray-700 mb-1">Bio</label>
+                        <textarea
+                          rows={3}
+                          value={detailForm.bio}
+                          onChange={(e) => setDetailForm((f) => ({ ...f, bio: e.target.value }))}
+                          className="w-full px-3 py-2 rounded-xl border border-gray-200 text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-end gap-2 pt-3 border-t border-gray-100">
+                        <button
+                          type="button"
+                          onClick={() => setDetailModalMode("view")}
+                          className="px-4 py-2 rounded-xl border border-gray-200 text-gray-700 font-semibold hover:bg-gray-50 cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={savingDetail}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#4B9C93] hover:bg-[#3d867e] text-white font-semibold cursor-pointer disabled:opacity-60"
+                        >
+                          {savingDetail ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                          <span>{savingDetail ? "Saving..." : "Save Changes"}</span>
+                        </button>
+                      </div>
+                    </form>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+          )}
+
           {showCollegesModal && (
             <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
               <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl border border-gray-100">
@@ -931,21 +1510,85 @@ function AdminUsersContent() {
                           key={col.name}
                           className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-gray-100 bg-gray-50/70"
                         >
-                          <div className="min-w-0">
-                            <p className="text-sm font-bold text-gray-900 truncate">
-                              {col.name}
-                              {col.shortName ? (
-                                <span className="ml-2 text-xs font-semibold text-[#0D9488] bg-[#CCFBF1] px-2 py-0.5 rounded-full">
-                                  {col.shortName}
-                                </span>
-                              ) : null}
-                            </p>
+                          <div className="min-w-0 flex-1">
+                            {editingCollegeName === col.name ? (
+                              <div className="flex flex-wrap items-center gap-2">
+                                <input
+                                  type="text"
+                                  value={editingCollegeDraft}
+                                  onChange={(e) => setEditingCollegeDraft(e.target.value)}
+                                  placeholder="Enter college name"
+                                  className="flex-1 min-w-[180px] px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={savingCollege === col.name || !editingCollegeDraft.trim()}
+                                  onClick={async () => {
+                                    const nextName = editingCollegeDraft.trim();
+                                    if (!nextName) return;
+                                    setSavingCollege(col.name);
+                                    try {
+                                      const res = await adminService.updateCollege({
+                                        name: col.name,
+                                        newName: nextName,
+                                      });
+                                      setCollegesList(Array.isArray(res?.data?.colleges) ? res.data.colleges : []);
+                                      setEditingCollegeName("");
+                                      setEditingCollegeDraft("");
+                                      setToastMessage(res?.message || `Updated "${col.name}" to "${nextName}".`);
+                                      fetchUsers();
+                                    } catch (err) {
+                                      setToastMessage(err?.message || "Failed to update college name.");
+                                    } finally {
+                                      setSavingCollege("");
+                                      setTimeout(() => setToastMessage(""), 3500);
+                                    }
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#4B9C93] hover:bg-[#3d867e] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                                >
+                                  <Save className="w-3.5 h-3.5" />
+                                  <span>{savingCollege === col.name ? "Saving..." : "Save"}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingCollegeName("");
+                                    setEditingCollegeDraft("");
+                                  }}
+                                  className="px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white text-gray-600 text-xs font-semibold hover:bg-gray-100 cursor-pointer"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            ) : (
+                              <p className="text-sm font-bold text-gray-900 truncate">
+                                {col.name}
+                                {col.shortName ? (
+                                  <span className="ml-2 text-xs font-semibold text-[#0D9488] bg-[#CCFBF1] px-2 py-0.5 rounded-full">
+                                    {col.shortName}
+                                  </span>
+                                ) : null}
+                              </p>
+                            )}
                             <p className="text-[11px] text-gray-500 mt-0.5">
                               {col.studentCount} {col.studentCount === 1 ? "student" : "students"}
                             </p>
                           </div>
 
                           <div className="flex items-center gap-2 shrink-0">
+                            {editingCollegeName !== col.name && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingCollegeName(col.name);
+                                  setEditingCollegeDraft(col.name);
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-gray-100 text-gray-700 border border-gray-200 text-xs font-semibold cursor-pointer"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                                <span>Edit</span>
+                              </button>
+                            )}
                             {otherChoices.length > 0 && (
                               <select
                                 value={mergeInto}

@@ -1,26 +1,27 @@
 export const profileSetupConfig = {
   student: {
     title: "Student Profile Setup",
-    avatarLabel: "Profile photo",
+    avatarLabel: "Profile photo (Required · +15%)",
     sections: [
       {
         id: "about",
         title: "About",
         step: 1,
         fields: [
-          { name: "fullName", label: "Full Name", placeholder: "e.g. Asma Naureen" },
-          { name: "headline", label: "Headline", placeholder: "e.g. Frontend Developer | React & Next.js" },
-          { name: "bio", label: "Bio", type: "textarea", placeholder: "Describe about yourself", fullWidth: true },
-          { name: "email", label: "Email Address", type: "email", placeholder: "you@university.edu" },
-          { name: "phone", label: "Phone Number", type: "tel", placeholder: "+1 (555) 000-0000" },
-          { name: "dateOfBirth", label: "Date Of Birth", type: "date" },
-          { name: "graduationYear", label: "Graduation Year", type: "number", placeholder: "e.g. 2027" },
-          { name: "location", label: "Location", placeholder: "City, State" },
+          { name: "fullName", label: "Full Name (Required · +10%)", placeholder: "e.g. Asma Naureen" },
+          { name: "headline", label: "Headline (Required · +10%)", placeholder: "e.g. Frontend Developer | React & Next.js" },
+          { name: "bio", label: "Bio (Optional)", type: "textarea", placeholder: "Describe about yourself", fullWidth: true },
+          { name: "email", label: "Email Address (Required · +5%)", type: "email", placeholder: "you@university.edu" },
+          { name: "phone", label: "Phone Number (Required · +5%)", type: "tel", placeholder: "+1 (555) 000-0000" },
+          { name: "dateOfBirth", label: "Date Of Birth (Optional)", type: "date" },
+          { name: "graduationYear", label: "Graduation Year (Required · +5%)", type: "number", placeholder: "e.g. 2027" },
+          { name: "location", label: "Location (Required · +5%)", placeholder: "City, State" },
           {
             name: "experienceLevel",
-            label: "Experience Level",
+            label: "Experience Level (Required · +5%)",
             type: "select",
             options: [
+              "Student",
               "Fresher",
               "Freelancer",
               "Personal Projects",
@@ -29,23 +30,23 @@ export const profileSetupConfig = {
               "Experienced",
             ],
           },
-          { name: "collegeName", label: "College Name", placeholder: "e.g. Chaitanya Bharathi Institute of Technology", fullWidth: true },
-          { name: "course", label: "Course", placeholder: "e.g. B.Tech" },
-          { name: "branch", label: "Branch", placeholder: "e.g. CSE" },
-          { name: "collegeIdFile", label: "Upload your college ID", type: "file", accept: "image/*,.pdf", fullWidth: true },
+          { name: "collegeName", label: "College Name (Required · +10%)", placeholder: "e.g. Chaitanya Bharathi Institute of Technology", fullWidth: true },
+          { name: "course", label: "Course (Required · +5%)", placeholder: "e.g. B.Tech" },
+          { name: "branch", label: "Branch (Required · +5%)", placeholder: "e.g. CSE" },
+          { name: "collegeIdFile", label: "Upload your college ID (Optional for 100%, required for verification)", type: "file", accept: "image/*,.pdf", fullWidth: true },
         ],
       },
       {
         id: "skills",
-        title: "Skills",
+        title: "Skills (Optional)",
         step: 1,
         fields: [
-          { name: "skills", label: "Add your skills", type: "tags", placeholder: "Type a skill and press Enter", fullWidth: true },
+          { name: "skills", label: "Add your skills (Optional)", type: "tags", placeholder: "Type a skill and press Enter", fullWidth: true },
         ],
       },
       {
         id: "certifications",
-        title: "Certifications",
+        title: "Certifications (Optional)",
         step: 1,
         repeatable: true,
         addLabel: "Add certificate",
@@ -57,7 +58,7 @@ export const profileSetupConfig = {
       },
       {
         id: "achievements",
-        title: "Achievements",
+        title: "Achievements (Optional)",
         step: 1,
         repeatable: true,
         addLabel: "Add achievement",
@@ -67,7 +68,7 @@ export const profileSetupConfig = {
       },
       {
         id: "projects",
-        title: "Projects",
+        title: "Projects (Optional)",
         step: 2,
         repeatable: true,
         addLabel: "Add project",
@@ -83,7 +84,7 @@ export const profileSetupConfig = {
       },
       {
         id: "internships",
-        title: "Internships",
+        title: "Internships (Optional)",
         step: 2,
         repeatable: true,
         addLabel: "Add internship",
@@ -98,7 +99,7 @@ export const profileSetupConfig = {
       },
       {
         id: "socialLinks",
-        title: "Social Links",
+        title: "Social Links (Optional)",
         step: 2,
         fields: [
           { name: "githubProfile", label: "GitHub Link", type: "url", placeholder: "github.com/username" },
@@ -111,7 +112,7 @@ export const profileSetupConfig = {
         title: "Resume & Portfolio",
         step: 2,
         fields: [
-          { name: "resumeFile", label: "Resume", type: "file", accept: ".pdf,.doc,.docx" },
+          { name: "resumeFile", label: "Resume (.pdf · Required · +15%)", type: "file", accept: ".pdf,.doc,.docx" },
           { name: "portfolioUrl", label: "Portfolio (Optional)", type: "url", placeholder: "Paste your portfolio link here" },
         ],
       },

@@ -742,12 +742,24 @@ export const adminService = {
     return apiRequest("/admin/colleges", "GET");
   },
 
+  updateCollege: async ({ name, newName }) => {
+    return apiRequest("/admin/colleges", "PUT", { name, newName });
+  },
+
   deleteCollege: async ({ name, mergeInto = "" }) => {
     return apiRequest("/admin/colleges", "DELETE", { name, mergeInto });
   },
 
   deleteUser: async (userId) => {
     return apiRequest(`/admin/users/${encodeURIComponent(userId)}`, "DELETE");
+  },
+
+  getUserById: async (userId) => {
+    return apiRequest(`/admin/users/${encodeURIComponent(userId)}`, "GET");
+  },
+
+  updateUser: async (userId, payload) => {
+    return apiRequest(`/admin/users/${encodeURIComponent(userId)}`, "PUT", payload);
   },
 
   getUsers: async (params = {}) => {

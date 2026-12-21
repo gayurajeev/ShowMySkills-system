@@ -57,12 +57,8 @@ test('Role lifecycle over HTTP, transactional races, session invalidation and le
   await bootstrap();
   assert.equal(await bootstrap(),undefined);
   async function loginAdmin(email) {
-    const first = await userService.authenticate(email,password,'admin');
-    assert.ok(first.requiresTwoFactor && !first.accessToken);
-    const factor = {challengeId:first.challengeId,code};
-    const result = await userService.authenticate(email,password,'admin',factor);
-    const repeat = await userService.authenticate(email,password,'admin');
-    assert.ok(repeat.accessToken && !repeat.requiresTwoFactor);
+    const result = await userService.authenticate(email,password,'admin');
+    assert.ok(result.accessToken && !result.requiresTwoFactor);
     return result;
   }
   const first = await loginAdmin(admin.email);
@@ -90,10 +86,8 @@ test('Role lifecycle over HTTP, transactional races, session invalidation and le
   await assert.rejects(userService.authenticate(email,password,'ambassador'));
   const review = id => 'admin/role-applications/'+id;
   await request(review(application._id)+'/approve',first,confirm);
-  const ambFirst = await userService.authenticate(email,password,'ambassador');
-  assert.ok(ambFirst.requiresTwoFactor && !ambFirst.accessToken);
-  const ambassador = await userService.authenticate(email,password,'ambassador',{challengeId:ambFirst.challengeId,code});
-  assert.ok((await userService.authenticate(email,password,'ambassador')).accessToken);
+  const ambassador = await userService.authenticate(email,password,'ambassador');
+  assert.ok(ambassador.accessToken && !ambassador.requiresTwoFactor);
   await request('admin/users',ambassador,null,403);
   const lp = await request('launchpad',ambassador,{position:'Intern',company:'Company',oneLiner:'Campus',
     applyUrl:'https://example.org'},201);

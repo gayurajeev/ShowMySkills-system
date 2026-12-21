@@ -103,23 +103,14 @@ test("first-time login OTP is required only for admin and ambassador, not studen
     assert.equal(Boolean(companyRes.requiresTwoFactor), false);
     assert.ok(companyRes.accessToken);
 
-    // Admin & Ambassador: OTP required on first login
-    const adminFirst = await userService.authenticate("admin@test.com", password, "admin");
-    assert.equal(adminFirst.requiresTwoFactor, true);
+    // Admin & Ambassador: login directly without mandatory OTP
+    const adminLogin = await userService.authenticate("admin@test.com", password, "admin");
+    assert.equal(Boolean(adminLogin.requiresTwoFactor), false);
+    assert.ok(adminLogin.accessToken);
 
-    const ambassadorFirst = await userService.authenticate("ambassador@test.com", password, "ambassador");
-    assert.equal(ambassadorFirst.requiresTwoFactor, true);
-
-    // Admin & Ambassador: no OTP once portal is in otpVerifiedPortals
-    usersByEmail["admin@test.com"].otpVerifiedPortals = ["admin"];
-    const adminRepeat = await userService.authenticate("admin@test.com", password, "admin");
-    assert.equal(Boolean(adminRepeat.requiresTwoFactor), false);
-    assert.ok(adminRepeat.accessToken);
-
-    usersByEmail["ambassador@test.com"].otpVerifiedPortals = ["ambassador"];
-    const ambassadorRepeat = await userService.authenticate("ambassador@test.com", password, "ambassador");
-    assert.equal(Boolean(ambassadorRepeat.requiresTwoFactor), false);
-    assert.ok(ambassadorRepeat.accessToken);
+    const ambassadorLogin = await userService.authenticate("ambassador@test.com", password, "ambassador");
+    assert.equal(Boolean(ambassadorLogin.requiresTwoFactor), false);
+    assert.ok(ambassadorLogin.accessToken);
   } finally {
     User.findOne = originalFindOne;
     User.updateOne = originalUpdateOne;

@@ -1,10 +1,9 @@
-import { isPdfResumeCandidate } from './applicationQuestions.js';
-
 const hasText = (value) => typeof value === 'string' && value.trim().length > 0;
 const hasItems = (value, predicate = (item) => Boolean(item)) =>
   Array.isArray(value) && value.some(predicate);
 const hasNamedItem = (value, field) => hasItems(value, (item) => hasText(item?.[field]));
-const hasValidPdfResume = (profile = {}) => isPdfResumeCandidate(profile.resumeUrl);
+const hasResume = (profile = {}) =>
+  hasText(profile.resumeUrl) || hasText(profile.resumeFileId);
 const hasVerifiedProfilePhoto = (profile = {}) =>
   hasText(profile.profileIcon) && profile.profilePhotoFaceVerified !== false;
 
@@ -36,7 +35,7 @@ export function getMissingStudentProfileFields(profile = {}) {
   requireField(Number(profile.graduationYear) > 0, 'Graduation year');
   requireField(hasText(profile.experienceLevel), 'Experience level');
   requireField(hasVerifiedProfilePhoto(profile), 'Profile photo');
-  requireField(hasValidPdfResume(profile), 'Resume');
+  requireField(hasResume(profile), 'Resume');
 
   return missing;
 }
@@ -96,6 +95,6 @@ export const calculateProfileCompletion = (profile = {}) => {
     [5, Number(profile.graduationYear) > 0],
     [5, hasText(profile.experienceLevel)],
     [15, hasVerifiedProfilePhoto(profile)],
-    [15, hasValidPdfResume(profile)],
+    [15, hasResume(profile)],
   ]);
 };

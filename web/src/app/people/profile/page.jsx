@@ -142,8 +142,39 @@ function PublicPortfolio() {
                       </div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2.5 flex-wrap shrink-0 sm:self-start">
-                    <StudentRoleTag tag={profile.role} size="sm" />
+                  <div className="flex flex-col items-start sm:items-end gap-2 shrink-0 sm:self-start">
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      <StudentRoleTag tag={profile.role} size="sm" />
+                      {profile.resumeUrl && (
+                        <a
+                          href={profile.resumeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#4B9C93] hover:bg-[#3d867e] text-white text-xs font-bold shadow-xs transition-colors shrink-0"
+                        >
+                          View Resume
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        aria-label="Share Portfolio"
+                        title={copied ? "Link Copied!" : "Share Portfolio"}
+                        onClick={async () => {
+                          const res = await sharePortfolio({
+                            username: profile.username,
+                            id: profile.id || id,
+                            name: profile.name,
+                          });
+                          if (res?.shared && res.method === "clipboard") {
+                            setCopied(true);
+                            setTimeout(() => setCopied(false), 2500);
+                          }
+                        }}
+                        className="inline-flex items-center justify-center p-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-900 shadow-xs transition-colors cursor-pointer shrink-0"
+                      >
+                        {copied ? <Check className="w-4 h-4 text-gray-900" /> : <Share2 className="w-4 h-4 text-gray-900" />}
+                      </button>
+                    </div>
                     {isOwnProfile ? (
                       <span
                         title="Total stars"
@@ -173,35 +204,6 @@ function PublicPortfolio() {
                         <span className="tabular-nums">{formatStarCount(starCount)}</span>
                       </button>
                     )}
-                    {profile.resumeUrl && (
-                      <a
-                        href={profile.resumeUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#4B9C93] hover:bg-[#3d867e] text-white text-xs font-bold shadow-xs transition-colors shrink-0"
-                      >
-                        View Resume
-                      </a>
-                    )}
-                    <button
-                      type="button"
-                      aria-label="Share Portfolio"
-                      title={copied ? "Link Copied!" : "Share Portfolio"}
-                      onClick={async () => {
-                        const res = await sharePortfolio({
-                          username: profile.username,
-                          id: profile.id || id,
-                          name: profile.name,
-                        });
-                        if (res?.shared && res.method === "clipboard") {
-                          setCopied(true);
-                          setTimeout(() => setCopied(false), 2500);
-                        }
-                      }}
-                      className="inline-flex items-center justify-center p-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-900 shadow-xs transition-colors cursor-pointer shrink-0"
-                    >
-                      {copied ? <Check className="w-4 h-4 text-gray-900" /> : <Share2 className="w-4 h-4 text-gray-900" />}
-                    </button>
                   </div>
                 </div>
               </section>

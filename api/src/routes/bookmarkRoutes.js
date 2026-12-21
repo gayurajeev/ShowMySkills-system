@@ -4,7 +4,7 @@ import { authMiddleware, requireActiveRole } from '../middleware/authMiddleware.
 
 const router = Router();
 
-router.use(authMiddleware, requireActiveRole('student'));
+router.use(authMiddleware);
 
 /**
  * @openapi
@@ -79,7 +79,7 @@ router.get('/', bookmarkController.getMyBookmarks);
  *       401:
  *         description: Unauthorized - Bearer token required
  */
-router.post('/internships/:id', bookmarkController.toggleInternship);
+router.post('/internships/:id', requireActiveRole('student'), bookmarkController.toggleInternship);
 
 /**
  * @openapi

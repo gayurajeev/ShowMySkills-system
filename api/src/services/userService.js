@@ -36,6 +36,7 @@ const FIRST_LOGIN_OTP_PORTALS = new Set(['admin', 'ambassador']);
 
 const requiresFirstTimePortalOtp = (user, activeRole) =>
   FIRST_LOGIN_OTP_PORTALS.has(activeRole) &&
+  user?.isFirstLogin !== false &&
   !(Array.isArray(user?.otpVerifiedPortals) && user.otpVerifiedPortals.includes(activeRole));
 
 const SAFE_USER_SELECT = '-password -emailVerificationOtp -emailVerificationOtpExpires -passwordResetOtp -passwordResetOtpExpires -refreshTokens';
@@ -518,7 +519,11 @@ export const userService = {
       if (!factor.challengeId) return { requiresTwoFactor: true, ...await issueTwoFactorChallenge(user, purpose) };
       await verifyTwoFactorChallenge(user, purpose, factor.challengeId, factor.code);
       if (firstTimePortalOtp) {
-        await User.updateOne({ _id: user._id }, { $addToSet: { otpVerifiedPortals: activeRole } });
+        await User.updateOne(
+          { _id: user._id },
+          { $set: { isFirstLogin: false }, $addToSet: { otpVerifiedPortals: activeRole } }
+        );
+        user.isFirstLogin = false;
         user.otpVerifiedPortals = [...new Set([...(user.otpVerifiedPortals || []), activeRole])];
       }
     }
@@ -570,7 +575,11 @@ export const userService = {
       }
       await verifyTwoFactorChallenge(user, purpose, challengeId, code);
       if (firstTimePortalOtp) {
-        await User.updateOne({ _id: user._id }, { $addToSet: { otpVerifiedPortals: role } });
+        await User.updateOne(
+          { _id: user._id },
+          { $set: { isFirstLogin: false }, $addToSet: { otpVerifiedPortals: role } }
+        );
+        user.isFirstLogin = false;
         user.otpVerifiedPortals = [...new Set([...(user.otpVerifiedPortals || []), role])];
       }
     }

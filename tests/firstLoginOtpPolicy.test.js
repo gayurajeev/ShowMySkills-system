@@ -23,6 +23,7 @@ test("first-time login OTP is required only for admin and ambassador, not studen
       accountStatus: "active",
       emailVerified: true,
       authVersion: 1,
+      isFirstLogin: true,
       otpVerifiedPortals: [],
       refreshTokens: [],
       save: async function () { return this; },
@@ -39,6 +40,7 @@ test("first-time login OTP is required only for admin and ambassador, not studen
       accountStatus: "active",
       emailVerified: true,
       authVersion: 1,
+      isFirstLogin: true,
       otpVerifiedPortals: [],
       refreshTokens: [],
       save: async function () { return this; },
@@ -55,6 +57,7 @@ test("first-time login OTP is required only for admin and ambassador, not studen
       accountStatus: "active",
       emailVerified: true,
       authVersion: 1,
+      isFirstLogin: true,
       otpVerifiedPortals: [],
       refreshTokens: [],
       save: async function () { return this; },
@@ -71,6 +74,7 @@ test("first-time login OTP is required only for admin and ambassador, not studen
       accountStatus: "active",
       emailVerified: true,
       authVersion: 1,
+      isFirstLogin: true,
       otpVerifiedPortals: [],
       refreshTokens: [],
       save: async function () { return this; },
@@ -130,6 +134,7 @@ test("first-time login OTP is required only for admin and ambassador, not studen
       code: issuedOtp,
     });
     assert.ok(adminVerified.accessToken);
+    assert.equal(usersByEmail["admin@test.com"].isFirstLogin, false);
     assert.ok(usersByEmail["admin@test.com"].otpVerifiedPortals.includes("admin"));
 
     const adminSecondLogin = await userService.authenticate("admin@test.com", password, "admin");
@@ -146,6 +151,7 @@ test("first-time login OTP is required only for admin and ambassador, not studen
       code: issuedOtp,
     });
     assert.ok(ambVerified.accessToken);
+    assert.equal(usersByEmail["ambassador@test.com"].isFirstLogin, false);
     assert.ok(usersByEmail["ambassador@test.com"].otpVerifiedPortals.includes("ambassador"));
 
     const ambSecondLogin = await userService.authenticate("ambassador@test.com", password, "ambassador");

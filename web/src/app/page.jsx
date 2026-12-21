@@ -69,7 +69,6 @@ export default function LandingPage() {
             <span className="flex items-center gap-1 text-xs font-semibold text-white">
               <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
               <span className="tabular-nums font-bold text-xs">{starCount}</span>
-              <span className="text-[10px] font-semibold text-white/85">OSS</span>
             </span>
           </a>
         </div>

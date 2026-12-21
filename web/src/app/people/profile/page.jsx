@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { BadgeCheck, Share2, Check } from "lucide-react";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import AboutCard from "@/features/profile/AboutCard";
@@ -9,13 +10,14 @@ import ProfileDetailsCards from "@/features/profile/ProfileDetailsCards";
 import SkillsCard from "@/features/profile/SkillsCard";
 import ProjectsCard from "@/features/profile/ProjectsCard";
 import StudentRoleTag from "@/components/StudentRoleTag";
-import { formatProfileData } from "@/features/profile/profileUtils.mjs";
+import { formatProfileData, sharePortfolio } from "@/features/profile/profileUtils.mjs";
 import { peopleService } from "@/services/apiClient";
 
 function PublicPortfolio() {
   const queryId = useSearchParams().get("id");
   const [pathHandle, setPathHandle] = useState("");
   const [result, setResult] = useState(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -63,6 +65,15 @@ function PublicPortfolio() {
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <h2 className="text-xl font-bold text-gray-900">{profile.name}</h2>
+                        {profile.isIdentityVerified && (
+                          <span
+                            title="Verified Student"
+                            className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-bold text-emerald-700"
+                          >
+                            <BadgeCheck className="w-3.5 h-3.5 text-emerald-600" />
+                            <span>Verified</span>
+                          </span>
+                        )}
                         {profile.username && (
                           <span className="text-xs font-semibold text-[#0D9488] bg-[#CCFBF1]/70 px-2.5 py-0.5 rounded-full">
                             @{profile.username}
@@ -78,6 +89,24 @@ function PublicPortfolio() {
                   </div>
                   <div className="flex items-center gap-2.5 flex-wrap shrink-0 sm:self-start">
                     <StudentRoleTag tag={profile.role} size="sm" />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await sharePortfolio({
+                          username: profile.username,
+                          id: profile.id || id,
+                          name: profile.name,
+                        });
+                        if (res?.shared && res.method === "clipboard") {
+                          setCopied(true);
+                          setTimeout(() => setCopied(false), 2500);
+                        }
+                      }}
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#4B9C93]/40 bg-[#E6F7F3] hover:bg-[#d2f2ea] text-[#0F5A51] text-xs font-bold shadow-xs transition-colors cursor-pointer shrink-0"
+                    >
+                      {copied ? <Check className="w-3.5 h-3.5" /> : <Share2 className="w-3.5 h-3.5" />}
+                      <span>{copied ? "Link Copied!" : "Share Portfolio"}</span>
+                    </button>
                     {profile.resumeUrl && (
                       <a
                         href={profile.resumeUrl}
@@ -92,7 +121,7 @@ function PublicPortfolio() {
                 </div>
               </section>
               <AboutCard text={profile.aboutText} />
-              <ProfileDetailsCards data={profile} />
+              <ProfileDetailsCards data={profile} showHeadline={false} />
               <SkillsCard skills={profile.skillsList} />
               <ProjectsCard projects={profile.projectsList} />
             </>

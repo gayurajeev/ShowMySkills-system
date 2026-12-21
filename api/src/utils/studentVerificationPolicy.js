@@ -332,7 +332,7 @@ export function evaluateStudentEligibility(
 /**
  * Enforce both application submission prerequisites for students:
  * 1) approved student identity verification (and non-expired graduation year)
- * 2) 100% profile completion (with at least one skill; bio/URLs/open-to-work optional).
+ * 2) 100% profile completion (skills/projects/certifications/achievements/URLs/open-to-work optional).
  */
 export function evaluateStudentApplicationGate(
   user,

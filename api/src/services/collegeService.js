@@ -128,3 +128,47 @@ export async function removeCollegeFromDatabase(rawName, rawMergeInto = '') {
     updatedUsers: Number(userUpdateResult?.modifiedCount || 0),
   };
 }
+
+export async function renameCollegeInDatabase(rawOldName, rawNewName) {
+  const oldName = normalizeCollegeName(rawOldName);
+  const newName = normalizeCollegeName(rawNewName);
+  if (!oldName || !newName) {
+    return { updated: false, updatedUsers: 0 };
+  }
+
+  const escaped = oldName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(`^${escaped}$`, 'i');
+  const oldNormalized = oldName.toLowerCase();
+  const newNormalized = newName.toLowerCase();
+
+  const [userUpdateResult, collegeProfileUpdateResult] = await Promise.all([
+    User.updateMany({ college: pattern }, { $set: { college: newName } }),
+    User.updateMany({ 'collegeProfile.collegeName': pattern }, { $set: { 'collegeProfile.collegeName': newName } }),
+  ]);
+
+  if (oldNormalized === newNormalized) {
+    await College.updateOne(
+      { normalizedName: oldNormalized },
+      { $set: { name: newName, normalizedName: newNormalized } },
+      { upsert: true }
+    );
+  } else {
+    const existingTarget = await College.findOne({ normalizedName: newNormalized }).select('_id').lean();
+    if (existingTarget) {
+      await College.deleteMany({ normalizedName: oldNormalized });
+    } else {
+      await College.updateOne(
+        { normalizedName: oldNormalized },
+        { $set: { name: newName, normalizedName: newNormalized } },
+        { upsert: true }
+      );
+    }
+  }
+
+  return {
+    updated: true,
+    updatedUsers:
+      Number(userUpdateResult?.modifiedCount || 0) +
+      Number(collegeProfileUpdateResult?.modifiedCount || 0),
+  };
+}

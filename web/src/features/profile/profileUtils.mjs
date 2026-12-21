@@ -147,21 +147,18 @@ export function getProfileDisplayDetails(profile = {}) {
 /** Calculate student profile completion percentage using required profile criteria only. */
 export function calculateStudentProfileCompletion(profile = {}) {
   const criteria = [
-    [5, hasText(profile.name)],
+    [10, hasText(profile.name)],
     [5, hasText(profile.username)],
-    [5, hasText(profile.headline)],
+    [10, hasText(profile.headline)],
     [5, hasText(profile.email)],
     [5, hasText(profile.phone)],
     [5, hasText(profile.location)],
-    [5, hasText(profile.college)],
+    [10, hasText(profile.college)],
     [5, hasText(profile.course)],
     [5, hasText(profile.branch)],
     [5, Number(profile.graduationYear) > 0],
     [5, hasText(profile.experienceLevel)],
-    [5, hasText(profile.bio)],
-    [10, hasStudentSkill(profile)],
-    [5, hasInterests(profile)],
-    [10, hasVerifiedProfilePhoto(profile)],
+    [15, hasVerifiedProfilePhoto(profile)],
     [15, isPdfResumeCandidate(profile.resumeUrl)],
   ];
   const total = criteria.reduce((score, [weight, complete]) => score + (complete ? weight : 0), 0);
@@ -179,11 +176,13 @@ export function formatProfileData(user) {
       : user.completionPercentage ?? 0;
 
   return {
+    id: user._id || user.id || "",
+    username: cleanText(user.username),
     name: user.name || "Student Candidate",
     email: user.email || "",
     role: user.roleTag || user.tag || "Student",
     isVerified: Boolean(user.emailVerified || user.studentVerificationStatus === "approved" || user.verified),
-    isIdentityVerified: user.studentVerificationStatus === "approved",
+    isIdentityVerified: Boolean(user.isIdentityVerified || user.collegeIdVerified || user.studentVerificationStatus === "approved"),
     studentVerificationStatus: user.studentVerificationStatus || "not_submitted",
     graduationYearVerified: Boolean(user.graduationYearVerified),
     graduationYear: user.graduationYear ?? null,
@@ -239,9 +238,6 @@ export function getMissingStudentProfileFields(profile = {}) {
   requireField(hasText(profile.branch), "Branch");
   requireField(Number(profile.graduationYear) > 0, "Graduation year");
   requireField(hasText(profile.experienceLevel), "Experience level");
-  requireField(hasText(profile.bio), "Bio & Career Statement");
-  requireField(hasStudentSkill(profile), "At least one skill");
-  requireField(hasInterests(profile), "At least one interest");
   requireField(hasVerifiedProfilePhoto(profile), "Profile photo");
   requireField(isPdfResumeCandidate(profile.resumeUrl), "Resume");
 
@@ -482,4 +478,46 @@ export function validateAndFormatProfilePhone(countryCode, rawPhoneNumber) {
     value: formatted,
     error: "",
   };
+}
+
+export function getPortfolioShareUrl({ username, id } = {}) {
+  const origin =
+    typeof window !== "undefined" && window.location?.origin
+      ? window.location.origin
+      : "https://showmyskills.xyphx.com";
+  const cleanUsername = String(username || "").trim().replace(/^@+/, "");
+  if (cleanUsername) {
+    return `${origin}/@${encodeURIComponent(cleanUsername)}`;
+  }
+  const cleanId = String(id || "").trim();
+  if (cleanId) {
+    return `${origin}/people/profile?id=${encodeURIComponent(cleanId)}`;
+  }
+  return `${origin}/profile`;
+}
+
+export async function sharePortfolio({ username, id, name } = {}) {
+  const url = getPortfolioShareUrl({ username, id });
+  if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+    try {
+      await navigator.share({
+        title: `${name || "Student"} — ShowMySkills Portfolio`,
+        url,
+      });
+      return { shared: true, method: "native", url };
+    } catch (err) {
+      if (err?.name === "AbortError") {
+        return { shared: false, method: "cancelled", url };
+      }
+    }
+  }
+  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(url);
+      return { shared: true, method: "clipboard", url };
+    } catch {
+      // ignore clipboard failures
+    }
+  }
+  return { shared: false, method: "none", url };
 }

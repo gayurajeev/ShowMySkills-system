@@ -31,7 +31,7 @@ import StudentRoleTag, { resolveStudentRoleTag } from "@/components/StudentRoleT
 import { adminService, apiFetch } from "@/services/apiClient";
 import { useDialog } from "@/context/DialogContext";
 import { formatStarCount } from "@/utils/formatStarCount.mjs";
-import { getMissingStudentProfileFields } from "@/features/profile/profileUtils.mjs";
+import { getMissingStudentProfileFields, formatMissingFieldWithWeight } from "@/features/profile/profileUtils.mjs";
 
 
 const ROLE_TABS = [
@@ -1062,35 +1062,52 @@ function AdminUsersContent() {
             <div className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4">
               <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-gray-100 overflow-hidden">
                 <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-gray-100 bg-[#F8FAFC]">
-                  <div className="min-w-0">
-                    <h3 className="text-base font-bold text-gray-900 truncate">
-                      {detailModalMode === "edit" ? "Edit User Details" : "User Details"}
-                      {detailModalUser.name ? ` — ${detailModalUser.name}` : ""}
-                    </h3>
-                    {detailModalUser.email && (
-                      <p className="text-xs text-gray-500 truncate mt-0.5">
-                        {detailModalUser.email}
-                        {typeof detailModalUser.completionPercentage === "number"
-                          ? ` · Profile ${detailModalUser.completionPercentage}% complete`
-                          : ""}
-                      </p>
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    {detailModalUser.profileIcon ? (
+                      <img
+                        src={detailModalUser.profileIcon}
+                        alt={detailModalUser.name || "Profile picture"}
+                        className="w-12 h-12 rounded-xl object-cover border border-gray-200 shrink-0 bg-white"
+                      />
+                    ) : (
+                      <div
+                        title="No profile picture uploaded"
+                        className="w-12 h-12 rounded-xl bg-[#4B9C93]/15 text-[#0F5A51] border border-[#4B9C93]/25 flex items-center justify-center font-bold text-base shrink-0"
+                      >
+                        {(detailModalUser.name || "U").charAt(0).toUpperCase()}
+                      </div>
                     )}
-                    {typeof detailModalUser.completionPercentage === "number" &&
-                      detailModalUser.completionPercentage < 100 &&
-                      (() => {
-                        const missing =
-                          Array.isArray(detailModalUser.missingProfileFields) &&
-                          detailModalUser.missingProfileFields.length > 0
-                            ? detailModalUser.missingProfileFields
-                            : String(detailModalUser.role || "student").toLowerCase() === "student"
-                            ? getMissingStudentProfileFields(detailModalUser)
-                            : [];
-                        return missing.length > 0 ? (
-                          <p className="text-[11px] font-medium text-amber-700 mt-0.5">
-                            Missing for 100%: {missing.join(", ")}
-                          </p>
-                        ) : null;
-                      })()}
+                    <div className="min-w-0">
+                      <h3 className="text-base font-bold text-gray-900 truncate">
+                        {detailModalMode === "edit" ? "Edit User Details" : "User Details"}
+                        {detailModalUser.name ? ` — ${detailModalUser.name}` : ""}
+                      </h3>
+                      {detailModalUser.email && (
+                        <p className="text-xs text-gray-500 truncate mt-0.5">
+                          {detailModalUser.email}
+                          {typeof detailModalUser.completionPercentage === "number"
+                            ? ` · Profile ${detailModalUser.completionPercentage}% complete`
+                            : ""}
+                          {!detailModalUser.profileIcon ? " · No profile photo" : ""}
+                        </p>
+                      )}
+                      {typeof detailModalUser.completionPercentage === "number" &&
+                        detailModalUser.completionPercentage < 100 &&
+                        (() => {
+                          const missing =
+                            Array.isArray(detailModalUser.missingProfileFields) &&
+                            detailModalUser.missingProfileFields.length > 0
+                              ? detailModalUser.missingProfileFields
+                              : String(detailModalUser.role || "student").toLowerCase() === "student"
+                              ? getMissingStudentProfileFields(detailModalUser)
+                              : [];
+                          return missing.length > 0 ? (
+                            <p className="text-[11px] font-medium text-amber-700 mt-0.5">
+                              Missing for 100%: {missing.map((f) => formatMissingFieldWithWeight(f)).join(", ")}
+                            </p>
+                          ) : null;
+                        })()}
+                    </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     {!loadingDetail && detailForm && (

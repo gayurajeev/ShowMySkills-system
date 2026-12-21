@@ -245,6 +245,27 @@ export function getMissingStudentProfileFields(profile = {}) {
   return missing;
 }
 
+export const STUDENT_PROFILE_FIELD_WEIGHTS = {
+  "Full name": 10,
+  Username: 5,
+  "Professional headline": 10,
+  "Email address": 5,
+  "Phone number": 5,
+  Location: 5,
+  "College or university": 10,
+  Course: 5,
+  Branch: 5,
+  "Graduation year": 5,
+  "Experience level": 5,
+  "Profile photo": 15,
+  Resume: 15,
+};
+
+export function formatMissingFieldWithWeight(label) {
+  const weight = STUDENT_PROFILE_FIELD_WEIGHTS[label];
+  return weight ? `${label} (+${weight}%)` : label;
+}
+
 export function evaluateStudentApplicationRequirements(user) {
   if (!user) {
     return {

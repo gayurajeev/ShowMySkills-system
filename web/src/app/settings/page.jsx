@@ -67,6 +67,7 @@ import {
   validateAndFormatProfilePhone,
   calculateStudentProfileCompletion,
   getMissingStudentProfileFields,
+  formatMissingFieldWithWeight,
 } from "@/features/profile/profileUtils.mjs";
 
 const CompletionTag = ({ weight, completed }) => {
@@ -85,7 +86,7 @@ const CompletionTag = ({ weight, completed }) => {
           : "bg-amber-50 text-amber-700 border border-amber-200"
       }`}
     >
-      {completed ? "✓ " : ""}Required · +{weight}%
+      {completed ? "✓ " : "* "}Required (+{weight}%)
     </span>
   );
 };
@@ -1101,6 +1102,11 @@ export default function SettingsPage() {
                           <CompletionTag weight={15} completed={hasStudentPhoto} />
                         )}
                       </p>
+                      {effectiveRole === "student" && !hasStudentPhoto && (
+                        <p className="text-[11px] font-medium text-amber-700 mt-1">
+                          Upload a clear human profile photo (+15%) to reach 100% profile completion.
+                        </p>
+                      )}
 
                       {avatarError && (
                         <p className="text-xs text-red-600 mt-1 flex items-center gap-1 font-medium">
@@ -1452,7 +1458,7 @@ export default function SettingsPage() {
                         {liveMissingStudentFields.length > 0 && (
                           <p className="mt-2 text-[11px] text-gray-600">
                             <span className="font-semibold text-gray-800">Missing for 100%:</span>{" "}
-                            {liveMissingStudentFields.join(", ")}
+                            {liveMissingStudentFields.map((f) => formatMissingFieldWithWeight(f)).join(", ")}
                           </p>
                         )}
                       </div>

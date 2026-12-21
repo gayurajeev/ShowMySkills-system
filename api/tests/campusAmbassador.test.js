@@ -22,7 +22,7 @@ const profile = { name:'Siddharth', headline:'Developer', location:'Kochi', prof
 const password = 'Local-test-password';
 const reason = 'Represent my college community';
 const confirm = { confirmed:true, reason };
-const individual = { ...profile, accountType:'individual',roles:['student'],emailVerified:true, accountStatus:'active' };
+const individual = { ...profile, accountType:'individual',roles:['student'],emailVerified:true, accountStatus:'active', otpVerifiedPortals:['admin','ambassador'] };
 
 test('Account invariants and eligibility', () => {
   for (const roles of [[],['student','student'],['admin'],['student','company'],['student','bad']])
@@ -78,7 +78,7 @@ test('Role lifecycle over HTTP, transactional races, session invalidation and le
   await request('admin/users',student,null,403);
   await request('auth/switch-role',student,{role:'admin'},403);
   await request('auth/me',student,{...profile,resumeUrl:undefined},200,'PUT');
-  await User.updateOne({_id:student.id},{resumeUrl:profile.resumeUrl});
+  await User.updateOne({_id:student.id},{resumeUrl:profile.resumeUrl, otpVerifiedPortals:['admin','ambassador']});
   const submit = role => request('role-applications/'+role,student,{reason,status:'approved',userId:first.id},[200,409]);
   const duplicates = await Promise.all([submit('ambassador'),submit('ambassador')]);
   const application = duplicates.find(Boolean);
@@ -169,6 +169,7 @@ test('Role lifecycle over HTTP, transactional races, session invalidation and le
   await assert.rejects(userService.createUser({...fields,email:companyEmail.toUpperCase()}));
   const old = await User.collection.insertMany(['student','admin','company','college'].map(role => ({
     ...profile, username:'legacy-' + role, password:hash, email:role+'@legacy.org',role,emailVerified:true,
+    otpVerifiedPortals:['admin','ambassador'],
     ambassadorStatus:role === 'student' ? 'approved':'none',
   })));
   await AdminApplication.collection.insertOne({email:'student@legacy.org',status:'rejected',reviewNotes:reason});

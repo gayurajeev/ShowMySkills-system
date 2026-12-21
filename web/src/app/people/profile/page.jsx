@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { BadgeCheck, Share2, Check } from "lucide-react";
+import { BadgeCheck, Share2, Check, Star } from "lucide-react";
 import DashboardHeader from "@/components/DashboardHeader";
 import DashboardSidebar from "@/components/DashboardSidebar";
 import AboutCard from "@/features/profile/AboutCard";
@@ -10,14 +10,23 @@ import ProfileDetailsCards from "@/features/profile/ProfileDetailsCards";
 import SkillsCard from "@/features/profile/SkillsCard";
 import ProjectsCard from "@/features/profile/ProjectsCard";
 import StudentRoleTag from "@/components/StudentRoleTag";
+import GuestLoginModal from "@/features/people/GuestLoginModal";
 import { formatProfileData, sharePortfolio } from "@/features/profile/profileUtils.mjs";
-import { peopleService } from "@/services/apiClient";
+import { bookmarkService, peopleService, tokenStorage } from "@/services/apiClient";
+import { useAuth } from "@/hooks/useAuth";
+import { formatStarCount } from "@/utils/formatStarCount.mjs";
 
 function PublicPortfolio() {
   const queryId = useSearchParams().get("id");
   const [pathHandle, setPathHandle] = useState("");
   const [result, setResult] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [isStarred, setIsStarred] = useState(false);
+  const [starCount, setStarCount] = useState(0);
+  const [starBusy, setStarBusy] = useState(false);
+  const [guestModal, setGuestModal] = useState(null);
+  const { user: currentUser, hasSession } = useAuth();
+  const currentUserId = String(currentUser?._id || currentUser?.id || "");
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -37,6 +46,7 @@ function PublicPortfolio() {
       if (!active) return;
       const formatted = formatProfileData(profile);
       setResult({ id, profile: formatted });
+      setStarCount(Number(formatted?.starCount ?? 0));
       if (typeof window !== "undefined" && profile?.username && !window.location.pathname.startsWith("/@")) {
         window.history.replaceState(null, "", `/@${encodeURIComponent(profile.username)}`);
       }
@@ -47,6 +57,57 @@ function PublicPortfolio() {
   }, [id]);
 
   const profile = id && result?.id === id ? result.profile : null;
+  const targetId = String(profile?.id || "");
+  const isOwnProfile = Boolean(currentUserId && targetId && currentUserId === targetId);
+
+  useEffect(() => {
+    if (!targetId || !hasSession || !tokenStorage.getAccessToken()) return;
+    let active = true;
+    bookmarkService
+      .getMyBookmarks("candidate")
+      .then((bookmarks) => {
+        if (!active || !Array.isArray(bookmarks)) return;
+        const starred = bookmarks.some(
+          (b) => String(b.candidate?._id || b.candidate?.id || b.candidate || b.targetId || "") === targetId
+        );
+        setIsStarred(starred);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [targetId, hasSession]);
+
+  const handleToggleStar = async () => {
+    if (!profile || isOwnProfile || starBusy) return;
+    if (!hasSession || !tokenStorage.getAccessToken()) {
+      const currentPath =
+        typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "/people";
+      setGuestModal({
+        title: `Star ${profile.name}'s portfolio`,
+        description: `Log in or create a free ShowMySkills account to star ${profile.name}'s profile.`,
+        loginPath: `/login?redirect=${encodeURIComponent(currentPath)}`,
+      });
+      return;
+    }
+
+    const wasStarred = isStarred;
+    const delta = wasStarred ? -1 : 1;
+    setIsStarred(!wasStarred);
+    setStarCount((prev) => Math.max(0, prev + delta));
+    setStarBusy(true);
+    try {
+      const res = await bookmarkService.toggleCandidate(targetId);
+      if (typeof res?.saved === "boolean") {
+        setIsStarred(res.saved);
+      }
+    } catch {
+      setIsStarred(wasStarred);
+      setStarCount((prev) => Math.max(0, prev - delta));
+    } finally {
+      setStarBusy(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#F7F9F9]">
@@ -83,6 +144,35 @@ function PublicPortfolio() {
                   </div>
                   <div className="flex items-center gap-2.5 flex-wrap shrink-0 sm:self-start">
                     <StudentRoleTag tag={profile.role} size="sm" />
+                    {isOwnProfile ? (
+                      <span
+                        title="Total stars"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#CCFBF1] text-[#0D9488] text-xs font-bold shrink-0"
+                      >
+                        <Star className="w-3.5 h-3.5 fill-[#5CA59D] text-[#5CA59D]" />
+                        <span className="tabular-nums">{formatStarCount(starCount)}</span>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleToggleStar}
+                        disabled={starBusy}
+                        aria-label={isStarred ? "Remove star" : "Give star to profile"}
+                        title={isStarred ? "Starred — click to remove" : "Give a star"}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold shadow-xs transition-all cursor-pointer shrink-0 ${
+                          isStarred
+                            ? "border-amber-400 bg-amber-400 text-white"
+                            : "border-gray-200 bg-white hover:bg-amber-50 hover:border-amber-300 text-gray-800"
+                        }`}
+                      >
+                        <Star
+                          className={`w-3.5 h-3.5 ${
+                            isStarred ? "fill-white text-white" : "fill-amber-400 text-amber-400"
+                          }`}
+                        />
+                        <span className="tabular-nums">{formatStarCount(starCount)}</span>
+                      </button>
+                    )}
                     {profile.resumeUrl && (
                       <a
                         href={profile.resumeUrl}
@@ -123,6 +213,7 @@ function PublicPortfolio() {
           ) : <p role="status">{id && result?.id !== id ? "Loading portfolio…" : "This public portfolio is unavailable."}</p>}
         </div>
       </main>
+      <GuestLoginModal modalContent={guestModal} onClose={() => setGuestModal(null)} />
     </div>
   );
 }

@@ -90,8 +90,25 @@ test("first-time login OTP is required only for admin and ambassador, not studen
   process.env.RESEND_API_KEY = "test-key";
   User.findOne = (query) => Promise.resolve(usersByEmail[String(query?.email || "").toLowerCase()] || null);
   User.updateOne = async () => ({ modifiedCount: 1 });
-  ChallengeModel.create = async (doc) => ({ _id: new mongoose.Types.ObjectId(), ...doc });
-  emailService.sendVerificationOtp = async () => ({ success: true });
+  let issuedOtp = "";
+  let createdChallenge = null;
+  ChallengeModel.create = async (doc) => {
+    createdChallenge = {
+      _id: new mongoose.Types.ObjectId(),
+      ...doc,
+      attempts: 0,
+      save: async function () { return this; },
+    };
+    return createdChallenge;
+  };
+  const originalChallengeFindOneAndUpdate = ChallengeModel.findOneAndUpdate;
+  ChallengeModel.findOneAndUpdate = async () => createdChallenge;
+  const originalChallengeDeleteOne = ChallengeModel.deleteOne;
+  ChallengeModel.deleteOne = async () => ({ deletedCount: 1 });
+  emailService.sendVerificationOtp = async (_email, otp) => {
+    issuedOtp = otp;
+    return { success: true };
+  };
 
   try {
     // Student & Company: no OTP on first login
@@ -103,18 +120,43 @@ test("first-time login OTP is required only for admin and ambassador, not studen
     assert.equal(Boolean(companyRes.requiresTwoFactor), false);
     assert.ok(companyRes.accessToken);
 
-    // Admin & Ambassador: login directly without mandatory OTP
-    const adminLogin = await userService.authenticate("admin@test.com", password, "admin");
-    assert.equal(Boolean(adminLogin.requiresTwoFactor), false);
-    assert.ok(adminLogin.accessToken);
+    // Admin: first login requires OTP, saves 'admin' to otpVerifiedPortals, second login needs no OTP
+    const adminChallenge = await userService.authenticate("admin@test.com", password, "admin");
+    assert.equal(Boolean(adminChallenge.requiresTwoFactor), true);
+    assert.ok(adminChallenge.challengeId);
 
-    const ambassadorLogin = await userService.authenticate("ambassador@test.com", password, "ambassador");
-    assert.equal(Boolean(ambassadorLogin.requiresTwoFactor), false);
-    assert.ok(ambassadorLogin.accessToken);
+    const adminVerified = await userService.authenticate("admin@test.com", password, "admin", {
+      challengeId: adminChallenge.challengeId,
+      code: issuedOtp,
+    });
+    assert.ok(adminVerified.accessToken);
+    assert.ok(usersByEmail["admin@test.com"].otpVerifiedPortals.includes("admin"));
+
+    const adminSecondLogin = await userService.authenticate("admin@test.com", password, "admin");
+    assert.equal(Boolean(adminSecondLogin.requiresTwoFactor), false);
+    assert.ok(adminSecondLogin.accessToken);
+
+    // Ambassador: first login requires OTP, saves 'ambassador' to otpVerifiedPortals, second login needs no OTP
+    const ambChallenge = await userService.authenticate("ambassador@test.com", password, "ambassador");
+    assert.equal(Boolean(ambChallenge.requiresTwoFactor), true);
+    assert.ok(ambChallenge.challengeId);
+
+    const ambVerified = await userService.authenticate("ambassador@test.com", password, "ambassador", {
+      challengeId: ambChallenge.challengeId,
+      code: issuedOtp,
+    });
+    assert.ok(ambVerified.accessToken);
+    assert.ok(usersByEmail["ambassador@test.com"].otpVerifiedPortals.includes("ambassador"));
+
+    const ambSecondLogin = await userService.authenticate("ambassador@test.com", password, "ambassador");
+    assert.equal(Boolean(ambSecondLogin.requiresTwoFactor), false);
+    assert.ok(ambSecondLogin.accessToken);
   } finally {
     User.findOne = originalFindOne;
     User.updateOne = originalUpdateOne;
     ChallengeModel.create = originalChallengeCreate;
+    ChallengeModel.findOneAndUpdate = originalChallengeFindOneAndUpdate;
+    ChallengeModel.deleteOne = originalChallengeDeleteOne;
     emailService.sendVerificationOtp = originalSendOtp;
     if (originalResendKey === undefined) delete process.env.RESEND_API_KEY;
     else process.env.RESEND_API_KEY = originalResendKey;

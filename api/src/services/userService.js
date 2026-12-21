@@ -32,7 +32,7 @@ const RATE_LIMIT_COOLDOWN_MS = 60 * 1000; // 60 seconds between resends
 const MAX_OTP_ATTEMPTS = 5;
 const MAX_RESENDS_WINDOW = 5;
 const RESEND_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
-const FIRST_LOGIN_OTP_PORTALS = new Set();
+const FIRST_LOGIN_OTP_PORTALS = new Set(['admin', 'ambassador']);
 
 const requiresFirstTimePortalOtp = (user, activeRole) =>
   FIRST_LOGIN_OTP_PORTALS.has(activeRole) &&
@@ -55,7 +55,7 @@ const AUTHENTICATED_PROFILE_FIELDS = [
 const PUBLIC_PROFILE_FIELDS = [
   '_id name username phone role roleTag headline bio location profileIcon',
   'college course branch graduationYear experienceLevel skills primarySkills interests projects certifications',
-  'achievements metrics reputationScore topPercentile completionPercentage portfolioUrl',
+  'achievements metrics reputationScore starCount topPercentile completionPercentage portfolioUrl',
   'githubUrl linkedinUrl openToWorkMessage createdAt updatedAt',
   'companyProfile.companyName companyProfile.logo companyProfile.tagline companyProfile.aboutCompany',
   'companyProfile.establishedYear companyProfile.industryType companyProfile.companySize',
@@ -126,6 +126,9 @@ export const sanitizeDirectoryUser = (user) => {
   if (typeof source.starCount === 'number' && Number.isFinite(source.starCount)) {
     sanitized.starCount = source.starCount;
   }
+  if (typeof source.starCount === 'number' && Number.isFinite(source.starCount)) {
+    sanitized.starCount = source.starCount;
+  }
   if (
     source.collegeIdVerified ||
     source.studentVerificationStatus === 'approved' ||
@@ -190,6 +193,9 @@ const sanitizePublicProfile = (profile) => {
           ['departments', 'courses'].includes(field) ? sanitizeStringArray(value) : value,
         ])
     );
+  }
+  if (typeof source.starCount === 'number' && Number.isFinite(source.starCount)) {
+    sanitized.starCount = source.starCount;
   }
   if (
     source.collegeIdVerified ||

@@ -32,7 +32,7 @@ const RATE_LIMIT_COOLDOWN_MS = 60 * 1000; // 60 seconds between resends
 const MAX_OTP_ATTEMPTS = 5;
 const MAX_RESENDS_WINDOW = 5;
 const RESEND_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
-const FIRST_LOGIN_OTP_PORTALS = new Set();
+const FIRST_LOGIN_OTP_PORTALS = new Set(['admin', 'ambassador']);
 
 const requiresFirstTimePortalOtp = (user, activeRole) =>
   FIRST_LOGIN_OTP_PORTALS.has(activeRole) &&

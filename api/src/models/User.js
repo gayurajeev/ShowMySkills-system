@@ -472,6 +472,14 @@ const userSchema = new mongoose.Schema(
       type: [String],
       default: [],
     },
+    isFirstLoginAdmin: {
+      type: Boolean,
+      default: true,
+    },
+    isFirstLoginAmbassador: {
+      type: Boolean,
+      default: true,
+    },
     refreshTokens: [
       {
         token: { type: String, required: true },

@@ -31,7 +31,7 @@ import StudentRoleTag, {
   STUDENT_ROLE_TAGS,
   resolveStudentRoleTag,
 } from "@/components/StudentRoleTag";
-import { sharePortfolio } from "@/features/profile/profileUtils.mjs";
+import { sharePortfolio, calculateStudentProfileCompletion } from "@/features/profile/profileUtils.mjs";
 import { useAuth } from "@/hooks/useAuth";
 import { bookmarkService, peopleService, tokenStorage } from "@/services/apiClient";
 import { formatStarCount } from "@/utils/formatStarCount.mjs";
@@ -155,6 +155,23 @@ export default function StudentPeoplePage({
     if (result.blocked && event) {
       event.preventDefault();
       event.stopPropagation();
+    }
+
+    if (!result.blocked && action === "chat" && currentUser && String(currentUser.role || "").toLowerCase() === "student") {
+      const pct = calculateStudentProfileCompletion(currentUser);
+      if (pct < 100) {
+        if (event) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+        setGuestLoginModal({
+          title: "Complete Your Profile 100%",
+          message: `Complete your student profile to 100% in Settings to unlock Chat (currently ${pct}%).`,
+          loginPath: "/settings",
+          loginLabel: "Complete Profile",
+        });
+        return true;
+      }
     }
 
     return result.blocked;
@@ -287,12 +304,12 @@ export default function StudentPeoplePage({
   }, [candidates]);
 
   return (
-    <div className="min-h-screen bg-[#F7F9F9] flex">
+    <div className="h-dvh overflow-hidden bg-[#F7F9F9] flex">
       {/* ──── Sidebar ──── */}
       <DashboardSidebar />
 
       {/* ──── Main Content Area ──── */}
-      <div className="flex-1 md:ml-[220px] ml-0 flex flex-col min-h-screen relative pb-12 w-full max-w-full overflow-x-hidden">
+      <div className="flex-1 md:ml-[220px] ml-0 flex flex-col h-full min-h-0 relative w-full max-w-full overflow-hidden">
         {/* Top Header */}
         <DashboardHeader
           title={title}
@@ -307,9 +324,9 @@ export default function StudentPeoplePage({
           </div>
         )}
 
-        <main className="flex-1 max-w-[1440px] w-full mx-auto">
-          {/* ──── Search Bar & Filter Button — sticky below header ──── */}
-          <div className="sticky top-[52px] sm:top-[60px] z-20 bg-[#F7F9F9] px-3 sm:px-8 pt-4 sm:pt-6 pb-3 sm:pb-4">
+        <main className="flex-1 min-h-0 flex flex-col max-w-[1440px] w-full mx-auto">
+          {/* ──── Search Bar & Filter Button — fixed below header ──── */}
+          <div className="shrink-0 z-20 bg-[#F7F9F9] px-3 sm:px-8 pt-4 sm:pt-6 pb-3 sm:pb-4">
           <div className="flex items-center gap-2.5 sm:gap-4">
             {/* Search Input Container */}
             <div className="flex-1 relative flex items-center bg-white border-2 border-[#E5E6E5] rounded-full h-11 sm:h-16 px-3.5 sm:px-6 shadow-xs focus-within:border-[#4B9C93] focus-within:ring-2 focus-within:ring-[#4B9C93]/15 transition-all">
@@ -444,7 +461,7 @@ export default function StudentPeoplePage({
           )}
           </div>
 
-          <div className="px-3 sm:px-8 pb-8">
+          <div className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-8 pb-8">
 
           {/* ──── Talent Grid ──── */}
           <label className="flex items-center justify-end gap-2 mb-3 text-xs text-gray-600">

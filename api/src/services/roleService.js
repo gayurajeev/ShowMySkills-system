@@ -20,7 +20,7 @@ const transaction = async (actor, action, callback) => {
       await lock.updateOne({ _id: 'administration' }, { $inc: { revision: 1 } }, { upsert: true, session });
       if (actor?.role === 'admin') {
         const valid = await User.exists({ ...activeAdmin, _id: actor.id,
-          refreshTokens: { $elemMatch: { _id: actor.sessionId, activeRole:'admin', mfa:true,
+          refreshTokens: { $elemMatch: { _id: actor.sessionId, activeRole:'admin',
             expiresAt: { $gt:new Date() } } } }).session(session);
         if (!valid) fail('SESSION_REVOKED','Please sign in again.',401);
       }

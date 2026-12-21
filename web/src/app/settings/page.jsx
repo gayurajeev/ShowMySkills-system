@@ -65,7 +65,30 @@ import {
   PHONE_COUNTRY_CODES,
   parseProfilePhone,
   validateAndFormatProfilePhone,
+  calculateStudentProfileCompletion,
+  getMissingStudentProfileFields,
 } from "@/features/profile/profileUtils.mjs";
+
+const CompletionTag = ({ weight, completed }) => {
+  if (!weight) {
+    return (
+      <span className="ml-1.5 inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-medium text-gray-500">
+        Optional
+      </span>
+    );
+  }
+  return (
+    <span
+      className={`ml-1.5 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+        completed
+          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+          : "bg-amber-50 text-amber-700 border border-amber-200"
+      }`}
+    >
+      {completed ? "✓ " : ""}Required · +{weight}%
+    </span>
+  );
+};
 
 const TAB_ICONS = {
   profile: User,
@@ -324,6 +347,28 @@ export default function SettingsPage() {
 
   const effectiveRole = role || getUserRole(authUser) || (authResolved ? "student" : null);
   const roleConfig = getSettingsConfigForRole(effectiveRole || "student");
+
+  const hasStudentPhone = Boolean(String(profile.phoneNumber || "").trim());
+  const hasStudentResume = /\.pdf(?:$|[?#])/i.test(String(profile.resumeUrl || "").trim());
+  const hasStudentPhoto = Boolean(String(profile.profileIcon || "").trim()) && authUser?.profilePhotoFaceVerified !== false;
+  const liveStudentProfile = {
+    name: profile.name,
+    username: profile.username,
+    headline: profile.headline,
+    email: profile.email,
+    phone: hasStudentPhone ? `${profile.phoneCountryCode || ""}${profile.phoneNumber}`.trim() : "",
+    location: profile.location,
+    college: profile.college,
+    course: profile.course,
+    branch: profile.branch,
+    graduationYear: Number(profile.gradYear) || 0,
+    experienceLevel: profile.experienceLevel,
+    profileIcon: profile.profileIcon,
+    profilePhotoFaceVerified: authUser?.profilePhotoFaceVerified,
+    resumeUrl: profile.resumeUrl,
+  };
+  const liveStudentCompletion = effectiveRole === "student" ? calculateStudentProfileCompletion(liveStudentProfile) : 100;
+  const liveMissingStudentFields = effectiveRole === "student" ? getMissingStudentProfileFields(liveStudentProfile) : [];
 
   // Ensure activeTab is valid whenever role changes
   useEffect(() => {
@@ -1050,8 +1095,11 @@ export default function SettingsPage() {
                           ? profile.college || "ShowMySkills Member"
                           : profile.email || roleConfig.profileBadgeLabel}
                       </p>
-                      <p className="text-[11px] text-gray-400 mt-0.5">
-                        JPEG, PNG, WebP or SVG under 5MB
+                      <p className="text-[11px] text-gray-400 mt-0.5 flex flex-wrap items-center gap-1">
+                        <span>JPEG, PNG, WebP or SVG under 5MB</span>
+                        {effectiveRole === "student" && (
+                          <CompletionTag weight={15} completed={hasStudentPhoto} />
+                        )}
                       </p>
 
                       {avatarError && (
@@ -1384,10 +1432,36 @@ export default function SettingsPage() {
                   {/* STUDENT PROFILE FIELDS */}
                   {effectiveRole === "student" && (
                     <>
+                      <div className={`rounded-xl border px-4 py-3.5 ${liveStudentCompletion >= 100 ? "border-emerald-200 bg-emerald-50/60" : "border-[#4B9C93]/25 bg-[#E6F7F3]/50"}`}>
+                        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                          <span className="text-xs sm:text-sm font-bold text-gray-900">
+                            Profile Completion: {liveStudentCompletion}%
+                          </span>
+                          <span className={`text-[11px] font-semibold ${liveStudentCompletion >= 100 ? "text-emerald-700" : "text-[#327069]"}`}>
+                            {liveStudentCompletion >= 100
+                              ? "100% Complete — Ready for applications & chat"
+                              : `Complete all Required fields (${100 - liveStudentCompletion}% remaining)`}
+                          </span>
+                        </div>
+                        <div className="h-2 w-full rounded-full bg-white/90 overflow-hidden border border-gray-200/70">
+                          <div
+                            className={`h-full transition-all duration-300 ${liveStudentCompletion >= 100 ? "bg-emerald-500" : "bg-[#4B9C93]"}`}
+                            style={{ width: `${Math.min(100, Math.max(0, liveStudentCompletion))}%` }}
+                          />
+                        </div>
+                        {liveMissingStudentFields.length > 0 && (
+                          <p className="mt-2 text-[11px] text-gray-600">
+                            <span className="font-semibold text-gray-800">Missing for 100%:</span>{" "}
+                            {liveMissingStudentFields.join(", ")}
+                          </p>
+                        )}
+                      </div>
+
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                           <label htmlFor="settings-student-name" className="block text-xs font-semibold text-gray-700 mb-1">
                             Full Name
+                            <CompletionTag weight={10} completed={Boolean(String(profile.name || "").trim())} />
                           </label>
                           <input
                             id="settings-student-name"
@@ -1402,6 +1476,7 @@ export default function SettingsPage() {
                         <div>
                           <label htmlFor="settings-student-username" className="block text-xs font-semibold text-gray-700 mb-1">
                             Username (Portfolio URL)
+                            <CompletionTag weight={5} completed={Boolean(String(profile.username || "").trim())} />
                           </label>
                           <div className="flex items-center rounded-xl border border-gray-200 focus-within:border-[#4B9C93] overflow-hidden bg-white">
                             <span className="pl-3.5 pr-1 text-xs sm:text-sm font-semibold text-gray-400 select-none">@</span>
@@ -1427,6 +1502,7 @@ export default function SettingsPage() {
                         <div>
                           <label htmlFor="settings-student-headline" className="block text-xs font-semibold text-gray-700 mb-1">
                             Professional Headline
+                            <CompletionTag weight={10} completed={Boolean(String(profile.headline || "").trim())} />
                           </label>
                           <input
                             id="settings-student-headline"
@@ -1438,11 +1514,12 @@ export default function SettingsPage() {
                           />
                         </div>
                         <div>
-                          <label htmlFor="settings-student-email" className="flex items-center gap-1.5 text-xs font-semibold text-gray-700 mb-1">
+                          <label htmlFor="settings-student-email" className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-gray-700 mb-1">
                             <span>Email Address</span>
                             <span className="text-[10px] font-semibold text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded-md">
                               Read-only
                             </span>
+                            <CompletionTag weight={5} completed={Boolean(String(profile.email || "").trim())} />
                           </label>
                           <input
                             id="settings-student-email"
@@ -1456,6 +1533,7 @@ export default function SettingsPage() {
                         <div className="min-w-0">
                           <label htmlFor="settings-student-phone" className="block text-xs font-semibold text-gray-700 mb-1">
                             Phone Number
+                            <CompletionTag weight={5} completed={hasStudentPhone} />
                           </label>
                           <div className="flex flex-col min-[420px]:flex-row min-[420px]:items-center gap-2">
                             <select
@@ -1521,6 +1599,7 @@ export default function SettingsPage() {
                         <div>
                           <label htmlFor="settings-student-location" className="block text-xs font-semibold text-gray-700 mb-1">
                             Location
+                            <CompletionTag weight={5} completed={Boolean(String(profile.location || "").trim())} />
                           </label>
                           <input
                             id="settings-student-location"
@@ -1535,6 +1614,7 @@ export default function SettingsPage() {
                         <div>
                           <label htmlFor="settings-student-college" className="block text-xs font-semibold text-gray-700 mb-1">
                             College / University
+                            <CompletionTag weight={10} completed={Boolean(String(profile.college || "").trim())} />
                           </label>
                           <SelectWithOther
                             id="settings-student-college"
@@ -1551,6 +1631,7 @@ export default function SettingsPage() {
                         <div>
                           <label htmlFor="settings-student-course" className="block text-xs font-semibold text-gray-700 mb-1">
                             Course
+                            <CompletionTag weight={5} completed={Boolean(String(profile.course || "").trim())} />
                           </label>
                           <SelectWithOther
                             id="settings-student-course"
@@ -1568,6 +1649,7 @@ export default function SettingsPage() {
                         <div>
                           <label htmlFor="settings-student-branch" className="block text-xs font-semibold text-gray-700 mb-1">
                             Branch
+                            <CompletionTag weight={5} completed={Boolean(String(profile.branch || "").trim())} />
                           </label>
                           <SelectWithOther
                             id="settings-student-branch"
@@ -1585,6 +1667,7 @@ export default function SettingsPage() {
                         <div className="min-w-0">
                           <label htmlFor="settings-student-grad-year" className="block text-xs font-semibold text-gray-700 mb-1">
                             Graduation Year
+                            <CompletionTag weight={5} completed={Number(profile.gradYear) > 0} />
                           </label>
                           <SelectWithOther
                             id="settings-student-grad-year"
@@ -1622,6 +1705,7 @@ export default function SettingsPage() {
                         <div>
                           <label htmlFor="settings-student-experience-level" className="block text-xs font-semibold text-gray-700 mb-1">
                             Experience Level
+                            <CompletionTag weight={5} completed={Boolean(String(profile.experienceLevel || "").trim())} />
                           </label>
                           <select
                             id="settings-student-experience-level"
@@ -1646,6 +1730,7 @@ export default function SettingsPage() {
                         <div className="sm:col-span-2">
                           <label htmlFor="settings-student-open-to-work" className="block text-xs font-semibold text-gray-700 mb-1">
                             Open to Work Message
+                            <CompletionTag />
                           </label>
                           <input
                             id="settings-student-open-to-work"
@@ -1660,6 +1745,7 @@ export default function SettingsPage() {
                         <div>
                           <label htmlFor="settings-student-portfolio" className="block text-xs font-semibold text-gray-700 mb-1">
                             Portfolio URL
+                            <CompletionTag />
                           </label>
                           <input
                             id="settings-student-portfolio"
@@ -1673,6 +1759,7 @@ export default function SettingsPage() {
                         <div>
                           <label htmlFor="settings-student-github" className="block text-xs font-semibold text-gray-700 mb-1">
                             GitHub URL
+                            <CompletionTag />
                           </label>
                           <input
                             id="settings-student-github"
@@ -1686,6 +1773,7 @@ export default function SettingsPage() {
                         <div className="sm:col-span-2">
                           <label htmlFor="settings-student-linkedin" className="block text-xs font-semibold text-gray-700 mb-1">
                             LinkedIn URL
+                            <CompletionTag />
                           </label>
                           <input
                             id="settings-student-linkedin"
@@ -1714,7 +1802,10 @@ export default function SettingsPage() {
 
                       <div className="pt-4 border-t border-gray-100 space-y-3">
                         <div>
-                          <h3 className="text-sm font-bold text-gray-900">Resume</h3>
+                          <h3 className="text-sm font-bold text-gray-900">
+                            Resume
+                            <CompletionTag weight={15} completed={hasStudentResume} />
+                          </h3>
                           <p className="text-xs text-gray-500 mt-1">
                             Upload a PDF resume (.pdf) up to 5 MB.
                           </p>
@@ -1907,7 +1998,7 @@ export default function SettingsPage() {
 
                       {/* Projects */}
                       <section className="pt-4 border-t border-gray-100 space-y-3">
-                        <h3 className="text-sm font-bold text-gray-900">Projects</h3>
+                        <h3 className="text-sm font-bold text-gray-900">Projects <CompletionTag /></h3>
                         {(profile.projects || []).map((project, index) => (
                           <div
                             key={`settings-project-${index}`}
@@ -1985,7 +2076,7 @@ export default function SettingsPage() {
 
                       {/* Certifications */}
                       <section className="pt-4 border-t border-gray-100 space-y-3">
-                        <h3 className="text-sm font-bold text-gray-900">Certifications</h3>
+                        <h3 className="text-sm font-bold text-gray-900">Certifications <CompletionTag /></h3>
                         {(profile.certifications || []).map((item, index) => (
                           <div key={`settings-cert-${index}`} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                             <input
@@ -2043,7 +2134,7 @@ export default function SettingsPage() {
 
                       {/* Achievements */}
                       <section className="pt-4 border-t border-gray-100 space-y-3">
-                        <h3 className="text-sm font-bold text-gray-900">Achievements</h3>
+                        <h3 className="text-sm font-bold text-gray-900">Achievements <CompletionTag /></h3>
                         {(profile.achievements || []).map((item, index) => (
                           <div key={`settings-achievement-${index}`} className="flex flex-col sm:flex-row gap-2">
                             <input

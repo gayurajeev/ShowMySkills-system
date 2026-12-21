@@ -73,11 +73,6 @@ function PublicPortfolio() {
                             title="Verified"
                           />
                         )}
-                        {profile.username && (
-                          <span className="text-xs font-semibold text-[#0D9488] bg-[#CCFBF1]/70 px-2.5 py-0.5 rounded-full">
-                            @{profile.username}
-                          </span>
-                        )}
                       </div>
                       {profile.headline && <p className="text-sm text-gray-600 mt-0.5">{profile.headline}</p>}
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500 mt-1.5">

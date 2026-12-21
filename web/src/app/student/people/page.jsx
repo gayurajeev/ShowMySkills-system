@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useEffect, useRef } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Search,
   SlidersHorizontal,
@@ -31,7 +32,8 @@ import StudentRoleTag, {
   STUDENT_ROLE_TAGS,
   resolveStudentRoleTag,
 } from "@/components/StudentRoleTag";
-import { sharePortfolio } from "@/features/profile/profileUtils.mjs";
+import { sharePortfolio, calculateStudentProfileCompletion, getMissingStudentProfileFields } from "@/features/profile/profileUtils.mjs";
+import { useDialog } from "@/context/DialogContext";
 import { useAuth } from "@/hooks/useAuth";
 import { bookmarkService, peopleService, tokenStorage } from "@/services/apiClient";
 import { formatStarCount } from "@/utils/formatStarCount.mjs";
@@ -48,6 +50,8 @@ export default function StudentPeoplePage({
   title = "Community & Innovators",
   subtitle = "Discover verified student engineers, contributors, and campus peers",
 }) {
+  const router = useRouter();
+  const dialog = useDialog();
   const { user: currentUser } = useAuth();
   const currentUserId = currentUser?._id || currentUser?.id ? String(currentUser._id || currentUser.id) : null;
   const [candidates, setCandidates] = useState([]);
@@ -155,6 +159,32 @@ export default function StudentPeoplePage({
     if (result.blocked && event) {
       event.preventDefault();
       event.stopPropagation();
+      return true;
+    }
+
+    if (
+      action === "chat" &&
+      currentUser &&
+      String(currentUser.role || "student").toLowerCase() === "student" &&
+      (calculateStudentProfileCompletion(currentUser) < 100 ||
+        getMissingStudentProfileFields(currentUser).length > 0)
+    ) {
+      if (event) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      dialog
+        .confirm({
+          title: "Complete Your Profile to 100%",
+          message: "Complete your profile 100% to unlock the Chat option.",
+          confirmLabel: "Complete Profile",
+          cancelLabel: "Later",
+          tone: "brand",
+        })
+        .then((go) => {
+          if (go) router.push("/settings");
+        });
+      return true;
     }
 
     return result.blocked;

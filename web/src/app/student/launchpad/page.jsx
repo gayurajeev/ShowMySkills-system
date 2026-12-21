@@ -27,7 +27,7 @@ import DashboardSidebar from "@/components/DashboardSidebar";
 import DashboardHeader from "@/components/DashboardHeader";
 import { launchpadService } from "@/services/apiClient";
 import { useAuth } from "@/hooks/useAuth";
-import { calculateStudentProfileCompletion } from "@/features/profile/profileUtils.mjs";
+import { calculateStudentProfileCompletion, getMissingStudentProfileFields } from "@/features/profile/profileUtils.mjs";
 import {
   LAUNCHPAD_DISCIPLINES,
   LAUNCHPAD_DURATIONS,
@@ -233,8 +233,7 @@ export default function StudentLaunchpadPage() {
   const { user, authResolved } = useAuth();
 
   const isLaunchpadUnlocked = useMemo(() => {
-    if (!authResolved) return true;
-    if (!user) return false;
+    if (!authResolved || !user) return false;
     const role = String(user.role || "").trim().toLowerCase();
     if (role !== "student") return true;
     const hasProfileDetails = Boolean(
@@ -243,7 +242,7 @@ export default function StudentLaunchpadPage() {
     const pct = hasProfileDetails
       ? calculateStudentProfileCompletion(user)
       : Number(user.completionPercentage || 0);
-    return pct >= 100;
+    return pct >= 100 && getMissingStudentProfileFields(user).length === 0;
   }, [authResolved, user]);
 
   const toggleFilterValue = (setter, value) => {

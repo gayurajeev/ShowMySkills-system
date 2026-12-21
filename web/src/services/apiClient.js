@@ -750,6 +750,14 @@ export const adminService = {
     return apiRequest(`/admin/users/${encodeURIComponent(userId)}`, "DELETE");
   },
 
+  getUserById: async (userId) => {
+    return apiRequest(`/admin/users/${encodeURIComponent(userId)}`, "GET");
+  },
+
+  updateUser: async (userId, payload) => {
+    return apiRequest(`/admin/users/${encodeURIComponent(userId)}`, "PUT", payload);
+  },
+
   getUsers: async (params = {}) => {
     const queryString = new URLSearchParams(params).toString();
     const endpoint = queryString ? `/admin/users?${queryString}` : "/admin/users";

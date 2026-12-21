@@ -18,6 +18,30 @@ import { sanitizeVerificationRequest } from '../utils/verificationSerializer.js'
 import { emailService } from '../services/emailService.js';
 import { classifyRoleChange } from '../emails/roleNormalization.js';
 import { listCollegesForAdmin, removeCollegeFromDatabase } from '../services/collegeService.js';
+import { calculateProfileCompletion } from '../utils/profileCompletion.js';
+
+const ADMIN_USER_EXCLUDE_SELECT =
+  '-password -refreshTokens -emailVerificationOtp -emailVerificationOtpExpires -passwordResetOtp -passwordResetOtpExpires -twoFactorCodeHash -twoFactorCodeExpires -twoFactorPendingCodeHash -twoFactorPendingCodeExpires';
+
+const stripSensitiveUserFields = (doc) => {
+  const obj = typeof doc?.toObject === 'function' ? doc.toObject() : { ...doc };
+  for (const key of [
+    'password',
+    'refreshTokens',
+    'emailVerificationOtp',
+    'emailVerificationOtpExpires',
+    'passwordResetOtp',
+    'passwordResetOtpExpires',
+    'twoFactorCodeHash',
+    'twoFactorCodeExpires',
+    'twoFactorPendingCodeHash',
+    'twoFactorPendingCodeExpires',
+  ]) {
+    delete obj[key];
+  }
+  obj.completionPercentage = calculateProfileCompletion(obj);
+  return obj;
+};
 
 const buildVerificationNotificationPayload = ({ status, message, confirmedGraduationYear }) => {
   const customMessage = typeof message === 'string' ? message.trim() : '';
@@ -1572,6 +1596,172 @@ export const adminController = {
       return res.json({
         success: true,
         message: `Deleted ${user.name || normalizedEmail || 'account'} completely from the system.`,
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  getUserById: async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      if (!mongoose.isValidObjectId(id)) {
+        return res.status(400).json({ success: false, message: 'Invalid user ID.' });
+      }
+      const user = await User.findById(id).select(ADMIN_USER_EXCLUDE_SELECT);
+      if (!user) {
+        return res.status(404).json({ success: false, message: 'User not found.' });
+      }
+      return res.json({
+        success: true,
+        data: stripSensitiveUserFields(user),
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  updateUser: async (req, res, next) => {
+    try {
+      const { id } = req.params;
+      if (!mongoose.isValidObjectId(id)) {
+        return res.status(400).json({ success: false, message: 'Invalid user ID.' });
+      }
+      const user = await User.findById(id);
+      if (!user) {
+        return res.status(404).json({ success: false, message: 'User not found.' });
+      }
+
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const stringFields = [
+        'name',
+        'phone',
+        'headline',
+        'bio',
+        'location',
+        'experienceLevel',
+        'college',
+        'course',
+        'branch',
+        'department',
+        'portfolioUrl',
+        'githubUrl',
+        'linkedinUrl',
+        'openToWorkMessage',
+      ];
+
+      for (const field of stringFields) {
+        if (field in body && typeof body[field] === 'string') {
+          user[field] = body[field].trim();
+        }
+      }
+
+      if ('email' in body && typeof body.email === 'string') {
+        const nextEmail = body.email.trim().toLowerCase();
+        if (!nextEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail)) {
+          return res.status(400).json({ success: false, message: 'Please provide a valid email address.' });
+        }
+        if (nextEmail !== String(user.email || '').toLowerCase()) {
+          const conflict = await User.findOne({ email: nextEmail, _id: { $ne: id } }).select('_id');
+          if (conflict) {
+            return res.status(409).json({ success: false, message: 'Email address is already in use.' });
+          }
+          user.email = nextEmail;
+        }
+      }
+
+      if ('username' in body && typeof body.username === 'string') {
+        const nextUsername = body.username
+          .trim()
+          .replace(/^@+/, '')
+          .toLowerCase()
+          .replace(/[^a-z0-9._-]/g, '');
+        if (nextUsername && nextUsername !== String(user.username || '').toLowerCase()) {
+          const conflict = await User.findOne({ username: nextUsername, _id: { $ne: id } }).select('_id');
+          if (conflict) {
+            return res.status(409).json({ success: false, message: 'Username is already taken.' });
+          }
+          user.username = nextUsername;
+        } else if (!nextUsername) {
+          user.username = undefined;
+        }
+      }
+
+      if ('graduationYear' in body) {
+        if (body.graduationYear === '' || body.graduationYear === null) {
+          user.graduationYear = undefined;
+        } else {
+          const parsedYear = Number(body.graduationYear);
+          if (!Number.isInteger(parsedYear) || parsedYear < 1900 || parsedYear > 2200) {
+            return res.status(400).json({ success: false, message: 'Graduation year must be between 1900 and 2200.' });
+          }
+          user.graduationYear = parsedYear;
+        }
+      }
+
+      if ('interests' in body) {
+        if (Array.isArray(body.interests)) {
+          user.interests = body.interests.map((item) => String(item || '').trim()).filter(Boolean);
+        } else if (typeof body.interests === 'string') {
+          user.interests = body.interests
+            .split(',')
+            .map((item) => item.trim())
+            .filter(Boolean);
+        }
+      }
+
+      for (const boolField of ['emailVerified', 'collegeIdVerified', 'graduationYearVerified']) {
+        if (boolField in body && typeof body[boolField] === 'boolean') {
+          user[boolField] = body[boolField];
+        }
+      }
+
+      if (body.companyProfile && typeof body.companyProfile === 'object') {
+        user.companyProfile = user.companyProfile || {};
+        for (const field of ['companyName', 'tagline', 'aboutCompany', 'industryType', 'companySize', 'location', 'website', 'linkedin']) {
+          if (field in body.companyProfile && typeof body.companyProfile[field] === 'string') {
+            user.companyProfile[field] = body.companyProfile[field].trim();
+          }
+        }
+        if ('establishedYear' in body.companyProfile) {
+          const yr = Number(body.companyProfile.establishedYear);
+          user.companyProfile.establishedYear = Number.isInteger(yr) && yr > 1800 ? yr : undefined;
+        }
+        if ('isVerified' in body.companyProfile && typeof body.companyProfile.isVerified === 'boolean') {
+          user.companyProfile.isVerified = body.companyProfile.isVerified;
+        }
+      }
+
+      if (body.collegeProfile && typeof body.collegeProfile === 'object') {
+        user.collegeProfile = user.collegeProfile || {};
+        for (const field of ['collegeName', 'collegeType', 'aboutCollege', 'website', 'linkedin', 'pincode']) {
+          if (field in body.collegeProfile && typeof body.collegeProfile[field] === 'string') {
+            user.collegeProfile[field] = body.collegeProfile[field].trim();
+          }
+        }
+        for (const numField of ['establishedYear', 'numberOfStudents']) {
+          if (numField in body.collegeProfile) {
+            const num = Number(body.collegeProfile[numField]);
+            user.collegeProfile[numField] = Number.isFinite(num) && num > 0 ? num : undefined;
+          }
+        }
+      }
+
+      user.completionPercentage = calculateProfileCompletion(user.toObject());
+      await user.save();
+
+      await Audit.create({
+        actorId: req.user?.id || req.user?._id,
+        targetUserId: id,
+        action: 'account.admin_update',
+        reason: `Updated user details for ${user.email || id} by administrator`,
+        requestId: req.requestId,
+      });
+
+      return res.json({
+        success: true,
+        message: 'User details updated successfully.',
+        data: stripSensitiveUserFields(user),
       });
     } catch (error) {
       next(error);

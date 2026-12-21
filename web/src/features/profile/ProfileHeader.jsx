@@ -85,16 +85,7 @@ export default function ProfileHeader({
         </div>
 
         {/* Action Buttons */}
-        <div className="flex flex-wrap gap-3">
-          <button
-            type="button"
-            onClick={handleShare}
-            className="inline-flex items-center gap-2 rounded-lg border border-[#4B9C93]/40 bg-[#E6F7F3] px-4 py-2 text-sm font-medium text-[#0F5A51] hover:bg-[#d2f2ea] cursor-pointer transition-colors"
-          >
-            {copied ? <Check size={16} /> : <Share2 size={16} />}
-            {copied ? "Link Copied!" : "Share Portfolio"}
-          </button>
-
+        <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={onEdit}
@@ -124,6 +115,16 @@ export default function ProfileHeader({
               Add Resume
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={handleShare}
+            aria-label="Share Portfolio"
+            title={copied ? "Link Copied!" : "Share Portfolio"}
+            className="inline-flex items-center justify-center rounded-lg border border-gray-200 bg-white p-2 text-gray-900 hover:bg-gray-50 cursor-pointer transition-colors"
+          >
+            {copied ? <Check size={18} className="text-gray-900" /> : <Share2 size={18} className="text-gray-900" />}
+          </button>
         </div>
       </div>
     </section>

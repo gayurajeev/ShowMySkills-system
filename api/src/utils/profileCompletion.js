@@ -15,7 +15,7 @@ const weightedCompletion = (criteria) => {
 
 /**
  * Return student profile criteria labels that are currently missing for 100% completion.
- * Optional fields (projects, certifications, achievements, openToWorkMessage,
+ * Optional fields (skills, projects, certifications, achievements, openToWorkMessage,
  * portfolioUrl, githubUrl, linkedinUrl) do not prevent a student from reaching 100%.
  */
 export function getMissingStudentProfileFields(profile = {}) {
@@ -36,10 +36,6 @@ export function getMissingStudentProfileFields(profile = {}) {
   requireField(Number(profile.graduationYear) > 0, 'Graduation year');
   requireField(hasText(profile.experienceLevel), 'Experience level');
   requireField(hasText(profile.bio), 'Bio & Career Statement');
-  requireField(
-    hasNamedItem(profile.skills, 'name') || hasItems(profile.primarySkills, hasText),
-    'At least one skill'
-  );
   requireField(hasItems(profile.interests, hasText), 'At least one interest');
   requireField(hasVerifiedProfilePhoto(profile), 'Profile photo');
   requireField(hasValidPdfResume(profile), 'Resume');
@@ -90,7 +86,7 @@ export const calculateProfileCompletion = (profile = {}) => {
   }
 
   return weightedCompletion([
-    [5, hasText(profile.name)],
+    [10, hasText(profile.name)],
     [5, hasText(profile.username)],
     [5, hasText(profile.headline)],
     [5, hasText(profile.email)],
@@ -102,9 +98,8 @@ export const calculateProfileCompletion = (profile = {}) => {
     [5, Number(profile.graduationYear) > 0],
     [5, hasText(profile.experienceLevel)],
     [5, hasText(profile.bio)],
-    [10, hasNamedItem(profile.skills, 'name') || hasItems(profile.primarySkills, hasText)],
     [5, hasItems(profile.interests, hasText)],
-    [10, hasVerifiedProfilePhoto(profile)],
+    [15, hasVerifiedProfilePhoto(profile)],
     [15, hasValidPdfResume(profile)],
   ]);
 };

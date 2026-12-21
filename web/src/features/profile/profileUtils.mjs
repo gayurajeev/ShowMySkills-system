@@ -147,7 +147,7 @@ export function getProfileDisplayDetails(profile = {}) {
 /** Calculate student profile completion percentage using required profile criteria only. */
 export function calculateStudentProfileCompletion(profile = {}) {
   const criteria = [
-    [5, hasText(profile.name)],
+    [10, hasText(profile.name)],
     [5, hasText(profile.username)],
     [5, hasText(profile.headline)],
     [5, hasText(profile.email)],
@@ -159,9 +159,8 @@ export function calculateStudentProfileCompletion(profile = {}) {
     [5, Number(profile.graduationYear) > 0],
     [5, hasText(profile.experienceLevel)],
     [5, hasText(profile.bio)],
-    [10, hasStudentSkill(profile)],
     [5, hasInterests(profile)],
-    [10, hasVerifiedProfilePhoto(profile)],
+    [15, hasVerifiedProfilePhoto(profile)],
     [15, isPdfResumeCandidate(profile.resumeUrl)],
   ];
   const total = criteria.reduce((score, [weight, complete]) => score + (complete ? weight : 0), 0);
@@ -240,7 +239,6 @@ export function getMissingStudentProfileFields(profile = {}) {
   requireField(Number(profile.graduationYear) > 0, "Graduation year");
   requireField(hasText(profile.experienceLevel), "Experience level");
   requireField(hasText(profile.bio), "Bio & Career Statement");
-  requireField(hasStudentSkill(profile), "At least one skill");
   requireField(hasInterests(profile), "At least one interest");
   requireField(hasVerifiedProfilePhoto(profile), "Profile photo");
   requireField(isPdfResumeCandidate(profile.resumeUrl), "Resume");

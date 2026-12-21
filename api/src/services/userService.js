@@ -1233,10 +1233,10 @@ export const userService = {
   },
 
   getUserById: async (userId) => {
-    // Resume URL is loaded only to calculate the complete score; omit it from
+    // Email and resume URL are loaded only to calculate the complete score; omit them from
     // the returned public profile object.
     const rawIdentifier = String(userId || '').trim();
-    const selectFields = `${PUBLIC_PROFILE_FIELDS} resumeUrl privacyPreferences`;
+    const selectFields = `${PUBLIC_PROFILE_FIELDS} email resumeUrl privacyPreferences`;
     let user = null;
     if (!rawIdentifier.startsWith('@') && (mongoose.isValidObjectId(rawIdentifier) || mongoose.connection.readyState !== 1)) {
       user = await User.findById(rawIdentifier).select(selectFields);

@@ -21,6 +21,7 @@ export const profileSetupConfig = {
             label: "Experience Level",
             type: "select",
             options: [
+              "Student",
               "Fresher",
               "Freelancer",
               "Personal Projects",
@@ -37,10 +38,10 @@ export const profileSetupConfig = {
       },
       {
         id: "skills",
-        title: "Skills",
+        title: "Skills (Optional)",
         step: 1,
         fields: [
-          { name: "skills", label: "Add your skills", type: "tags", placeholder: "Type a skill and press Enter", fullWidth: true },
+          { name: "skills", label: "Add your skills (Optional)", type: "tags", placeholder: "Type a skill and press Enter", fullWidth: true },
         ],
       },
       {

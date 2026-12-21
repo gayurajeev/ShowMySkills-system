@@ -1753,7 +1753,7 @@ export default function SettingsPage() {
 
                       {/* Skills */}
                       <section className="pt-4 border-t border-gray-100 space-y-3">
-                        <h3 className="text-sm font-bold text-gray-900">Skills</h3>
+                        <h3 className="text-sm font-bold text-gray-900">Skills <span className="font-normal text-gray-400">(Optional)</span></h3>
                         {(profile.skills || []).map((skill, index) => (
                           <div key={`settings-skill-${index}`} className="flex flex-col sm:flex-row gap-2 items-start">
                             <div className="w-full sm:flex-1">

@@ -4,18 +4,27 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import PublicPortfolioPage from "@/app/people/profile/page";
+import PublicCompanyProfilePage from "@/app/company/view/page";
 
 export default function NotFound() {
   const router = useRouter();
-  const [isHandleRoute, setIsHandleRoute] = useState(false);
+  const [routeKind, setRouteKind] = useState(null);
 
   useEffect(() => {
-    if (typeof window !== "undefined" && window.location.pathname.startsWith("/@") && window.location.pathname.length > 2) {
-      setIsHandleRoute(true);
+    if (typeof window === "undefined") return;
+    const pathname = window.location.pathname || "";
+    if (pathname.startsWith("/company/@") && pathname.length > "/company/@".length) {
+      setRouteKind("company");
+    } else if (pathname.startsWith("/@") && pathname.length > 2) {
+      setRouteKind("person");
     }
   }, []);
 
-  if (isHandleRoute) {
+  if (routeKind === "company") {
+    return <PublicCompanyProfilePage />;
+  }
+
+  if (routeKind === "person") {
     return <PublicPortfolioPage />;
   }
 

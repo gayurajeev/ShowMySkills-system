@@ -8,6 +8,7 @@ const nextConfig = {
   ...(process.env.NODE_ENV !== "production"
     ? {
         rewrites: async () => [
+          { source: "/company/@:username", destination: "/company/view?handle=@:username" },
           { source: "/@:username", destination: "/people/profile?id=@:username" },
         ],
       }

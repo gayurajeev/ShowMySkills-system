@@ -28,7 +28,7 @@ function renderLinkIcon(key) {
  * clickable social/portfolio links, interests, certifications, and achievements).
  * Sections or fields without saved values are omitted completely.
  */
-export default function ProfileDetailsCards({ data }) {
+export default function ProfileDetailsCards({ data, showHeadline = true }) {
   const details = getProfileDisplayDetails(data);
 
   return (
@@ -41,7 +41,7 @@ export default function ProfileDetailsCards({ data }) {
         >
           <div className="space-y-1.5">
             <h3 className="text-lg font-bold text-gray-900">Profile Details</h3>
-            {details.headline && (
+            {showHeadline && details.headline && (
               <p className="text-sm font-medium text-gray-700">{details.headline}</p>
             )}
             {details.openToWorkMessage && (

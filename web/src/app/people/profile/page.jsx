@@ -121,7 +121,7 @@ function PublicPortfolio() {
                 </div>
               </section>
               <AboutCard text={profile.aboutText} />
-              <ProfileDetailsCards data={profile} />
+              <ProfileDetailsCards data={profile} showHeadline={false} />
               <SkillsCard skills={profile.skillsList} />
               <ProjectsCard projects={profile.projectsList} />
             </>

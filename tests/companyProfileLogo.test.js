@@ -784,4 +784,96 @@ test('Edit Mode: stats bar and View All Candidates are hidden during editing', (
   assert.strictEqual(!viewMode, true);
 });
 
+// ──── 8. Flat company fields persistence & public company lookup ────
+
+test('User Service: updateProfile syncs flat company fields to companyProfile.*', async () => {
+  const restoreFindById = stubCompanyProfileRead();
+  const originalFindByIdAndUpdate = User.findByIdAndUpdate;
+  let capturedUpdate = null;
+
+  User.findByIdAndUpdate = (id, update) => {
+    capturedUpdate = update;
+    return {
+      select: () =>
+        Promise.resolve({
+          _id: id,
+          role: 'company',
+          name: update.$set.name,
+          location: update.$set.location,
+          phone: update.$set.phone,
+          companyProfile: {
+            companyName: update.$set['companyProfile.companyName'],
+            tagline: update.$set['companyProfile.tagline'],
+            aboutCompany: update.$set['companyProfile.aboutCompany'],
+            website: update.$set['companyProfile.website'],
+            logo: update.$set['companyProfile.logo'],
+          },
+        }),
+    };
+  };
+
+  try {
+    await userService.updateProfile('64f1a2b3c4d5e6f7a8b9c111', {
+      name: 'XyphX',
+      tagline: 'Building products that move people forward.',
+      location: 'Bengaluru, India',
+      website: 'https://xyphx.com',
+      phone: '+91 9876543210',
+      about: 'XyphX builds innovative digital products.',
+      logo: 'https://example.com/xyphx.png',
+    });
+
+    assert.strictEqual(capturedUpdate.$set['companyProfile.companyName'], 'XyphX');
+    assert.strictEqual(capturedUpdate.$set['companyProfile.tagline'], 'Building products that move people forward.');
+    assert.strictEqual(capturedUpdate.$set['companyProfile.aboutCompany'], 'XyphX builds innovative digital products.');
+    assert.strictEqual(capturedUpdate.$set['companyProfile.website'], 'https://xyphx.com');
+    assert.strictEqual(capturedUpdate.$set['companyProfile.logo'], 'https://example.com/xyphx.png');
+  } finally {
+    restoreFindById();
+    User.findByIdAndUpdate = originalFindByIdAndUpdate;
+  }
+});
+
+test('User Service: getCompanyProfileByHandle returns sanitized 100% complete company profile', async () => {
+  const originalFindOne = User.findOne;
+  const mockCompany = {
+    _id: '64f1a2b3c4d5e6f7a8b9c999',
+    role: 'company',
+    username: 'xyphx',
+    name: 'XyphX',
+    email: 'admin@xyphx.com',
+    phone: '+91 9876543210',
+    location: 'Bengaluru, India',
+    profileIcon: 'https://example.com/xyphx.png',
+    companyProfile: {
+      companyName: 'XyphX',
+      tagline: 'Building products that move people forward.',
+      aboutCompany: 'XyphX builds ShowMySkills and innovative digital products.',
+      logo: 'https://example.com/xyphx.png',
+      website: 'https://xyphx.com',
+      isVerified: true,
+    },
+    privacyPreferences: { publicProfile: true, showPhoneNumber: true },
+  };
+  User.findOne = () => ({ select: async () => mockCompany });
+
+  try {
+    const profile = await userService.getCompanyProfileByHandle('@xyphx');
+    assert.strictEqual(profile.username, 'xyphx');
+    assert.strictEqual(profile.handle, '@xyphx');
+    assert.strictEqual(profile.companyName, 'XyphX');
+    assert.strictEqual(profile.logo, 'https://example.com/xyphx.png');
+    assert.strictEqual(profile.email, 'admin@xyphx.com');
+    assert.strictEqual(profile.phone, '+91 9876543210');
+    assert.strictEqual(profile.website, 'https://xyphx.com');
+    assert.strictEqual(profile.location, 'Bengaluru, India');
+    assert.strictEqual(profile.isVerified, true);
+    assert.strictEqual(profile.completionPercentage, 100);
+    assert.deepEqual(profile.missingFields, []);
+    assert.strictEqual(profile.password, undefined);
+  } finally {
+    User.findOne = originalFindOne;
+  }
+});
+
 

@@ -18,7 +18,7 @@ import { sanitizeVerificationRequest } from '../utils/verificationSerializer.js'
 import { emailService } from '../services/emailService.js';
 import { classifyRoleChange } from '../emails/roleNormalization.js';
 import { listCollegesForAdmin, removeCollegeFromDatabase, renameCollegeInDatabase } from '../services/collegeService.js';
-import { calculateProfileCompletion } from '../utils/profileCompletion.js';
+import { calculateProfileCompletion, getMissingStudentProfileFields } from '../utils/profileCompletion.js';
 
 const ADMIN_USER_EXCLUDE_SELECT =
   '-password -refreshTokens -emailVerificationOtp -emailVerificationOtpExpires -passwordResetOtp -passwordResetOtpExpires -twoFactorCodeHash -twoFactorCodeExpires -twoFactorPendingCodeHash -twoFactorPendingCodeExpires';
@@ -40,6 +40,10 @@ const stripSensitiveUserFields = (doc) => {
     delete obj[key];
   }
   obj.completionPercentage = calculateProfileCompletion(obj);
+  obj.missingProfileFields =
+    String(obj.role || 'student').toLowerCase() === 'student'
+      ? getMissingStudentProfileFields(obj)
+      : [];
   return obj;
 };
 

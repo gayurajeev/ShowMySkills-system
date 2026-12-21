@@ -125,9 +125,9 @@ export default function StudentProfilePage() {
                 {!data.isIdentityVerified && Number(data.completionPercentage) >= 100 && (
                   <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white rounded-2xl border border-gray-100 shadow-sm px-6 py-4">
                     <div>
-                      <p className="text-sm font-bold text-gray-900">Student Identity Verification</p>
+                      <p className="text-sm font-bold text-gray-900">Student Identity Verification (Optional)</p>
                       <p className="text-xs text-gray-500 mt-0.5">
-                        Upload your student ID card to unlock saved internships and full role details.
+                        Upload your student ID card (optional) to earn the Verified blue tick on your profile and portfolio.
                       </p>
                     </div>
                     <Link

@@ -207,89 +207,40 @@ export function evaluateStudentEligibility(
     };
   }
 
-  if (verificationStatus === 'approved') {
-    const plainUser = typeof user.toObject === 'function' ? user.toObject() : user;
-    const hasProfileDetails = Boolean(
-      'name' in plainUser ||
-        'college' in plainUser ||
-        'course' in plainUser ||
-        'branch' in plainUser ||
-        'skills' in plainUser ||
-        'resumeUrl' in plainUser
-    );
-    const completionPercentage = hasProfileDetails
-      ? calculateProfileCompletion(plainUser)
-      : typeof plainUser.completionPercentage === 'number'
-      ? plainUser.completionPercentage
-      : 100;
-    const missingProfileFields = hasProfileDetails
-      ? getMissingStudentProfileFields(plainUser)
-      : [];
-    const profileComplete = completionPercentage >= 100 && missingProfileFields.length === 0;
+  const plainUser = typeof user.toObject === 'function' ? user.toObject() : user;
+  const hasProfileDetails = Boolean(
+    'name' in plainUser ||
+      'college' in plainUser ||
+      'course' in plainUser ||
+      'branch' in plainUser ||
+      'skills' in plainUser ||
+      'resumeUrl' in plainUser
+  );
+  const completionPercentage = hasProfileDetails
+    ? calculateProfileCompletion(plainUser)
+    : typeof plainUser.completionPercentage === 'number'
+    ? plainUser.completionPercentage
+    : 100;
+  const missingProfileFields = hasProfileDetails
+    ? getMissingStudentProfileFields(plainUser)
+    : [];
+  const profileComplete = completionPercentage >= 100 && missingProfileFields.length === 0;
+  const isVerified = verificationStatus === 'approved';
 
-    if (!profileComplete) {
-      const preview = missingProfileFields.slice(0, 4).join(', ');
-      const suffix = missingProfileFields.length > 4 ? ', and more' : '';
-      const missingText = preview ? ` Missing: ${preview}${suffix}.` : '';
-      return {
-        authenticated: true,
-        role: 'student',
-        verificationStatus: 'approved',
-        isVerified: true,
-        graduationYear,
-        graduationYearVerified,
-        graduationExpired: false,
-        pendingActionCount: effectivePendingActions,
-        remainingPendingActions: PENDING_DISCOVERY_ACTION_LIMIT,
-        canBrowseListings: true,
-        canOpenDetails: false,
-        canSaveInternships: false,
-        canViewSavedInternships: false,
-        canUseChats: false,
-        canApply: false,
-        canSwipeDiscover: true,
-        canUseRestrictedStudentFeatures: false,
-        blockCode: 'PROFILE_INCOMPLETE',
-        discoveryBlockCode: 'PROFILE_INCOMPLETE',
-        blockMessage: `Complete your student profile to 100% in Settings to unlock full internship details, applying, and chat (currently ${completionPercentage}%).${missingText}`,
-      };
-    }
-
+  if (!profileComplete) {
+    const preview = missingProfileFields.slice(0, 4).join(', ');
+    const suffix = missingProfileFields.length > 4 ? ', and more' : '';
+    const missingText = preview ? ` Missing: ${preview}${suffix}.` : '';
     return {
       authenticated: true,
       role: 'student',
-      verificationStatus: 'approved',
-      isVerified: true,
+      verificationStatus,
+      isVerified,
       graduationYear,
       graduationYearVerified,
       graduationExpired: false,
       pendingActionCount: effectivePendingActions,
       remainingPendingActions: PENDING_DISCOVERY_ACTION_LIMIT,
-      canBrowseListings: true,
-      canOpenDetails: true,
-      canSaveInternships: true,
-      canViewSavedInternships: true,
-      canUseChats: true,
-      canApply: true,
-      canSwipeDiscover: true,
-      canUseRestrictedStudentFeatures: true,
-      blockCode: null,
-      discoveryBlockCode: null,
-      blockMessage: '',
-    };
-  }
-
-  if (verificationStatus === 'pending') {
-    return {
-      authenticated: true,
-      role: 'student',
-      verificationStatus: 'pending',
-      isVerified: false,
-      graduationYear,
-      graduationYearVerified,
-      graduationExpired: false,
-      pendingActionCount: effectivePendingActions,
-      remainingPendingActions,
       canBrowseListings: true,
       canOpenDetails: false,
       canSaveInternships: false,
@@ -298,41 +249,40 @@ export function evaluateStudentEligibility(
       canApply: false,
       canSwipeDiscover: true,
       canUseRestrictedStudentFeatures: false,
-      blockCode: 'VERIFICATION_REQUIRED',
-      discoveryBlockCode: null,
-      blockMessage: buildVerificationReminderMessage('VERIFICATION_REQUIRED', 'pending'),
+      blockCode: 'PROFILE_INCOMPLETE',
+      discoveryBlockCode: 'PROFILE_INCOMPLETE',
+      blockMessage: `Complete your student profile to 100% in Settings to unlock full internship details, applying, and chat (currently ${completionPercentage}%).${missingText}`,
     };
   }
 
-  const blockMessage = buildVerificationReminderMessage('VERIFICATION_REQUIRED', verificationStatus);
   return {
     authenticated: true,
     role: 'student',
     verificationStatus,
-    isVerified: false,
+    isVerified,
     graduationYear,
     graduationYearVerified,
     graduationExpired: false,
     pendingActionCount: effectivePendingActions,
-    remainingPendingActions: 0,
+    remainingPendingActions: PENDING_DISCOVERY_ACTION_LIMIT,
     canBrowseListings: true,
-    canOpenDetails: false,
-    canSaveInternships: false,
-    canViewSavedInternships: false,
-    canUseChats: false,
-    canApply: false,
+    canOpenDetails: true,
+    canSaveInternships: true,
+    canViewSavedInternships: true,
+    canUseChats: true,
+    canApply: true,
     canSwipeDiscover: true,
-    canUseRestrictedStudentFeatures: false,
-    blockCode: 'VERIFICATION_REQUIRED',
+    canUseRestrictedStudentFeatures: true,
+    blockCode: null,
     discoveryBlockCode: null,
-    blockMessage,
+    blockMessage: '',
   };
 }
 
 /**
- * Enforce both application submission prerequisites for students:
- * 1) approved student identity verification (and non-expired graduation year)
- * 2) 100% profile completion (skills/projects/certifications/achievements/URLs/open-to-work optional).
+ * Enforce application submission prerequisites for students:
+ * 1) non-expired graduation year (when recorded)
+ * 2) 100% profile completion (student ID verification is optional, used for the Verified badge).
  */
 export function evaluateStudentApplicationGate(
   user,
@@ -385,18 +335,7 @@ export function evaluateStudentApplicationGate(
   let code = null;
   let message = '';
 
-  if (!verificationApproved && !profileComplete) {
-    canApply = false;
-    code = 'VERIFICATION_REQUIRED';
-    message = `Before submitting an application, your student identity verification must be approved and your profile completion must reach 100% (currently ${completionPercentage}%).`;
-  } else if (!verificationApproved) {
-    canApply = false;
-    code = 'VERIFICATION_REQUIRED';
-    message =
-      eligibility.verificationStatus === 'pending'
-        ? 'Your student identity verification must be approved before you can submit an application.'
-        : eligibility.blockMessage;
-  } else if (!profileComplete) {
+  if (!profileComplete) {
     canApply = false;
     code = 'PROFILE_INCOMPLETE';
     const previewMissing = missingProfileFields.slice(0, 4).join(', ');

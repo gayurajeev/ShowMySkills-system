@@ -32,18 +32,6 @@ const RATE_LIMIT_COOLDOWN_MS = 60 * 1000; // 60 seconds between resends
 const MAX_OTP_ATTEMPTS = 5;
 const MAX_RESENDS_WINDOW = 5;
 const RESEND_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
-const FIRST_LOGIN_OTP_PORTALS = new Set(['admin', 'ambassador']);
-const FIRST_LOGIN_FLAG_BY_PORTAL = {
-  admin: 'isFirstLoginAdmin',
-  ambassador: 'isFirstLoginAmbassador',
-};
-
-const requiresFirstTimePortalOtp = (user, activeRole) => {
-  if (!FIRST_LOGIN_OTP_PORTALS.has(activeRole)) return false;
-  const flagField = FIRST_LOGIN_FLAG_BY_PORTAL[activeRole];
-  if (flagField && user?.[flagField] === false) return false;
-  return !(Array.isArray(user?.otpVerifiedPortals) && user.otpVerifiedPortals.includes(activeRole));
-};
 
 const SAFE_USER_SELECT = '-password -emailVerificationOtp -emailVerificationOtpExpires -passwordResetOtp -passwordResetOtpExpires -refreshTokens';
 
@@ -517,30 +505,10 @@ export const userService = {
     await ensureLegacyMultiRoleFields(user);
     const activeRole = role ?? user.role;
     authorize(user, activeRole);
-    const firstTimePortalOtp = requiresFirstTimePortalOtp(user, activeRole);
-    const explicitTwoFactor = activeRole !== 'student' && Boolean(user.twoFactorEnabled && user.twoFactorConfirmedAt);
-    const mfa = firstTimePortalOtp || explicitTwoFactor;
-    if (mfa) {
-      const purpose = activeRole === 'admin' ? 'admin-login' : 'login';
-      if (!factor.challengeId) return { requiresTwoFactor: true, ...await issueTwoFactorChallenge(user, purpose) };
-      await verifyTwoFactorChallenge(user, purpose, factor.challengeId, factor.code);
-      if (firstTimePortalOtp) {
-        const flagField = FIRST_LOGIN_FLAG_BY_PORTAL[activeRole];
-        await User.updateOne(
-          { _id: user._id },
-          {
-            ...(flagField ? { $set: { [flagField]: false } } : {}),
-            $addToSet: { otpVerifiedPortals: activeRole },
-          }
-        );
-        if (flagField) user[flagField] = false;
-        user.otpVerifiedPortals = [...new Set([...(user.otpVerifiedPortals || []), activeRole])];
-      }
-    }
-    return { ...scoped(user, activeRole), ...await generateTokenPair(user, activeRole, mfa) };
+    return { ...scoped(user, activeRole), ...await generateTokenPair(user, activeRole, false) };
   },
 
-  authenticateWithGoogle: async ({ idToken, role, challengeId, code } = {}) => {
+  authenticateWithGoogle: async ({ idToken, role } = {}) => {
     const error = (message, statusCode) => Object.assign(new Error(message), { statusCode });
     if (!['student', 'company', 'ambassador', 'admin'].includes(role)) {
       throw error('Choose a valid portal for Google sign-in.', 403);
@@ -575,28 +543,7 @@ export const userService = {
     if (!user && ['ambassador', 'admin'].includes(role)) {
       throw error('Please create a Student account and get approved before logging in here.', 403);
     }
-    const firstTimePortalOtp = Boolean(user) && requiresFirstTimePortalOtp(user, role);
-    const explicitTwoFactor = role !== 'student' && Boolean(user?.twoFactorEnabled && user?.twoFactorConfirmedAt);
-    const mfa = firstTimePortalOtp || explicitTwoFactor;
-    if (mfa && user) {
-      const purpose = role === 'admin' ? 'admin-login' : 'login';
-      if (!challengeId) {
-        return { requiresTwoFactor: true, ...await issueTwoFactorChallenge(user, purpose) };
-      }
-      await verifyTwoFactorChallenge(user, purpose, challengeId, code);
-      if (firstTimePortalOtp) {
-        const flagField = FIRST_LOGIN_FLAG_BY_PORTAL[role];
-        await User.updateOne(
-          { _id: user._id },
-          {
-            ...(flagField ? { $set: { [flagField]: false } } : {}),
-            $addToSet: { otpVerifiedPortals: role },
-          }
-        );
-        if (flagField) user[flagField] = false;
-        user.otpVerifiedPortals = [...new Set([...(user.otpVerifiedPortals || []), role])];
-      }
-    }
+    const mfa = false;
     const googlePicture =
       typeof identity.picture === 'string' && identity.picture.trim().startsWith('https://')
         ? identity.picture.trim().slice(0, 1024)

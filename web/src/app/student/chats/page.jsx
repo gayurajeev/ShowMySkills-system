@@ -24,6 +24,7 @@ import {
 import StudentRoleTag, { STUDENT_ROLE_TAGS } from "@/components/StudentRoleTag";
 import { apiRequest, chatService } from "@/services/apiClient";
 import { useAuth } from "@/hooks/useAuth";
+import { formatStarCount } from "@/utils/formatStarCount.mjs";
 import { deriveStudentEligibilityFromUser } from "@/features/internships/feedUtils.mjs";
 
 function ChatsContent() {
@@ -59,7 +60,7 @@ function ChatsContent() {
       role: person.headline || person.role || "Member",
       college: person.college || "",
       avatar: person.profileIcon || `https://ui-avatars.com/api/?name=${encodeURIComponent(person.name || "User")}&background=4B9C93&color=fff&size=100`,
-      score: person.reputationScore || 0,
+      score: Number(person.starCount ?? 0),
       online: false,
       lastTime: conversation.lastMessageAt ? new Date(conversation.lastMessageAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "",
       unread: Number(conversation.unread || 0),
@@ -391,7 +392,7 @@ function ChatsContent() {
                     <div className="h-4 px-1.5 rounded bg-[#CCFBF1] flex items-center gap-0.5 shrink-0">
                       <Star className="w-2.5 h-2.5 fill-[#5CA59D] text-[#5CA59D]" />
                       <span className="text-[9px] font-bold text-[#0D9488]">
-                        {activeChat.score}
+                        {formatStarCount(activeChat.score)}
                       </span>
                     </div>
                   </div>

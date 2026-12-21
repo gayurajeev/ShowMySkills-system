@@ -57,18 +57,18 @@ test('chat operations require conversation membership for student and company us
   assert.equal(mongoose.connection.name, 'showmyskills_dev');
 
   const student = makeUser('student', 'student');
-  const unverifiedStudent = makeUser('student', 'unverified-student', {
+  const unverifiedCompleteStudent = makeUser('student', 'unverified-student', {
     collegeIdVerified: false,
     studentVerificationStatus: 'not_submitted',
   });
-  const pendingStudent = makeUser('student', 'pending-student', {
-    collegeIdVerified: false,
-    studentVerificationStatus: 'pending',
+  const incompleteStudent = makeUser('student', 'incomplete-student', {
+    resumeUrl: '',
+    completionPercentage: 85,
   });
   const company = makeUser('company', 'company');
   const outsideStudent = makeUser('student', 'outside-student');
   const outsideCompany = makeUser('company', 'outside-company');
-  const users = [student, unverifiedStudent, pendingStudent, company, outsideStudent, outsideCompany];
+  const users = [student, unverifiedCompleteStudent, incompleteStudent, company, outsideStudent, outsideCompany];
   const conversationId = new mongoose.Types.ObjectId();
   const missingConversationId = new mongoose.Types.ObjectId();
   const conversationIds = [conversationId];
@@ -180,10 +180,15 @@ test('chat operations require conversation membership for student and company us
     assert.equal(studentConversations.response.status, 200);
     assert.equal(studentConversations.json.data.length, 1);
 
-    for (const restrictedStudent of [unverifiedStudent, pendingStudent]) {
+    // Unverified student with 100% profile completion can access chat
+    const unverifiedAllowed = await request('/conversations', unverifiedCompleteStudent);
+    assert.equal(unverifiedAllowed.response.status, 200);
+
+    // Incomplete student (< 100% profile completion) is blocked from chat
+    for (const restrictedStudent of [incompleteStudent]) {
       const convAttempt = await request('/conversations', restrictedStudent);
       assert.equal(convAttempt.response.status, 403);
-      assert.equal(convAttempt.json.code, 'VERIFICATION_REQUIRED');
+      assert.equal(convAttempt.json.code, 'PROFILE_INCOMPLETE');
 
       const messagesAttempt = await request(`/conversations/${conversationId}/messages`, restrictedStudent);
       assert.equal(messagesAttempt.response.status, 403);

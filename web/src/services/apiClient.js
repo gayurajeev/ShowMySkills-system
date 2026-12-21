@@ -375,10 +375,9 @@ export async function apiFetchWithFallback(
 // ─────────────────────────────────────────────────────────────
 
 export const authService = {
-  login: async (email, password, role, factor = {}) => {
-    const res = await apiRequest("/auth/login", "POST", { email, password, role, ...factor });
+  login: async (email, password, role) => {
+    const res = await apiRequest("/auth/login", "POST", { email, password, role });
     const payload = res?.data;
-    if (payload?.requiresTwoFactor && payload.challengeId) return res;
     const accessToken = payload?.accessToken || payload?.token;
     if (!accessToken) {
       throw new Error(res?.message || "Authentication response did not include an access token.");
@@ -391,10 +390,9 @@ export const authService = {
     return res;
   },
 
-  googleAuth: async ({ idToken, role, challengeId, code }) => {
-    const res = await apiRequest("/auth/google", "POST", { idToken, role, challengeId, code });
+  googleAuth: async ({ idToken, role }) => {
+    const res = await apiRequest("/auth/google", "POST", { idToken, role });
     const payload = res?.data;
-    if (payload?.requiresTwoFactor && payload.challengeId) return res;
     const token = payload?.accessToken || payload?.token;
     if (!token) {
       throw new Error(res?.message || "Google authentication response did not include an access token.");

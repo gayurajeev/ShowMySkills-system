@@ -245,6 +245,27 @@ export function getMissingStudentProfileFields(profile = {}) {
   return missing;
 }
 
+export const STUDENT_PROFILE_FIELD_WEIGHTS = {
+  "Full name": 10,
+  Username: 5,
+  "Professional headline": 10,
+  "Email address": 5,
+  "Phone number": 5,
+  Location: 5,
+  "College or university": 10,
+  Course: 5,
+  Branch: 5,
+  "Graduation year": 5,
+  "Experience level": 5,
+  "Profile photo": 15,
+  Resume: 15,
+};
+
+export function formatMissingFieldWithWeight(label) {
+  const weight = STUDENT_PROFILE_FIELD_WEIGHTS[label];
+  return weight ? `${label} (+${weight}%)` : label;
+}
+
 export function evaluateStudentApplicationRequirements(user) {
   if (!user) {
     return {
@@ -287,18 +308,7 @@ export function evaluateStudentApplicationRequirements(user) {
     : completionPercentage >= 100;
 
   let message = "";
-  if (!verificationApproved && !profileComplete) {
-    message = `Before applying, your student identity verification must be approved and your profile completion must reach 100% (currently ${completionPercentage}%).`;
-  } else if (!verificationApproved) {
-    message =
-      verificationStatus === "pending"
-        ? "Your student identity verification is pending admin approval. Applications unlock once it is approved."
-        : verificationStatus === "on_hold"
-        ? "Your student identity verification is on hold. Update it in Verification Centre and wait for approval before applying."
-        : verificationStatus === "rejected"
-        ? "Your student identity verification needs changes before you can apply. Resubmit it in Verification Centre."
-        : "Your student identity verification must be approved before you can submit an application.";
-  } else if (!profileComplete) {
+  if (!profileComplete) {
     const preview = missingFields.slice(0, 4).join(", ");
     const suffix = missingFields.length > 4 ? ", and more" : "";
     const missingText = preview ? ` Missing: ${preview}${suffix}.` : "";
@@ -306,7 +316,7 @@ export function evaluateStudentApplicationRequirements(user) {
   }
 
   return {
-    canApply: verificationApproved && profileComplete,
+    canApply: profileComplete,
     verificationApproved,
     verificationStatus,
     profileComplete,

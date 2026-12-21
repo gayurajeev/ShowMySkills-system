@@ -58,7 +58,7 @@ export const chatController = {
       const conversations = await Conversation.find({
         participants: userId,
       })
-        .populate('participants', 'name email profileIcon role roleTag headline college reputationScore')
+        .populate('participants', 'name email profileIcon role roleTag headline college starCount')
         .sort({ lastMessageAt: -1 });
 
       const formatted = conversations.map((c) => {

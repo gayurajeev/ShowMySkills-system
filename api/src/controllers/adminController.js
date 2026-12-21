@@ -17,7 +17,7 @@ import { parseGraduationYear } from '../utils/studentVerificationPolicy.js';
 import { sanitizeVerificationRequest } from '../utils/verificationSerializer.js';
 import { emailService } from '../services/emailService.js';
 import { classifyRoleChange } from '../emails/roleNormalization.js';
-import { listCollegesForAdmin, removeCollegeFromDatabase } from '../services/collegeService.js';
+import { listCollegesForAdmin, removeCollegeFromDatabase, renameCollegeInDatabase } from '../services/collegeService.js';
 import { calculateProfileCompletion } from '../utils/profileCompletion.js';
 
 const ADMIN_USER_EXCLUDE_SELECT =
@@ -1478,6 +1478,28 @@ export const adminController = {
         message: mergeInto
           ? `Merged "${name}" into "${mergeInto}".`
           : `Removed "${name}" from database.`,
+        data: { ...result, colleges },
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  updateCollege: async (req, res, next) => {
+    try {
+      const name = String(req.body?.name || '').trim();
+      const newName = String(req.body?.newName || '').trim();
+      if (!name || !newName) {
+        return res.status(400).json({
+          success: false,
+          message: 'Both existing college name and new college name are required.',
+        });
+      }
+      const result = await renameCollegeInDatabase(name, newName);
+      const colleges = await listCollegesForAdmin();
+      return res.json({
+        success: true,
+        message: `Updated "${name}" to "${newName}".`,
         data: { ...result, colleges },
       });
     } catch (error) {

@@ -100,6 +100,9 @@ function AdminUsersContent() {
   const [collegesList, setCollegesList] = useState([]);
   const [loadingColleges, setLoadingColleges] = useState(false);
   const [removingCollege, setRemovingCollege] = useState("");
+  const [editingCollegeName, setEditingCollegeName] = useState("");
+  const [editingCollegeDraft, setEditingCollegeDraft] = useState("");
+  const [savingCollege, setSavingCollege] = useState("");
   const [mergeTargets, setMergeTargets] = useState({});
   const [deleteTargetUser, setDeleteTargetUser] = useState(null);
   const [deletingUser, setDeletingUser] = useState(false);
@@ -1507,21 +1510,85 @@ function AdminUsersContent() {
                           key={col.name}
                           className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-gray-100 bg-gray-50/70"
                         >
-                          <div className="min-w-0">
-                            <p className="text-sm font-bold text-gray-900 truncate">
-                              {col.name}
-                              {col.shortName ? (
-                                <span className="ml-2 text-xs font-semibold text-[#0D9488] bg-[#CCFBF1] px-2 py-0.5 rounded-full">
-                                  {col.shortName}
-                                </span>
-                              ) : null}
-                            </p>
+                          <div className="min-w-0 flex-1">
+                            {editingCollegeName === col.name ? (
+                              <div className="flex flex-wrap items-center gap-2">
+                                <input
+                                  type="text"
+                                  value={editingCollegeDraft}
+                                  onChange={(e) => setEditingCollegeDraft(e.target.value)}
+                                  placeholder="Enter college name"
+                                  className="flex-1 min-w-[180px] px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs sm:text-sm text-gray-900 focus:outline-none focus:border-[#4B9C93]"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={savingCollege === col.name || !editingCollegeDraft.trim()}
+                                  onClick={async () => {
+                                    const nextName = editingCollegeDraft.trim();
+                                    if (!nextName) return;
+                                    setSavingCollege(col.name);
+                                    try {
+                                      const res = await adminService.updateCollege({
+                                        name: col.name,
+                                        newName: nextName,
+                                      });
+                                      setCollegesList(Array.isArray(res?.data?.colleges) ? res.data.colleges : []);
+                                      setEditingCollegeName("");
+                                      setEditingCollegeDraft("");
+                                      setToastMessage(res?.message || `Updated "${col.name}" to "${nextName}".`);
+                                      fetchUsers();
+                                    } catch (err) {
+                                      setToastMessage(err?.message || "Failed to update college name.");
+                                    } finally {
+                                      setSavingCollege("");
+                                      setTimeout(() => setToastMessage(""), 3500);
+                                    }
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#4B9C93] hover:bg-[#3d867e] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                                >
+                                  <Save className="w-3.5 h-3.5" />
+                                  <span>{savingCollege === col.name ? "Saving..." : "Save"}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingCollegeName("");
+                                    setEditingCollegeDraft("");
+                                  }}
+                                  className="px-2.5 py-1.5 rounded-lg border border-gray-200 bg-white text-gray-600 text-xs font-semibold hover:bg-gray-100 cursor-pointer"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            ) : (
+                              <p className="text-sm font-bold text-gray-900 truncate">
+                                {col.name}
+                                {col.shortName ? (
+                                  <span className="ml-2 text-xs font-semibold text-[#0D9488] bg-[#CCFBF1] px-2 py-0.5 rounded-full">
+                                    {col.shortName}
+                                  </span>
+                                ) : null}
+                              </p>
+                            )}
                             <p className="text-[11px] text-gray-500 mt-0.5">
                               {col.studentCount} {col.studentCount === 1 ? "student" : "students"}
                             </p>
                           </div>
 
                           <div className="flex items-center gap-2 shrink-0">
+                            {editingCollegeName !== col.name && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingCollegeName(col.name);
+                                  setEditingCollegeDraft(col.name);
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-gray-100 text-gray-700 border border-gray-200 text-xs font-semibold cursor-pointer"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                                <span>Edit</span>
+                              </button>
+                            )}
                             {otherChoices.length > 0 && (
                               <select
                                 value={mergeInto}

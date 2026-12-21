@@ -742,6 +742,10 @@ export const adminService = {
     return apiRequest("/admin/colleges", "GET");
   },
 
+  updateCollege: async ({ name, newName }) => {
+    return apiRequest("/admin/colleges", "PUT", { name, newName });
+  },
+
   deleteCollege: async ({ name, mergeInto = "" }) => {
     return apiRequest("/admin/colleges", "DELETE", { name, mergeInto });
   },

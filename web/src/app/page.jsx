@@ -33,7 +33,7 @@ export default function LandingPage() {
   }, []);
 
   return (
-    <main className="min-h-screen bg-[#4B9C93] flex flex-col justify-between items-center p-6 pb-4 sm:pb-10 px-2.5 sm:px-6 md:px-12 overflow-x-hidden">
+    <main className="min-h-dvh sm:h-dvh sm:overflow-hidden bg-[#4B9C93] flex flex-col justify-between items-center p-3 sm:p-5 md:p-6 px-2.5 sm:px-6 md:px-12 overflow-x-hidden">
       {/* Top Navigation */}
       <nav className="flex w-full items-center justify-between px-1 sm:px-2 relative z-20 mb-2 sm:mb-2">
         {/* Left side: Logo on desktop, GitHub Star badge on mobile */}
@@ -69,7 +69,6 @@ export default function LandingPage() {
             <span className="flex items-center gap-1 text-xs font-semibold text-white">
               <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
               <span className="tabular-nums font-bold text-xs">{starCount}</span>
-              <span className="text-[10px] font-semibold text-white/85">OSS</span>
             </span>
           </a>
         </div>
@@ -129,7 +128,7 @@ export default function LandingPage() {
       </nav>
 
       {/* Main Hero Card Container */}
-      <div className="relative w-full flex-1 bg-[#F7F9F9] border-t border-[#E2E8F0] shadow-[0_4px_25px_rgba(0,0,0,0.03)] rounded-[24px] sm:rounded-[36px] md:rounded-[44px] overflow-hidden flex flex-col justify-center items-center py-6 sm:py-12 md:py-14 px-3 sm:px-8">
+      <div className="relative w-full flex-1 min-h-0 bg-[#F7F9F9] border-t border-[#E2E8F0] shadow-[0_4px_25px_rgba(0,0,0,0.03)] rounded-[24px] sm:rounded-[36px] md:rounded-[44px] overflow-hidden flex flex-col justify-center items-center py-5 sm:py-6 md:py-8 px-3 sm:px-8">
         
         {/* Floating Doodles & Background Elements */}
         <div className="absolute inset-0 overflow-hidden pointer-events-none select-none">
@@ -189,10 +188,10 @@ export default function LandingPage() {
 
           {/* Main Brand */}
           <StaggerItem>
-            <div className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-[#4B9C93]/25 bg-[#E6F7F3] px-3 py-1 text-[11px] sm:text-xs font-semibold text-[#0F5A51]">
-              <span>Open Source • MIT License</span>
-            </div>
-            <div className="inline-flex items-baseline justify-center relative mb-2 sm:mb-2.5">
+            <div className="flex flex-col items-center justify-center mb-2 sm:mb-2.5">
+              <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-[#4B9C93]/25 bg-[#E6F7F3] px-3 py-1 text-[11px] sm:text-xs font-semibold text-[#0F5A51]">
+                Open Source • Apache 2.0
+              </span>
               <span className="text-4xl xs:text-5xl sm:text-5xl md:text-5xl lg:text-[4rem] font-extrabold tracking-tight text-[#4B9C93]">
                 ShowMySkills
               </span>
@@ -211,7 +210,7 @@ export default function LandingPage() {
           {/* Value Proposition Description */}
           <StaggerItem>
             <p className="text-xs sm:text-sm md:text-[15.5px] text-gray-600 max-w-[700px] mx-auto mb-5 sm:mb-7 leading-relaxed font-normal px-2">
-              Showcase your skills, explore internship opportunities, connect directly with talented people, and get discovered by companies. Free &amp; open source under MIT—contribute or self-host on{" "}
+              Showcase your skills, explore internship opportunities, connect directly with talented people, and get discovered by companies. Free &amp; open source under Apache License 2.0—contribute or self-host on{" "}
               <a
                 href="https://github.com/xyphx/ShowMySkills-system"
                 target="_blank"
@@ -239,28 +238,6 @@ export default function LandingPage() {
                 className="cursor-pointer bg-[#4B9C93] hover:bg-[#3d867e] active:scale-95 text-white px-5 sm:px-9 py-2.5 sm:py-3 rounded-full text-sm sm:text-lg font-semibold transition-all shadow-xs whitespace-nowrap"
               >
                 {hasSession ? "My Dashboard" : "Get Started"}
-              </Link>
-            </div>
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] sm:text-xs text-gray-500">
-              <a
-                href="https://github.com/xyphx/ShowMySkills-system"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-semibold text-gray-700 hover:text-[#4B9C93] transition-colors"
-              >
-                GitHub Source
-              </a>
-              <span aria-hidden="true">•</span>
-              <Link href="/about" className="hover:text-[#4B9C93] transition-colors">
-                About
-              </Link>
-              <span aria-hidden="true">•</span>
-              <Link href="/privacy" className="hover:text-[#4B9C93] transition-colors">
-                Privacy
-              </Link>
-              <span aria-hidden="true">•</span>
-              <Link href="/terms" className="hover:text-[#4B9C93] transition-colors">
-                Terms
               </Link>
             </div>
           </StaggerItem>

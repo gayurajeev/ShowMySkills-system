@@ -549,13 +549,12 @@ export default function StudentPeoplePage({
                               {candidate.name}
                             </h3>
                             {candidate.isVerified && (
-                              <span
-                                title="Verified Student"
-                                className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700"
-                              >
-                                <BadgeCheck className="w-3 h-3 text-emerald-600" />
-                                <span>Verified</span>
-                              </span>
+                              <BadgeCheck
+                                size={18}
+                                className="text-blue-600 shrink-0"
+                                aria-label="Verified"
+                                title="Verified"
+                              />
                             )}
                             {candidate.tag && (
                               <StudentRoleTag tag={candidate.tag} size="xs" />

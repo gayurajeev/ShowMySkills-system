@@ -531,8 +531,8 @@ export default function SettingsPage() {
   useEffect(() => {
     if (
       effectiveRole !== "student" ||
-      !user ||
-      user.profilePhotoFaceVerified !== false ||
+      !authUser ||
+      authUser.profilePhotoFaceVerified !== false ||
       !profile.profileIcon
     ) {
       return;
@@ -562,7 +562,7 @@ export default function SettingsPage() {
     return () => {
       active = false;
     };
-  }, [effectiveRole, user, profile.profileIcon]);
+  }, [effectiveRole, authUser, profile.profileIcon]);
 
   const handleRemoveAvatar = async () => {
     setAvatarError("");

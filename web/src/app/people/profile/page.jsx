@@ -66,18 +66,12 @@ function PublicPortfolio() {
                       <div className="flex items-center gap-2 flex-wrap">
                         <h2 className="text-xl font-bold text-gray-900">{profile.name}</h2>
                         {profile.isIdentityVerified && (
-                          <span
-                            title="Verified Student"
-                            className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-xs font-bold text-emerald-700"
-                          >
-                            <BadgeCheck className="w-3.5 h-3.5 text-emerald-600" />
-                            <span>Verified</span>
-                          </span>
-                        )}
-                        {profile.username && (
-                          <span className="text-xs font-semibold text-[#0D9488] bg-[#CCFBF1]/70 px-2.5 py-0.5 rounded-full">
-                            @{profile.username}
-                          </span>
+                          <BadgeCheck
+                            size={20}
+                            className="text-blue-600 shrink-0"
+                            aria-label="Verified"
+                            title="Verified"
+                          />
                         )}
                       </div>
                       {profile.headline && <p className="text-sm text-gray-600 mt-0.5">{profile.headline}</p>}
@@ -89,8 +83,20 @@ function PublicPortfolio() {
                   </div>
                   <div className="flex items-center gap-2.5 flex-wrap shrink-0 sm:self-start">
                     <StudentRoleTag tag={profile.role} size="sm" />
+                    {profile.resumeUrl && (
+                      <a
+                        href={profile.resumeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#4B9C93] hover:bg-[#3d867e] text-white text-xs font-bold shadow-xs transition-colors shrink-0"
+                      >
+                        View Resume
+                      </a>
+                    )}
                     <button
                       type="button"
+                      aria-label="Share Portfolio"
+                      title={copied ? "Link Copied!" : "Share Portfolio"}
                       onClick={async () => {
                         const res = await sharePortfolio({
                           username: profile.username,
@@ -102,21 +108,10 @@ function PublicPortfolio() {
                           setTimeout(() => setCopied(false), 2500);
                         }
                       }}
-                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#4B9C93]/40 bg-[#E6F7F3] hover:bg-[#d2f2ea] text-[#0F5A51] text-xs font-bold shadow-xs transition-colors cursor-pointer shrink-0"
+                      className="inline-flex items-center justify-center p-2 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-gray-900 shadow-xs transition-colors cursor-pointer shrink-0"
                     >
-                      {copied ? <Check className="w-3.5 h-3.5" /> : <Share2 className="w-3.5 h-3.5" />}
-                      <span>{copied ? "Link Copied!" : "Share Portfolio"}</span>
+                      {copied ? <Check className="w-4 h-4 text-gray-900" /> : <Share2 className="w-4 h-4 text-gray-900" />}
                     </button>
-                    {profile.resumeUrl && (
-                      <a
-                        href={profile.resumeUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#4B9C93] hover:bg-[#3d867e] text-white text-xs font-bold shadow-xs transition-colors shrink-0"
-                      >
-                        View Resume
-                      </a>
-                    )}
                   </div>
                 </div>
               </section>

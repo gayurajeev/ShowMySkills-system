@@ -351,11 +351,9 @@ export default function SettingsPage() {
 
   const hasStudentPhone = Boolean(String(profile.phoneNumber || "").trim());
   const hasStudentResume = Boolean(String(profile.resumeUrl || "").trim());
-  const isGooglePhoto = /googleusercontent\.com/i.test(String(profile.profileIcon || ""));
   const hasStudentPhoto =
     Boolean(String(profile.profileIcon || "").trim()) &&
-    authUser?.profilePhotoFaceVerified !== false &&
-    (!isGooglePhoto || authUser?.profilePhotoFaceVerified === true);
+    authUser?.profilePhotoFaceVerified !== false;
   const liveStudentProfile = {
     name: profile.name,
     username: profile.username,

@@ -4,17 +4,8 @@ const hasItems = (value, predicate = (item) => Boolean(item)) =>
 const hasNamedItem = (value, field) => hasItems(value, (item) => hasText(item?.[field]));
 const hasResume = (profile = {}) =>
   hasText(profile.resumeUrl) || hasText(profile.resumeFileId);
-const isGoogleAvatarUrl = (url = '') =>
-  typeof url === 'string' && /googleusercontent\.com/i.test(url);
-
-const hasVerifiedProfilePhoto = (profile = {}) => {
-  if (!hasText(profile.profileIcon)) return false;
-  if (profile.profilePhotoFaceVerified === false) return false;
-  if (isGoogleAvatarUrl(profile.profileIcon) && profile.profilePhotoFaceVerified !== true) {
-    return false;
-  }
-  return true;
-};
+const hasVerifiedProfilePhoto = (profile = {}) =>
+  hasText(profile.profileIcon) && profile.profilePhotoFaceVerified !== false;
 
 const weightedCompletion = (criteria) => {
   const total = criteria.reduce((score, [weight, complete]) => score + (complete ? weight : 0), 0);

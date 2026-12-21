@@ -299,7 +299,7 @@ function AdminUsersContent() {
     emailVerified: Boolean(u.emailVerified),
     collegeIdVerified: Boolean(u.collegeIdVerified),
     graduationYearVerified: Boolean(u.graduationYearVerified),
-    profilePhotoFaceVerified: Boolean(u.profilePhotoFaceVerified),
+    profilePhotoFaceVerified: u.profilePhotoFaceVerified !== false,
     companyName: u.companyProfile?.companyName || "",
     companyTagline: u.companyProfile?.tagline || "",
     companyIndustry: u.companyProfile?.industryType || "",
@@ -1092,9 +1092,7 @@ function AdminUsersContent() {
                             : ""}
                           {!detailModalUser.profileIcon
                             ? " · No profile photo"
-                            : detailModalUser.profilePhotoFaceVerified === false ||
-                              (/googleusercontent\.com/i.test(String(detailModalUser.profileIcon)) &&
-                                detailModalUser.profilePhotoFaceVerified !== true)
+                            : detailModalUser.profilePhotoFaceVerified === false
                             ? " · Unverified profile photo"
                             : ""}
                         </p>

@@ -180,7 +180,7 @@ export function formatProfileData(user) {
     email: user.email || "",
     role: user.roleTag || user.tag || "Student",
     isVerified: Boolean(user.emailVerified || user.studentVerificationStatus === "approved" || user.verified),
-    isIdentityVerified: user.studentVerificationStatus === "approved",
+    isIdentityVerified: Boolean(user.isIdentityVerified || user.collegeIdVerified || user.studentVerificationStatus === "approved"),
     studentVerificationStatus: user.studentVerificationStatus || "not_submitted",
     graduationYearVerified: Boolean(user.graduationYearVerified),
     graduationYear: user.graduationYear ?? null,

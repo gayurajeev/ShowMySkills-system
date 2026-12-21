@@ -126,6 +126,13 @@ export const sanitizeDirectoryUser = (user) => {
   if (typeof source.starCount === 'number' && Number.isFinite(source.starCount)) {
     sanitized.starCount = source.starCount;
   }
+  if (
+    source.collegeIdVerified ||
+    source.studentVerificationStatus === 'approved' ||
+    source.isIdentityVerified
+  ) {
+    sanitized.isIdentityVerified = true;
+  }
   return sanitized;
 };
 
@@ -183,6 +190,13 @@ const sanitizePublicProfile = (profile) => {
           ['departments', 'courses'].includes(field) ? sanitizeStringArray(value) : value,
         ])
     );
+  }
+  if (
+    source.collegeIdVerified ||
+    source.studentVerificationStatus === 'approved' ||
+    source.isIdentityVerified
+  ) {
+    sanitized.isIdentityVerified = true;
   }
   return sanitized;
 };
@@ -1236,7 +1250,7 @@ export const userService = {
     // Email and resume URL are loaded only to calculate the complete score; omit them from
     // the returned public profile object.
     const rawIdentifier = String(userId || '').trim();
-    const selectFields = `${PUBLIC_PROFILE_FIELDS} email resumeUrl privacyPreferences`;
+    const selectFields = `${PUBLIC_PROFILE_FIELDS} email resumeUrl privacyPreferences studentVerificationStatus`;
     let user = null;
     if (!rawIdentifier.startsWith('@') && (mongoose.isValidObjectId(rawIdentifier) || mongoose.connection.readyState !== 1)) {
       user = await User.findById(rawIdentifier).select(selectFields);
@@ -1586,7 +1600,7 @@ export const userService = {
 
     const [users, total] = await Promise.all([
       User.find(filter)
-        .select(DIRECTORY_PROFILE_FIELDS)
+        .select(`${DIRECTORY_PROFILE_FIELDS} studentVerificationStatus`)
         .sort({ starCount: -1, displayOrder: 1, createdAt: 1 })
         .skip(skip)
         .limit(Number(limit)),

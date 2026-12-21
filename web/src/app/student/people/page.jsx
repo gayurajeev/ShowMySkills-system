@@ -15,6 +15,7 @@ import {
   ExternalLink,
   GraduationCap,
   CheckCircle2,
+  BadgeCheck,
   Share2,
   MessageSquare,
 } from "lucide-react";
@@ -98,6 +99,7 @@ export default function StudentPeoplePage({
             id: u._id || u.id || i + 1,
             username: u.username || "",
             name: u.name,
+            isVerified: Boolean(u.isIdentityVerified || u.collegeIdVerified || u.studentVerificationStatus === "approved"),
             tag: u.roleTag ? resolveStudentRoleTag(u.roleTag) : null,
             role: u.headline || "Student Developer",
             college: u.college || "",
@@ -545,6 +547,15 @@ export default function StudentPeoplePage({
                             <h3 className="text-base sm:text-[18px] font-semibold text-[#0F172A] leading-snug">
                               {candidate.name}
                             </h3>
+                            {candidate.isVerified && (
+                              <span
+                                title="Verified Student"
+                                className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-700"
+                              >
+                                <BadgeCheck className="w-3 h-3 text-emerald-600" />
+                                <span>Verified</span>
+                              </span>
+                            )}
                             {candidate.tag && (
                               <StudentRoleTag tag={candidate.tag} size="xs" />
                             )}

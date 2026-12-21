@@ -12,6 +12,124 @@ import {
   isInternshipDeadlinePassed,
   normalizeApplicationDeadline,
 } from '../utils/internshipDeadline.js';
+import {
+  getCompanyProfilePath,
+  slugifyCompanyHandle,
+} from '../utils/companyHandle.js';
+
+const COMPANY_ENRICH_SELECT =
+  '_id username name role location profileIcon companyProfile.companyName companyProfile.logo companyProfile.tagline companyProfile.aboutCompany companyProfile.website companyProfile.isVerified';
+
+const attachCompanyMetadata = (item, companyUser = null) => {
+  if (!item || typeof item !== 'object') return item;
+  const cp = companyUser?.companyProfile || {};
+  const resolvedName = item.company || cp.companyName || companyUser?.name || '';
+  const companyUsername = companyUser?.username || slugifyCompanyHandle(resolvedName);
+  const companyProfileUrl = getCompanyProfilePath(companyUsername);
+  const companyLogo = item.companyLogo || cp.logo || companyUser?.profileIcon || '';
+  const about = item.about || cp.aboutCompany || '';
+
+  return {
+    ...item,
+    companyLogo,
+    about,
+    companyUsername,
+    companyHandle: companyUsername ? `@${companyUsername}` : '',
+    companyProfileUrl,
+    companyTagline: cp.tagline || '',
+    companyWebsite: cp.website || '',
+    companyLocation: companyUser?.location || '',
+    isVerified: Boolean(item.isVerified || cp.isVerified),
+  };
+};
+
+export const enrichInternshipsWithCompanyProfiles = async (items = []) => {
+  const list = Array.isArray(items) ? items : [];
+  if (!list.length) return list;
+
+  const isFindMocked = User.find !== mongoose.Model.find;
+  if (mongoose.connection?.readyState !== 1 && !isFindMocked) {
+    return list.map((item) => attachCompanyMetadata(item, null));
+  }
+
+  const postedByIds = [
+    ...new Set(
+      list
+        .map((item) => {
+          const raw =
+            typeof item?.postedBy === 'object' && item.postedBy !== null
+              ? item.postedBy._id || item.postedBy.id
+              : item?.postedBy;
+          const id = raw ? String(raw) : '';
+          return /^[a-f\d]{24}$/i.test(id) ? id : '';
+        })
+        .filter(Boolean)
+    ),
+  ];
+
+  const companyNames = [
+    ...new Set(
+      list
+        .map((item) => String(item?.company || '').trim())
+        .filter(Boolean)
+    ),
+  ];
+
+  const orClauses = [];
+  if (postedByIds.length) {
+    orClauses.push({ _id: { $in: postedByIds } });
+  }
+  if (companyNames.length) {
+    const nameRegexes = companyNames.map(
+      (name) => new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i')
+    );
+    orClauses.push({
+      role: 'company',
+      $or: [
+        { 'companyProfile.companyName': { $in: nameRegexes } },
+        { name: { $in: nameRegexes } },
+      ],
+    });
+  }
+
+  if (!orClauses.length) {
+    return list.map((item) => attachCompanyMetadata(item, null));
+  }
+
+  const query = User.find(orClauses.length === 1 ? orClauses[0] : { $or: orClauses });
+  const selected = typeof query?.select === 'function' ? query.select(COMPANY_ENRICH_SELECT) : query;
+  const companies = await (typeof selected?.lean === 'function' ? selected.lean() : selected).catch(
+    () => []
+  );
+
+  const byId = new Map();
+  const byName = new Map();
+  for (const company of Array.isArray(companies) ? companies : []) {
+    if (company?._id) byId.set(String(company._id), company);
+    const cpName = String(company?.companyProfile?.companyName || '').trim().toLowerCase();
+    const accName = String(company?.name || '').trim().toLowerCase();
+    if (cpName && !byName.has(cpName)) byName.set(cpName, company);
+    if (accName && !byName.has(accName)) byName.set(accName, company);
+  }
+
+  return list.map((item) => {
+    const rawPostedBy =
+      typeof item?.postedBy === 'object' && item.postedBy !== null
+        ? item.postedBy._id || item.postedBy.id
+        : item?.postedBy;
+    const postedByKey = rawPostedBy ? String(rawPostedBy) : '';
+    const nameKey = String(item?.company || '').trim().toLowerCase();
+
+    const matchedById = postedByKey ? byId.get(postedByKey) : null;
+    const matchedByName = nameKey ? byName.get(nameKey) : null;
+    const matched =
+      matchedById?.role === 'company'
+        ? matchedById
+        : matchedByName || matchedById || null;
+
+    return attachCompanyMetadata(item, matched);
+  });
+};
 
 export const getInternships = async (query, referenceDate = new Date()) => {
   const page = Math.max(1, Number(query.page) || 1);
@@ -130,7 +248,9 @@ export const getInternships = async (query, referenceDate = new Date()) => {
     Internship.countDocuments(filter),
   ]);
 
-  const items = rawItems.map((item) => applyEffectiveInternshipStatus(item, now));
+  const items = await enrichInternshipsWithCompanyProfiles(
+    rawItems.map((item) => applyEffectiveInternshipStatus(item, now))
+  );
 
   return {
     items,
@@ -157,7 +277,10 @@ export const getInternshipById = async (id, referenceDate = new Date()) => {
     error.statusCode = 404;
     throw error;
   }
-  return applyEffectiveInternshipStatus(internship, referenceDate);
+  const [enriched] = await enrichInternshipsWithCompanyProfiles([
+    applyEffectiveInternshipStatus(internship, referenceDate),
+  ]);
+  return enriched;
 };
 
 export const getCompanyDefaultQuestions = async (companyUserId) => {
@@ -216,18 +339,28 @@ export const createInternship = async (data, userId = null, referenceDate = new 
     payload.applicationDeadline = deadlineCheck.value;
   }
 
+  const isFindByIdMocked = User.findById !== mongoose.Model.findById;
+  let companyUser = null;
+  if (userId && (mongoose.connection?.readyState === 1 || isFindByIdMocked)) {
+    companyUser = await User.findById(userId);
+  }
+
+  if (companyUser) {
+    if (!payload.companyLogo) {
+      payload.companyLogo = companyUser.companyProfile?.logo || companyUser.profileIcon || '';
+    }
+    if (!payload.about && companyUser.companyProfile?.aboutCompany) {
+      payload.about = companyUser.companyProfile.aboutCompany;
+    }
+  }
+
   if (payload.applicationQuestions !== undefined) {
     payload.applicationQuestions = normalizeAndValidateQuestions(payload.applicationQuestions);
     payload.usesCompanyDefaultQuestions = Boolean(payload.usesCompanyDefaultQuestions ?? false);
   } else {
-    let inheritedQuestions = [];
-    const isFindByIdMocked = User.findById !== mongoose.Model.findById;
-    if (userId && (mongoose.connection?.readyState === 1 || isFindByIdMocked)) {
-      const companyUser = await User.findById(userId);
-      inheritedQuestions = cloneQuestionList(
-        companyUser?.companyProfile?.defaultApplicationQuestions || []
-      );
-    }
+    const inheritedQuestions = cloneQuestionList(
+      companyUser?.companyProfile?.defaultApplicationQuestions || []
+    );
     payload.applicationQuestions = inheritedQuestions;
     payload.usesCompanyDefaultQuestions = true;
   }

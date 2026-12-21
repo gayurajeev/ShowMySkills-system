@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Heart,
-  Bell,
   PlusCircle,
   ShieldCheck,
   Menu,
@@ -21,19 +20,13 @@ import {
 } from "lucide-react";
 import { useSidebar } from "@/context/SidebarContext";
 import StudentVerificationReminderModal from "@/components/StudentVerificationReminderModal";
-import { notificationService, authService, tokenStorage } from "@/services/apiClient";
+import { authService, tokenStorage } from "@/services/apiClient";
 import { getUserRole, useAuth } from "@/hooks/useAuth";
 import {
   LOGIN_VERIFICATION_REMINDER_DURATION_MS,
   clearLoginVerificationReminderState,
   consumeLoginVerificationReminder,
 } from "@/features/verification/verificationUtils.mjs";
-import { NotificationList } from "@/features/notifications/NotificationList.mjs";
-import {
-  markNotificationRead,
-  markNotificationsRead,
-  uniqueNotifications,
-} from "@/features/notifications/notificationUtils.mjs";
 
 function GitHubStarPill({ count }) {
   return (
@@ -68,9 +61,7 @@ export default function DashboardHeader({
   const router = useRouter();
   const { toggleSidebar } = useSidebar();
 
-  const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
-  const [notifications, setNotifications] = useState([]);
   const [githubStarCount, setGithubStarCount] = useState(8);
 
   useEffect(() => {
@@ -98,28 +89,11 @@ export default function DashboardHeader({
     setShowVerifyReminder(false);
   }, []);
 
-  useEffect(() => {
-    let isMounted = true;
-    notificationService.list().then((res) => {
-      if (isMounted && res && Array.isArray(res)) {
-        setNotifications(uniqueNotifications(res));
-      }
-    }).catch(() => {});
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-
-  const notifRef = useRef(null);
   const profileRef = useRef(null);
 
   // Close dropdowns on outside click
   useEffect(() => {
     function handleClickOutside(event) {
-      if (notifRef.current && !notifRef.current.contains(event.target)) {
-        setShowNotifications(false);
-      }
       if (profileRef.current && !profileRef.current.contains(event.target)) {
         setShowProfileMenu(false);
       }
@@ -127,18 +101,6 @@ export default function DashboardHeader({
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
-
-  const unreadCount = notifications.filter((n) => n.unread).length;
-
-  const handleMarkAllRead = () => {
-    setNotifications((previous) => markNotificationsRead(previous));
-    notificationService.markRead().catch(() => {});
-  };
-
-  const handleMarkRead = (notificationId) => {
-    setNotifications((previous) => markNotificationRead(previous, notificationId));
-    notificationService.markRead(notificationId).catch(() => {});
-  };
 
   // Handle role sign-out and session cleanup, redirecting to public landing page (/)
   const handleLogout = async () => {
@@ -292,54 +254,6 @@ export default function DashboardHeader({
         ) : role === "company" ? (
           <>
             <GitHubStarPill count={githubStarCount} />
-
-            {/* Notification Bell */}
-            <div className="relative" ref={notifRef}>
-              <button
-                onClick={() => setShowNotifications((prev) => !prev)}
-                id="header-notification-btn"
-                aria-label="Notifications"
-                className="relative w-9 h-9 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-600 hover:text-gray-900 transition-colors cursor-pointer"
-              >
-                <Bell className="w-4 h-4" />
-                {unreadCount > 0 && (
-                  <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full ring-2 ring-white" />
-                )}
-              </button>
-
-              {/* Notification Popover */}
-              {showNotifications && (
-                <div className="fixed inset-x-3 top-16 sm:inset-x-auto sm:absolute sm:right-0 sm:top-12 sm:w-88 bg-white rounded-2xl shadow-xl border border-gray-100 p-4 z-50">
-                  <div className="flex items-center justify-between pb-3 border-b border-gray-100">
-                    <span className="font-bold text-sm text-gray-900">Notifications</span>
-                    {unreadCount > 0 && (
-                      <button
-                        onClick={handleMarkAllRead}
-                        className="text-[11px] font-semibold text-[#4B9C93] hover:underline cursor-pointer"
-                      >
-                        Mark all as read
-                      </button>
-                    )}
-                  </div>
-                  <div className="divide-y divide-gray-50 max-h-72 overflow-y-auto">
-                    <NotificationList
-                      notifications={notifications}
-                      variant="popover"
-                      onMarkRead={handleMarkRead}
-                    />
-                  </div>
-                  <div className="pt-2 text-center border-t border-gray-100 mt-1">
-                    <Link
-                      href="/activity"
-                      onClick={() => setShowNotifications(false)}
-                      className="text-xs font-semibold text-[#4B9C93] hover:underline"
-                    >
-                      View all activity
-                    </Link>
-                  </div>
-                </div>
-              )}
-            </div>
 
             {/* Interactive Company Avatar & Profile Dropdown */}
             <div className="relative" ref={profileRef}>
@@ -522,63 +436,6 @@ export default function DashboardHeader({
             >
               <Heart className="w-4 h-4 transition-transform group-hover:scale-110" />
             </Link>
-
-            {/* Interactive Notification Bell */}
-            <div className="relative" ref={notifRef}>
-              <button
-                onClick={() => setShowNotifications((prev) => !prev)}
-                id="header-notification-btn"
-                aria-label="View notifications"
-                className="relative w-9 h-9 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-500 hover:text-gray-800 transition-colors cursor-pointer"
-              >
-                <Bell className="w-4 h-4" />
-                {unreadCount > 0 && (
-                  <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full ring-2 ring-white" />
-                )}
-              </button>
-
-              {/* Notification Dropdown Panel */}
-              {showNotifications && (
-                <div className="fixed inset-x-3 top-16 sm:inset-x-auto sm:absolute sm:right-0 sm:top-11 sm:w-88 bg-white rounded-2xl shadow-xl border border-gray-100 p-4 z-50">
-                  <div className="flex items-center justify-between pb-3 border-b border-gray-100">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-sm text-gray-900">Notifications</span>
-                      {unreadCount > 0 && (
-                        <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-red-500 text-white">
-                          {unreadCount}
-                        </span>
-                      )}
-                    </div>
-                    {unreadCount > 0 && (
-                      <button
-                        onClick={handleMarkAllRead}
-                        className="text-[11px] font-semibold text-[#4B9C93] hover:underline cursor-pointer"
-                      >
-                        Mark all as read
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="divide-y divide-gray-50 max-h-72 overflow-y-auto">
-                    <NotificationList
-                      notifications={notifications}
-                      variant="dropdown"
-                      onMarkRead={handleMarkRead}
-                    />
-                  </div>
-
-                  <div className="pt-2 text-center border-t border-gray-100 mt-1">
-                    <Link
-                      href="/activity"
-                      onClick={() => setShowNotifications(false)}
-                      className="text-xs font-semibold text-[#4B9C93] hover:underline"
-                    >
-                      View all activity
-                    </Link>
-                  </div>
-                </div>
-              )}
-            </div>
 
             {/* Interactive User Avatar & Profile Dropdown */}
             <div className="relative" ref={profileRef}>

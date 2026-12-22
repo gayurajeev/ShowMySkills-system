@@ -20,7 +20,9 @@ import {
   formatStipend,
   formatWorkMode,
   formatLocation,
+  getCompanyProfileUrl,
   normalizeOptionalText,
+  resolveKnownCompanyLogo,
   shouldAutoScrollSkills,
 } from "@/lib/internshipDeck";
 
@@ -267,6 +269,15 @@ export default function InternshipCard({
 
   const workMode = formatWorkMode(mode);
   const displayLocation = formatLocation(location, mode);
+  const companyProfileUrl =
+    internship.companyProfileUrl ||
+    getCompanyProfileUrl(companyName, internship.companyUsername);
+  const resolvedCompanyLogo = resolveKnownCompanyLogo(
+    internship.companyLogo,
+    companyName,
+    internship.companyUsername
+  );
+  const isDarkLogo = /\/XyphXlogo\.png(\?.*)?$/i.test(resolvedCompanyLogo);
   const router = useRouter();
 
   const handleOpenDetails = () => {
@@ -348,12 +359,18 @@ export default function InternshipCard({
               alt={roleTitle || companyName}
               className="w-full h-full object-cover"
             />
-          ) : internship.companyLogo ? (
-            <img
-              src={internship.companyLogo}
-              alt={companyName}
-              className="max-h-full max-w-full object-contain p-3"
-            />
+          ) : resolvedCompanyLogo ? (
+            <div
+              className={`max-h-full max-w-full rounded-xl flex items-center justify-center ${
+                isDarkLogo ? "bg-black p-4" : "p-3"
+              }`}
+            >
+              <img
+                src={resolvedCompanyLogo}
+                alt={companyName}
+                className="max-h-24 max-w-full object-contain"
+              />
+            </div>
           ) : (
             <>
               <span className="text-2xl sm:text-3xl font-extrabold text-[#4B9C93] tracking-wider">
@@ -400,9 +417,17 @@ export default function InternshipCard({
             {roleTitle}
           </h2>
 
-          <p className="text-xs sm:text-sm text-gray-500 mt-0.5 mb-2 truncate">
+          <button
+            type="button"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              router.push(companyProfileUrl);
+            }}
+            className="text-xs sm:text-sm text-gray-500 hover:text-[#4B9C93] hover:underline mt-0.5 mb-2 truncate text-left w-fit cursor-pointer transition-colors"
+          >
             {companyName}
-          </p>
+          </button>
 
           {/* Metadata row */}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-gray-600 mb-2">

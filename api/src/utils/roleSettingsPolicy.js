@@ -111,6 +111,8 @@ export const ROLE_PROFILE_ALLOWED_FIELDS = {
   ]),
   company: new Set([
     'name',
+    'username',
+    'companyName',
     'profileIcon',
     'twoFactorEnabled',
     'currentPassword',

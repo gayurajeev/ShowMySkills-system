@@ -7,6 +7,8 @@ import { authorize, digest, fail, generateTokenPair, refreshAccessToken, scoped 
 import { changeAccount } from './roleService.js';
 export { generateTokenPair };
 import { User } from '../models/User.js';
+import Internship from '../models/Internship.js';
+import Application from '../models/Application.js';
 import Bookmark from '../models/Bookmark.js';
 import VerificationRequest from '../models/VerificationRequest.js';
 import { OtpVerification } from '../models/OtpVerification.js';
@@ -20,7 +22,14 @@ import { storageService } from './storageService.js';
 import { validateUploadedFile } from './uploadService.js';
 import { issueTwoFactorChallenge, verifyTwoFactorChallenge } from './twoFactorService.js';
 import { sanitizeProfileUpdate } from '../utils/profileUpdateSanitizer.js';
-import { calculateProfileCompletion } from '../utils/profileCompletion.js';
+import {
+  calculateProfileCompletion,
+  getMissingCompanyProfileFields,
+} from '../utils/profileCompletion.js';
+import {
+  normalizeCompanyHandle,
+  slugifyCompanyHandle,
+} from '../utils/companyHandle.js';
 import { ensureCollegeInDatabase } from './collegeService.js';
 import { verifyGoogleIdentity } from './googleIdentity.js';
 
@@ -54,7 +63,7 @@ const PUBLIC_PROFILE_FIELDS = [
   'githubUrl linkedinUrl openToWorkMessage createdAt updatedAt',
   'companyProfile.companyName companyProfile.logo companyProfile.tagline companyProfile.aboutCompany',
   'companyProfile.establishedYear companyProfile.industryType companyProfile.companySize',
-  'companyProfile.website companyProfile.linkedin companyProfile.awards companyProfile.certifications',
+  'companyProfile.website companyProfile.linkedin companyProfile.awards companyProfile.certifications companyProfile.isVerified',
   'collegeProfile.collegeName collegeProfile.aboutCollege collegeProfile.establishedYear',
   'collegeProfile.collegeType collegeProfile.pincode collegeProfile.departments collegeProfile.courses',
   'collegeProfile.numberOfStudents collegeProfile.numberOfDepartments collegeProfile.placementRate',
@@ -137,7 +146,7 @@ export const sanitizeDirectoryUser = (user) => {
 const PUBLIC_PROFILE_FIELD_NAMES = new Set(PUBLIC_PROFILE_FIELDS.split(/\s+/));
 const PUBLIC_COMPANY_PROFILE_FIELDS = new Set([
   'companyName', 'logo', 'tagline', 'aboutCompany', 'establishedYear',
-  'industryType', 'companySize', 'website', 'linkedin', 'awards', 'certifications',
+  'industryType', 'companySize', 'website', 'linkedin', 'awards', 'certifications', 'isVerified',
 ]);
 const PUBLIC_COMPANY_AWARD_FIELDS = new Set(['name', 'receivedYear', 'category']);
 const PUBLIC_COMPANY_CERTIFICATION_FIELDS = new Set(['name', 'issuingBody', 'validationDate']);
@@ -1436,6 +1445,42 @@ export const userService = {
     const currentProfileData = typeof currentProfile.toObject === 'function'
       ? currentProfile.toObject()
       : currentProfile;
+
+    // Keep flat company fields synchronized with nested companyProfile subfields.
+    const isCompanyAccount = (actorRole || currentProfileData.role) === 'company';
+    if (isCompanyAccount) {
+      if (safeData.companyName !== undefined && updateData['companyProfile.companyName'] === undefined) {
+        updateData['companyProfile.companyName'] = String(safeData.companyName || '').trim();
+        if (updateData.name === undefined) {
+          updateData.name = updateData['companyProfile.companyName'];
+        }
+      } else if (safeData.name !== undefined && updateData['companyProfile.companyName'] === undefined) {
+        updateData['companyProfile.companyName'] = String(safeData.name || '').trim();
+      }
+      if (safeData.tagline !== undefined && updateData['companyProfile.tagline'] === undefined) {
+        updateData['companyProfile.tagline'] = String(safeData.tagline || '').trim();
+        if (updateData.headline === undefined) {
+          updateData.headline = updateData['companyProfile.tagline'];
+        }
+      }
+      const aboutCompanyVal =
+        safeData.aboutCompany !== undefined ? safeData.aboutCompany : safeData.about;
+      if (aboutCompanyVal !== undefined && updateData['companyProfile.aboutCompany'] === undefined) {
+        updateData['companyProfile.aboutCompany'] = String(aboutCompanyVal || '').trim();
+        if (updateData.bio === undefined) {
+          updateData.bio = updateData['companyProfile.aboutCompany'];
+        }
+      }
+      if (safeData.website !== undefined && updateData['companyProfile.website'] === undefined) {
+        updateData['companyProfile.website'] = String(safeData.website || '').trim();
+      }
+      if (safeData.industryType !== undefined && updateData['companyProfile.industryType'] === undefined) {
+        updateData['companyProfile.industryType'] = String(safeData.industryType || '').trim();
+      }
+      if (safeData.linkedin !== undefined && updateData['companyProfile.linkedin'] === undefined) {
+        updateData['companyProfile.linkedin'] = String(safeData.linkedin || '').trim();
+      }
+    }
     if (
       currentProfileData.role === 'student' &&
       isModifyingVerifiedGraduationYear(safeData, currentProfileData)
@@ -1486,6 +1531,23 @@ export const userService = {
 
     if (updateData.college) {
       await ensureCollegeInDatabase(updateData.college);
+    }
+
+    // Keep existing internship postings synchronized with updated company branding.
+    if (isCompanyAccount && mongoose.connection?.readyState === 1 && typeof Internship.updateMany === 'function') {
+      const internshipUpdates = {};
+      if (updateData['companyProfile.logo'] !== undefined) {
+        internshipUpdates.companyLogo = updateData['companyProfile.logo'] || '';
+      }
+      if (updateData['companyProfile.aboutCompany'] !== undefined) {
+        internshipUpdates.about = updateData['companyProfile.aboutCompany'] || '';
+      }
+      if (updateData['companyProfile.companyName']) {
+        internshipUpdates.company = updateData['companyProfile.companyName'];
+      }
+      if (Object.keys(internshipUpdates).length > 0) {
+        await Internship.updateMany({ postedBy: userId }, { $set: internshipUpdates }).catch(() => {});
+      }
     }
 
     if (fileIdsToDelete.size > 0 && storageService.isConfigured()) {
@@ -1606,6 +1668,158 @@ export const userService = {
         total,
         totalPages: Math.ceil(total / limit),
       },
+    };
+  },
+
+  getCompanyProfileByHandle: async (rawHandle) => {
+    const cleanHandle = normalizeCompanyHandle(rawHandle);
+    if (!cleanHandle) {
+      const error = new Error('Company profile not found');
+      error.statusCode = 404;
+      throw error;
+    }
+
+    const selectFields = [
+      '_id name username email phone role headline bio location profileIcon',
+      'companyProfile completionPercentage privacyPreferences createdAt updatedAt',
+    ].join(' ');
+
+    const escaped = cleanHandle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const namePattern = new RegExp(`^${escaped.replace(/[-_]+/g, '[\\s\\-_]*')}$`, 'i');
+    const baseFilter = {
+      role: 'company',
+      accountStatus: { $ne: 'disabled' },
+      'privacyPreferences.publicProfile': { $ne: false },
+    };
+
+    let company = null;
+    if (mongoose.isValidObjectId(cleanHandle)) {
+      company = await User.findOne({ ...baseFilter, _id: cleanHandle }).select(selectFields);
+    }
+    if (!company && typeof User.findOne === 'function') {
+      company = await User.findOne({ ...baseFilter, username: cleanHandle }).select(selectFields);
+    }
+    if (!company && typeof User.findOne === 'function') {
+      company = await User.findOne({
+        ...baseFilter,
+        $or: [
+          { 'companyProfile.companyName': namePattern },
+          { name: namePattern },
+        ],
+      }).select(selectFields);
+    }
+
+    if (!company) {
+      const error = new Error('Company profile not found');
+      error.statusCode = 404;
+      throw error;
+    }
+
+    const doc = typeof company.toObject === 'function' ? company.toObject() : company;
+    const cp = doc.companyProfile || {};
+    const companyName = String(cp.companyName || doc.name || '').trim();
+    const resolvedHandle = doc.username || slugifyCompanyHandle(companyName);
+    const completionPercentage = calculateProfileCompletion({ ...doc, role: 'company' });
+    const missingFields = getMissingCompanyProfileFields({ ...doc, role: 'company' });
+
+    const now = new Date();
+    let activeJobs = [];
+    let hiredCount = 0;
+
+    if (mongoose.connection?.readyState === 1 && typeof Internship.find === 'function') {
+      const companyNameRegex = companyName
+        ? new RegExp(`^${companyName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i')
+        : null;
+      const ownerMatch = companyNameRegex
+        ? { $or: [{ postedBy: doc._id }, { company: companyNameRegex }] }
+        : { postedBy: doc._id };
+
+      activeJobs = await Internship.find({
+        ...ownerMatch,
+        status: 'active',
+        $or: [
+          { applicationDeadline: null },
+          { applicationDeadline: { $exists: false } },
+          { applicationDeadline: { $gte: now } },
+        ],
+      })
+        .select('_id role company companyLogo location mode duration stipend stipendText compensationType payPeriod employmentType skills applicantsCount createdAt applicationDeadline isVerified')
+        .sort({ isFeatured: -1, createdAt: -1 })
+        .limit(30)
+        .lean();
+
+      const jobIds = activeJobs.map((j) => j._id);
+      if (jobIds.length && typeof Application.countDocuments === 'function') {
+        hiredCount = await Application.countDocuments({
+          internship: { $in: jobIds },
+          status: { $in: ['hired', 'accepted', 'selected'] },
+        }).catch(() => 0);
+      }
+    }
+
+    const showPhone = doc.privacyPreferences?.showPhoneNumber !== false;
+
+    return {
+      _id: doc._id,
+      id: String(doc._id),
+      username: resolvedHandle,
+      handle: `@${resolvedHandle}`,
+      name: companyName,
+      companyName,
+      tagline: cp.tagline || doc.headline || '',
+      logo: cp.logo || doc.profileIcon || '',
+      backgroundImage: cp.backgroundImage || '',
+      about: cp.aboutCompany || doc.bio || '',
+      aboutCompany: cp.aboutCompany || doc.bio || '',
+      location: doc.location || '',
+      website: cp.website || '',
+      linkedin: cp.linkedin || '',
+      email: doc.email || '',
+      phone: showPhone ? (doc.phone || '') : '',
+      establishedYear: cp.establishedYear || null,
+      companySize: cp.companySize || '',
+      industryType: cp.industryType || '',
+      isVerified: Boolean(cp.isVerified),
+      completionPercentage,
+      missingFields,
+      awards: Array.isArray(cp.awards)
+        ? cp.awards.map(({ name, receivedYear, category }) => ({ name, receivedYear, category }))
+        : [],
+      certifications: Array.isArray(cp.certifications)
+        ? cp.certifications.map(({ name, issuingBody, validationDate }) => ({
+            name,
+            issuingBody,
+            validationDate,
+          }))
+        : [],
+      stats: {
+        activePostings: activeJobs.length,
+        internsHired: hiredCount,
+        ppoConversion: 0,
+        rating: '5.0 / 5.0',
+      },
+      activeJobs: activeJobs.map((job) => ({
+        _id: job._id,
+        id: String(job._id),
+        role: job.role,
+        company: job.company,
+        companyLogo: job.companyLogo || cp.logo || doc.profileIcon || '',
+        location: job.location || '',
+        mode: job.mode || 'remote',
+        duration: job.duration || '',
+        stipend: job.stipendText || job.stipend || '',
+        stipendText: job.stipendText || job.stipend || '',
+        compensationType: job.compensationType || 'unpaid',
+        payPeriod: job.payPeriod || null,
+        employmentType: job.employmentType || 'Internship',
+        skills: Array.isArray(job.skills) ? job.skills : [],
+        applicantsCount: Number(job.applicantsCount || 0),
+        createdAt: job.createdAt,
+        applicationDeadline: job.applicationDeadline || null,
+        isVerified: Boolean(job.isVerified || cp.isVerified),
+      })),
+      createdAt: doc.createdAt,
+      updatedAt: doc.updatedAt,
     };
   },
 

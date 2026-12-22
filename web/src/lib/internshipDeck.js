@@ -258,6 +258,47 @@ export function formatStipend(item) {
   return "Unpaid";
 }
 
+export function slugifyCompanyHandle(value = "") {
+  return String(value || "")
+    .trim()
+    .replace(/^@+/, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, "-")
+    .replace(/^[._-]+|[._-]+$/g, "")
+    .slice(0, 40);
+}
+
+export function getCompanyProfileUrl(companyName = "", companyUsername = "") {
+  const handle = slugifyCompanyHandle(companyUsername || companyName);
+  return handle ? `/company/@${encodeURIComponent(handle)}` : "/internships";
+}
+
+export function normalizeExternalUrl(raw = "") {
+  const trimmed = String(raw || "").trim();
+  if (!trimmed) return "";
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (trimmed.startsWith("//")) return `https:${trimmed}`;
+  return `https://${trimmed}`;
+}
+
+const KNOWN_COMPANY_LOGOS = {
+  xyphx: "/XyphXlogo.png",
+};
+
+export function resolveKnownCompanyLogo(src = "", companyName = "", companyUsername = "") {
+  const trimmed = typeof src === "string" ? src.trim() : "";
+  if (
+    trimmed &&
+    trimmed.toLowerCase() !== "null" &&
+    trimmed.toLowerCase() !== "undefined" &&
+    (/^https?:\/\//i.test(trimmed) || (trimmed.startsWith("/") && !trimmed.startsWith("//")))
+  ) {
+    return trimmed;
+  }
+  const slug = slugifyCompanyHandle(companyUsername || companyName);
+  return KNOWN_COMPANY_LOGOS[slug] || "";
+}
+
 // Convert backend internship fields into the card format.
 export function mapInternship(
   item,
@@ -269,11 +310,19 @@ export function mapInternship(
   const mode = String(item.mode || "onsite").trim().toLowerCase();
   const workMode = formatWorkMode(mode);
   const location = formatLocation(item.location, mode);
+  const companyName = item.company || "Unknown Company";
+  const companyUsername = item.companyUsername || slugifyCompanyHandle(companyName);
+  const companyProfileUrl =
+    item.companyProfileUrl || getCompanyProfileUrl(companyName, companyUsername);
+  const companyLogo = resolveKnownCompanyLogo(item.companyLogo, companyName, companyUsername);
 
   return {
     id,
-    companyName: item.company || "Unknown Company",
-    companyLogo: item.companyLogo || "",
+    companyName,
+    companyUsername,
+    companyHandle: companyUsername ? `@${companyUsername}` : "",
+    companyProfileUrl,
+    companyLogo,
     posterImage: item.posterImage || "",
     companyLogoText: item.company?.toUpperCase() || "COMPANY",
     companyLogoSubText: "",

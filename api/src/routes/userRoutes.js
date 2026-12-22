@@ -70,6 +70,9 @@ router.get('/', userController.getUsers);
 router.get('/colleges', userController.getColleges);
 router.post('/colleges', authMiddleware, userController.addCollege);
 
+// Public company showcase lookup (must precede /:id so "company" isn't treated as an ID)
+router.get('/company/:handle', userController.getCompanyByHandle);
+
 // Private college roster: email and verification status are not exposed by
 // the unauthenticated public directory route above.
 router.get('/college/students', authMiddleware, userController.getCollegeStudents);

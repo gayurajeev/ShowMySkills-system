@@ -103,6 +103,17 @@ export const userController = {
     }
   },
 
+  // Get public company profile by handle (@xyphx, xyphx, name slug, or ObjectId)
+  getCompanyByHandle: async (req, res, next) => {
+    try {
+      const { handle } = req.params;
+      const profile = await userService.getCompanyProfileByHandle(handle);
+      return res.json({ success: true, data: profile });
+    } catch (error) {
+      next(error);
+    }
+  },
+
   // Get specific user public profile by ID
   getUserById: async (req, res, next) => {
     try {

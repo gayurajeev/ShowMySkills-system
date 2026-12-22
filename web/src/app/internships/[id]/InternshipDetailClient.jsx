@@ -22,6 +22,7 @@ import {
   Lock,
   LogIn,
   ShieldCheck,
+  ArrowRight,
   X,
 } from "lucide-react";
 
@@ -35,6 +36,7 @@ import {
   formatLocation,
   formatStipend,
   formatWorkMode,
+  getCompanyProfileUrl,
   isInternshipDeadlinePassed,
   normalizeOptionalText,
   resolveEffectiveInternshipStatus,
@@ -521,7 +523,11 @@ export default function InternshipDetailClient({ id: propId, initialApply = fals
           )}
 
           {/* Main Internship Details */}
-          {!loading && internship && (
+          {!loading && internship && (() => {
+            const companyProfileUrl =
+              internship.companyProfileUrl ||
+              getCompanyProfileUrl(internship.company, internship.companyUsername);
+            return (
             <>
               {/* Header Card */}
               <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
@@ -537,12 +543,19 @@ export default function InternshipDetailClient({ id: propId, initialApply = fals
                 <div className="p-6 sm:p-8 space-y-6">
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-6">
                   <div className="flex items-start gap-5">
-                    <CompanyLogo
-                      src={internship.companyLogo}
-                      companyName={internship.company}
-                      className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border border-slate-200 shrink-0"
-                      fallbackClassName="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border border-slate-200 shrink-0 bg-teal-50 text-[#2b8a78] flex items-center justify-center font-bold text-xl tracking-wider select-none"
-                    />
+                    <Link
+                      href={companyProfileUrl}
+                      className="shrink-0 rounded-2xl focus:outline-none focus:ring-2 focus:ring-[#4B9C93]/40 hover:opacity-90 transition-opacity"
+                      title={`View ${internship.company} company profile`}
+                    >
+                      <CompanyLogo
+                        src={internship.companyLogo}
+                        companyName={internship.company}
+                        companyUsername={internship.companyUsername}
+                        className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-contain bg-white border border-slate-200 shrink-0 p-1"
+                        fallbackClassName="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border border-slate-200 shrink-0 bg-teal-50 text-[#2b8a78] flex items-center justify-center font-bold text-xl tracking-wider select-none"
+                      />
+                    </Link>
 
                     <div className="space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
@@ -560,10 +573,13 @@ export default function InternshipDetailClient({ id: propId, initialApply = fals
                         </span>
                       </div>
 
-                      <p className="text-sm font-bold text-[#4B9C93] flex items-center gap-1.5">
+                      <Link
+                        href={companyProfileUrl}
+                        className="text-sm font-bold text-[#4B9C93] hover:text-[#3d867e] hover:underline inline-flex items-center gap-1.5 w-fit transition-colors"
+                      >
                         <Building2 className="w-4 h-4" />
-                        {internship.company}
-                      </p>
+                        <span>{internship.company}</span>
+                      </Link>
 
                       <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 pt-1">
                         <span className="flex items-center gap-1.5">
@@ -725,25 +741,39 @@ export default function InternshipDetailClient({ id: propId, initialApply = fals
                       About the Company
                     </h3>
 
-                    <div className="flex items-center gap-3">
+                    <Link
+                      href={companyProfileUrl}
+                      className="flex items-center gap-3 group rounded-xl focus:outline-none focus:ring-2 focus:ring-[#4B9C93]/40"
+                    >
                       <CompanyLogo
                         src={internship.companyLogo}
                         companyName={internship.company}
-                        className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0"
+                        companyUsername={internship.companyUsername}
+                        className="w-12 h-12 rounded-xl object-contain bg-white border border-slate-200 shrink-0 p-1"
                         fallbackClassName="w-12 h-12 rounded-xl border border-slate-200 shrink-0 bg-teal-50 text-[#2b8a78] flex items-center justify-center font-bold text-sm select-none"
                       />
-                      <div>
-                        <h4 className="font-bold text-sm text-slate-900">{internship.company}</h4>
+                      <div className="min-w-0">
+                        <h4 className="font-bold text-sm text-slate-900 group-hover:text-[#4B9C93] group-hover:underline transition-colors truncate">
+                          {internship.company}
+                        </h4>
                         {formatLocation(internship.location, internship.mode) && (
                           <p className="text-xs text-slate-500">{formatLocation(internship.location, internship.mode)}</p>
                         )}
                       </div>
-                    </div>
+                    </Link>
 
                     <p className="text-xs text-slate-600 leading-relaxed">
                       {internship.about ||
                         `${internship.company} is an active employer on ShowMySkills hiring top student talent.`}
                     </p>
+
+                    <Link
+                      href={companyProfileUrl}
+                      className="inline-flex items-center gap-1.5 text-xs font-bold text-[#4B9C93] hover:text-[#3d867e] hover:underline"
+                    >
+                      <span>View Company Profile</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
                   </div>
 
                   {/* Application Box */}
@@ -808,7 +838,8 @@ export default function InternshipDetailClient({ id: propId, initialApply = fals
                 </div>
               </div>
             </>
-          )}
+            );
+          })()}
         </div>
 
         {/* Multi-Step Student Application Portal */}

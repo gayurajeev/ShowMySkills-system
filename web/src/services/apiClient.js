@@ -626,6 +626,13 @@ export const internshipService = {
   },
 };
 
+export const companyService = {
+  getByHandle: async (handle) => {
+    const clean = encodeURIComponent(String(handle || "").trim().replace(/^@+/, ""));
+    return apiFetch(`/users/company/${clean}`, "GET");
+  },
+};
+
 export const peopleService = {
   listPage: async (params) => apiRequest(`/users?${new URLSearchParams(params)}`),
 

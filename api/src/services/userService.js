@@ -63,7 +63,7 @@ const PUBLIC_PROFILE_FIELDS = [
   'githubUrl linkedinUrl openToWorkMessage createdAt updatedAt',
   'companyProfile.companyName companyProfile.logo companyProfile.tagline companyProfile.aboutCompany',
   'companyProfile.establishedYear companyProfile.industryType companyProfile.companySize',
-  'companyProfile.website companyProfile.linkedin companyProfile.awards companyProfile.certifications companyProfile.isVerified',
+  'companyProfile.website companyProfile.linkedin companyProfile.awards companyProfile.certifications',
   'collegeProfile.collegeName collegeProfile.aboutCollege collegeProfile.establishedYear',
   'collegeProfile.collegeType collegeProfile.pincode collegeProfile.departments collegeProfile.courses',
   'collegeProfile.numberOfStudents collegeProfile.numberOfDepartments collegeProfile.placementRate',
@@ -146,7 +146,7 @@ export const sanitizeDirectoryUser = (user) => {
 const PUBLIC_PROFILE_FIELD_NAMES = new Set(PUBLIC_PROFILE_FIELDS.split(/\s+/));
 const PUBLIC_COMPANY_PROFILE_FIELDS = new Set([
   'companyName', 'logo', 'tagline', 'aboutCompany', 'establishedYear',
-  'industryType', 'companySize', 'website', 'linkedin', 'awards', 'certifications', 'isVerified',
+  'industryType', 'companySize', 'website', 'linkedin', 'awards', 'certifications',
 ]);
 const PUBLIC_COMPANY_AWARD_FIELDS = new Set(['name', 'receivedYear', 'category']);
 const PUBLIC_COMPANY_CERTIFICATION_FIELDS = new Set(['name', 'issuingBody', 'validationDate']);
